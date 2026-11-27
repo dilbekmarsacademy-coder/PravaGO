@@ -222,6 +222,21 @@ describe("CheckPerformTransaction", () => {
   });
 });
 
+describe("boshqa provayder buyurtmasi", () => {
+  it("provider=CLICK buyurtmaga CheckPerform va Create -31099, tranzaksiya yozilmaydi; PAYME buyurtma avvalgidek", async () => {
+    const u = await newUser();
+    const click = (await prisma.order.create({ data: { userId: u.id, provider: "CLICK", tariff: "STANDART_14", amount: STANDARD, durationDays: 14 } })).id;
+    expect((await rpc("CheckPerformTransaction", { amount: STANDARD, account: account(click) })).error.code).toBe(-31099);
+    expect((await create(randomUUID(), click)).error.code).toBe(-31099);
+    expect(await prisma.paymeTransaction.count({ where: { orderId: click } })).toBe(0);
+    expect((await order(click)).status).toBe("PENDING");
+
+    const { orderId } = await paid(u);
+    expect((await order(orderId)).provider).toBe("PAYME");
+    expect((await order(orderId)).status).toBe("PAID");
+  });
+});
+
 describe("CreateTransaction", () => {
   it("yaratadi va takrorda o'sha natija; boshqa tranzaksiya -31099; xatolar", async () => {
     const o = await newOrder(await newUser());

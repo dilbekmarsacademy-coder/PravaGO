@@ -220,6 +220,7 @@ export class PaymeService implements OnModuleInit {
   /** Buyurtma to'lovga tayyormi. Muddati o'tgan tranzaksiyasi bor buyurtma ham band hisoblanadi. */
   private async assertPayable(tx: Tx, order: Order | null, amount: unknown): Promise<void> {
     if (!order) throw paymeErrors.orderNotFound();
+    if (order.provider !== "PAYME") throw paymeErrors.orderUnavailable();
     if (amount !== order.amount) throw paymeErrors.wrongAmount();
     if (order.status !== "PENDING") throw paymeErrors.orderUnavailable();
     // Buyurtma ochiq turganda foydalanuvchi boshqa to'lov bilan shu (yoki yuqori) kirishni olgan bo'lsa.
