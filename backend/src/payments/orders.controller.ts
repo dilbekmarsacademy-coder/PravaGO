@@ -1,16 +1,21 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Tariff } from "@prisma/client";
-import { IsIn, IsUUID } from "class-validator";
+import { IsIn, IsOptional, IsUUID } from "class-validator";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { SessionUser } from "../auth/auth.service";
 import type { RequestWithUser } from "../auth/session.middleware";
-import { OrdersService } from "./orders.service";
+import { ORDER_PROVIDERS, OrdersService, type OrderProvider } from "./orders.service";
 import { TARIFF_IDS } from "./tariffs";
 
 export class CreateOrderDto {
   @IsIn(TARIFF_IDS)
   tariff: Tariff;
+
+  /** Yo'q bo'lsa — payme (eski klientlar bilan moslik). */
+  @IsOptional()
+  @IsIn(ORDER_PROVIDERS)
+  provider?: OrderProvider;
 }
 
 export class OrderParamDto {
@@ -32,7 +37,7 @@ export class OrdersController {
   @UseGuards(AuthGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   create(@CurrentUser() user: SessionUser, @Body() body: CreateOrderDto) {
-    return this.orders.create(user.id, body.tariff);
+    return this.orders.create(user.id, body.tariff, body.provider ?? "payme");
   }
 
   @Get("order/:id")

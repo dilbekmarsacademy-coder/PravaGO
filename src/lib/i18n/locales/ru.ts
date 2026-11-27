@@ -742,6 +742,7 @@ export const ru: Dictionary = {
   },
   onlinePay: {
     payme: "Оплатить через Payme",
+    click: "Оплатить через Click",
     buy: "Купить",
     buySoon: "Оплата скоро появится",
     soon: "Скоро",

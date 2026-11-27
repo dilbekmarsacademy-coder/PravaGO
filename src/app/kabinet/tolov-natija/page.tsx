@@ -18,7 +18,7 @@ const MAX_POLLS = 200;
 
 type View = OrderStatus | "loading" | "notFound" | "offline";
 
-/** Payme'dan qaytish sahifasi. Redirect'ga ishonilmaydi — faqat bazadagi buyurtma holati. */
+/** Payme/Click'dan qaytish sahifasi. Redirect'ga ishonilmaydi — faqat bazadagi buyurtma holati. */
 export default function PaymentResultPage() {
   return (
     <Suspense>

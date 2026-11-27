@@ -673,6 +673,7 @@ export interface Dictionary {
   /** Onlayn to'lov (Payme): /tariflar tugmalari va /kabinet/tolov-natija. */
   onlinePay: {
     payme: string;
+    click: string;
     buy: string;
     buySoon: string;
     soon: string;

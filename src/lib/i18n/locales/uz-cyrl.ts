@@ -723,6 +723,7 @@ export const uzCyrl: Dictionary = {
   },
   onlinePay: {
     payme: "Payme орқали тўлаш",
+    click: "Click орқали тўлаш",
     buy: "Сотиб олиш",
     buySoon: "Тўлов тез орада уланади",
     soon: "Тез орада",

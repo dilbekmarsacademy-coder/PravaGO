@@ -1028,6 +1028,7 @@ enum OrderStatus {
 /// tranzaksiya jadvalini oladi; Order/Subscription umumiy.
 enum PaymentProvider {
   PAYME
+  CLICK
 }
 
 /// Onlayn buyurtma. Narx va muddat serverda (payments/tariffs.ts) belgilanadi va shu yerda muhrlanadi.
@@ -1046,6 +1047,7 @@ model Order {
   paidAt            DateTime?          @db.Timestamptz(3)
   cancelledAt       DateTime?          @db.Timestamptz(3)
   paymeTransactions PaymeTransaction[]
+  clickTransactions ClickTransaction[]
   subscription      Subscription?
 
   @@index([userId, createdAt])
@@ -1070,6 +1072,25 @@ model PaymeTransaction {
 
   @@index([orderId])
   @@index([paymeTime])
+}
+
+/// Click Shop API (Prepare/Complete) tranzaksiyasi. prepareId — Click'ka
+/// merchant_prepare_id (butun son), confirmId — merchant_confirm_id.
+model ClickTransaction {
+  id           String   @id @default(uuid())
+  clickTransId String   @unique @db.VarChar(32)
+  prepareId    Int      @unique @default(autoincrement())
+  orderId      String
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// tiyin
+  amount       Int
+  /// 1 — tayyorlangan (Prepare), 2 — yakunlangan (Complete), -1 — bekor qilingan
+  state        Int
+  confirmId    Int?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([orderId])
 }
 
 /// To'langan buyurtma bergan kirish muddati. Bir nechta bo'lsa ketma-ket ulanadi (uzaytirish).

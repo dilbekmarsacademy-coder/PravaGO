@@ -78,7 +78,7 @@ function TariffCard({ tariff, plan, online }: { tariff: Tariff; plan: Dictionary
         ))}
       </ul>
       <div className="mt-7">
-        {online?.enabled && server ? <PayButtons key={server.id} tariff={server.id} /> : <BuyButton />}
+        {online?.enabled && server ? <PayButtons key={server.id} tariff={server.id} providers={online.providers ?? { payme: true, click: false }} /> : <BuyButton />}
       </div>
     </section>
   );

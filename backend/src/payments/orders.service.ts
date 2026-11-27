@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import type { Order, OrderStatus, Prisma, Tariff } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { clickAvailable, clickCheckoutUrl } from "./click/click.config";
 import { paymeCheckoutUrl, paymentsAvailableFor } from "./payme/payme.config";
 import { PaymeService } from "./payme/payme.service";
 import { ONLINE_TARIFFS, TARIFF_IDS, addsAccess, tariffRank, toTiyin } from "./tariffs";
@@ -10,7 +11,7 @@ const DAY_MS = 86_400_000;
 /** To'lovi boshlanmagan shu tarifdagi yangi buyurtma qayta ishlatiladi. */
 const REUSE_MS = 3600_000;
 
-// Provayderdan mustaqil: Payme, keyin Click/Uzum ham shu funksiyalarni o'z DB tranzaksiyasi ichida chaqiradi.
+// Provayderdan mustaqil: Payme, Click (keyin Uzum) ham shu funksiyalarni o'z DB tranzaksiyasi ichida chaqiradi.
 
 /** Buyurtma qatorini qulflab o'qiydi (parallel so'rovlar navbatga turadi). */
 export async function lockOrder(tx: Tx, id: string): Promise<Order | null> {
@@ -62,6 +63,9 @@ async function replaySubscriptions(tx: Tx, userId: string): Promise<void> {
   });
 }
 
+export const ORDER_PROVIDERS = ["payme", "click"] as const;
+export type OrderProvider = (typeof ORDER_PROVIDERS)[number];
+
 export interface OrderDto {
   id: string;
   tariff: Tariff;
@@ -84,11 +88,12 @@ export class OrdersService {
   ) {}
 
   tariffs(userId: string | undefined) {
-    return { enabled: paymentsAvailableFor(userId), tariffs: TARIFF_IDS.map((id) => ({ id, ...ONLINE_TARIFFS[id] })) };
+    const providers = { payme: paymentsAvailableFor(userId), click: clickAvailable() };
+    return { enabled: providers.payme || providers.click, providers, tariffs: TARIFF_IDS.map((id) => ({ id, ...ONLINE_TARIFFS[id] })) };
   }
 
-  async create(userId: string, tariff: Tariff): Promise<OrderDto & { checkoutUrl: string }> {
-    if (!paymentsAvailableFor(userId)) {
+  async create(userId: string, tariff: Tariff, provider: OrderProvider = "payme"): Promise<OrderDto & { checkoutUrl: string }> {
+    if (provider === "payme" ? !paymentsAvailableFor(userId) : !clickAvailable()) {
       throw new ServiceUnavailableException({ statusCode: 503, code: "PAYMENTS_DISABLED", message: "Onlayn to'lov hozircha o'chiq" });
     }
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
@@ -101,12 +106,23 @@ export class OrdersService {
 
     const { price, durationDays } = ONLINE_TARIFFS[tariff];
     const amount = toTiyin(price);
+    const dbProvider = provider === "click" ? "CLICK" : "PAYME";
     const reusable = await this.prisma.order.findFirst({
-      where: { userId, provider: "PAYME", tariff, amount, durationDays, status: "PENDING", createdAt: { gt: new Date(Date.now() - REUSE_MS) }, paymeTransactions: { none: {} } },
+      where: {
+        userId,
+        provider: dbProvider,
+        tariff,
+        amount,
+        durationDays,
+        status: "PENDING",
+        createdAt: { gt: new Date(Date.now() - REUSE_MS) },
+        paymeTransactions: { none: {} },
+        clickTransactions: { none: {} },
+      },
       orderBy: { createdAt: "desc" },
     });
-    const order = reusable ?? (await this.prisma.order.create({ data: { userId, provider: "PAYME", tariff, amount, durationDays } }));
-    return { ...toDto(order), checkoutUrl: paymeCheckoutUrl(order) };
+    const order = reusable ?? (await this.prisma.order.create({ data: { userId, provider: dbProvider, tariff, amount, durationDays } }));
+    return { ...toDto(order), checkoutUrl: provider === "click" ? clickCheckoutUrl(order) : paymeCheckoutUrl(order) };
   }
 
   /** Faqat egasiga; begona buyurtma ham 404. */

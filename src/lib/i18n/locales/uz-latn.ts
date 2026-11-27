@@ -698,6 +698,7 @@ export const uzLatn: Dictionary = {
   },
   onlinePay: {
     payme: "Payme orqali toʻlash",
+    click: "Click orqali toʻlash",
     buy: "Sotib olish",
     buySoon: "Toʻlov tez orada ulanadi",
     soon: "Tez orada",
