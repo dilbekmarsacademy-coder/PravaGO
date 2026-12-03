@@ -35,7 +35,7 @@ export default function OfferPage() {
       eyebrow="Hujjatlar"
       title="Ommaviy oferta (xizmat koʻrsatish shartnomasi)"
       lead="Ushbu hujjat PravaIshonch platformasida onlayn taʼlim xizmatini koʻrsatish shartlarini belgilaydi. Toʻlov qilish ushbu shartlarni toʻliq qabul qilish hisoblanadi."
-      updated="2026-yil 9-noyabr"
+      updated="2026-yil 3-dekabr"
       jsonLd={jsonLd}
     >
       <DocCard>

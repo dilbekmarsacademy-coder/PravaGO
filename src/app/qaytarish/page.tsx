@@ -25,7 +25,7 @@ export default function RefundPage() {
     ],
   };
   return (
-    <PublicPage eyebrow="Hujjatlar" title={TITLE} lead="Quyida toʻlov va qaytarish qoidalari." updated="2026-yil 9-noyabr" jsonLd={jsonLd}>
+    <PublicPage eyebrow="Hujjatlar" title={TITLE} lead="Quyida toʻlov va qaytarish qoidalari." updated="2026-yil 3-dekabr" jsonLd={jsonLd}>
       <DocCard>
         <DocSection title="1. Toʻlov qaytarilmaydi">
           <p>
