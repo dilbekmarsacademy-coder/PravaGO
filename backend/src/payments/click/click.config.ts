@@ -34,23 +34,24 @@ export function clickAvailable(): boolean {
 
 const RETURN_URL = "https://www.pravaishonch.uz/kabinet/tolov-natija";
 
-/** tiyin → Click summasi (so'm, "48000" yoki "48000.50"). */
+/** tiyin → Click summasi, doim ikki kasr bilan: 4800000 → "48000.00", 4800050 → "48000.50" (butun sonlarda, float'siz). */
 export function tiyinToSom(tiyin: number): string {
-  const som = Math.floor(tiyin / 100);
-  const rest = tiyin % 100;
-  return rest ? `${som}.${String(rest).padStart(2, "0")}` : String(som);
+  if (!Number.isSafeInteger(tiyin) || tiyin < 0) throw new Error("tiyinToSom: summa manfiy bo'lmagan butun son bo'lishi kerak");
+  const som = Math.trunc(tiyin / 100);
+  const rest = tiyin - som * 100;
+  return `${som}.${String(rest).padStart(2, "0")}`;
 }
 
-/** Click to'lov sahifasi (Click Button / havola usuli). */
+/** Click to'lov sahifasi ("Кнопка оплаты — С переходом"): https://my.click.uz/services/pay/?... */
 export function clickCheckoutUrl(order: { id: string; amount: number }): string {
   const cfg = clickConfig()!;
   const params = new URLSearchParams({
     service_id: cfg.serviceId,
     merchant_id: cfg.merchantId,
     merchant_user_id: cfg.merchantUserId,
-    amount: tiyinToSom(order.amount),
     transaction_param: order.id,
+    amount: tiyinToSom(order.amount),
     return_url: `${RETURN_URL}?order=${order.id}`,
   });
-  return `https://my.click.uz/services/pay?${params.toString()}`;
+  return `https://my.click.uz/services/pay/?${params.toString()}`;
 }

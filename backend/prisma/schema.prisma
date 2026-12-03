@@ -1077,18 +1077,20 @@ model PaymeTransaction {
 /// Click Shop API (Prepare/Complete) tranzaksiyasi. prepareId — Click'ka
 /// merchant_prepare_id (butun son), confirmId — merchant_confirm_id.
 model ClickTransaction {
-  id           String   @id @default(uuid())
-  clickTransId String   @unique @db.VarChar(32)
-  prepareId    Int      @unique @default(autoincrement())
-  orderId      String
-  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  id            String   @id @default(uuid())
+  clickTransId  String   @unique @db.VarChar(32)
+  /// Click to'lov hujjati (bigint — satr sifatida)
+  clickPaydocId String?  @db.VarChar(32)
+  prepareId     Int      @unique @default(autoincrement())
+  orderId       String
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   /// tiyin
-  amount       Int
+  amount        Int
   /// 1 — tayyorlangan (Prepare), 2 — yakunlangan (Complete), -1 — bekor qilingan
-  state        Int
-  confirmId    Int?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  state         Int
+  confirmId     Int?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([orderId])
 }

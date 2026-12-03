@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { AppModule } from "../src/app.module";
 import { AuthService } from "../src/auth/auth.service";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { tiyinToSom } from "../src/payments/click/click.config";
 import { somToTiyin } from "../src/payments/click/click.service";
 
 // Click Shop API (Prepare/Complete) va Click orqali buyurtma.
@@ -35,6 +36,8 @@ const userIds: string[] = [];
 const http = () => request(app.getHttpServer());
 let seq = Date.now() * 10;
 const nextClickId = () => String(++seq);
+/** 19 xonali click_trans_id (Number.MAX_SAFE_INTEGER'dan katta). */
+const bigClickId = () => `9${String(Date.now()).slice(-9)}${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
 
 async function newUser(data: Record<string, unknown> = {}) {
   const { token } = await app.get(AuthService).createAnonymousSession("e2e");
@@ -105,20 +108,32 @@ describe("summa o'girish", () => {
     expect(somToTiyin("-1")).toBeNull();
     expect(somToTiyin("1e5")).toBeNull();
   });
+
+  it("tiyin → Click summasi doim 'N.NN' (float'siz)", () => {
+    expect(tiyinToSom(4_800_000)).toBe("48000.00");
+    expect(tiyinToSom(4_800_050)).toBe("48000.50");
+    expect(tiyinToSom(4_800_001)).toBe("48000.01");
+    expect(tiyinToSom(29)).toBe("0.29");
+    expect(tiyinToSom(0)).toBe("0.00");
+    expect(tiyinToSom(123_456_789_012)).toBe("1234567890.12");
+    expect(() => tiyinToSom(1.5)).toThrow();
+    expect(() => tiyinToSom(-100)).toThrow();
+  });
 });
 
 describe("create-order provider=click", () => {
-  it("Click to'lov havolasini qaytaradi; summa so'mda", async () => {
+  it("Click to'lov havolasini qaytaradi; summa so'mda, ikki kasr bilan", async () => {
     const u = await newUser();
     const o = await newOrder(u);
+    expect(o.checkoutUrl.startsWith("https://my.click.uz/services/pay/?")).toBe(true);
     const url = new URL(o.checkoutUrl);
-    expect(url.origin + url.pathname).toBe("https://my.click.uz/services/pay");
+    expect(url.origin + url.pathname).toBe("https://my.click.uz/services/pay/");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       service_id: SERVICE,
       merchant_id: "22222",
       merchant_user_id: "33333",
-      amount: "48000",
       transaction_param: o.id,
+      amount: "48000.00",
       return_url: `https://www.pravaishonch.uz/kabinet/tolov-natija?order=${o.id}`,
     });
     expect((await order(o.id)).provider).toBe("CLICK");
@@ -154,9 +169,32 @@ describe("Prepare", () => {
     const o = await newOrder(await newUser());
     const req = prepareReq(o.id);
     const res = await post("prepare", req);
-    expect(res).toEqual({ click_trans_id: Number(req.click_trans_id), merchant_trans_id: o.id, merchant_prepare_id: expect.any(Number), error: 0, error_note: "Success" });
+    expect(res).toEqual({ click_trans_id: req.click_trans_id, merchant_trans_id: o.id, merchant_prepare_id: expect.any(Number), error: 0, error_note: "Success" });
     const t = await prisma.clickTransaction.findUniqueOrThrow({ where: { clickTransId: req.click_trans_id } });
-    expect(t).toMatchObject({ orderId: o.id, amount: STANDARD, state: 1, prepareId: res.merchant_prepare_id });
+    expect(t).toMatchObject({ orderId: o.id, clickPaydocId: "777", amount: STANDARD, state: 1, prepareId: res.merchant_prepare_id });
+  });
+
+  it("19 xonali click_trans_id va click_paydoc_id aniqligini yo'qotmaydi (Prepare va Complete)", async () => {
+    const o = await newOrder(await newUser());
+    const id = bigClickId();
+    const paydoc = bigClickId();
+    expect(id).toHaveLength(19);
+    expect(Number.isSafeInteger(Number(id))).toBe(false);
+    const req = prepareReq(o.id, { click_trans_id: id, click_paydoc_id: paydoc });
+    const raw = await http().post("/payments/click/prepare").type("form").send(req).expect(200);
+    expect(raw.text).toContain(`"click_trans_id":"${id}"`);
+    expect(raw.body).toMatchObject({ click_trans_id: id, error: 0 });
+    const t = await prisma.clickTransaction.findUniqueOrThrow({ where: { clickTransId: id } });
+    expect(t.clickPaydocId).toBe(paydoc);
+    const done = await http().post("/payments/click/complete").type("form").send(completeReq(req, raw.body.merchant_prepare_id)).expect(200);
+    expect(done.text).toContain(`"click_trans_id":"${id}"`);
+    expect(done.body).toMatchObject({ click_trans_id: id, merchant_confirm_id: raw.body.merchant_prepare_id, error: 0 });
+    // JSON'da katta son allaqachon aniqligini yo'qotgan — qabul qilinmaydi (-8), yozuv yaratilmaydi.
+    const lossy = prepareReq(o.id);
+    const bad = await http().post("/payments/click/prepare").set("Content-Type", "application/json").send(JSON.stringify({ ...lossy }).replace(`"click_trans_id":"${lossy.click_trans_id}"`, `"click_trans_id":${id}1`)).expect(200);
+    expect(bad.body.error).toBe(-8);
+    // Raqam bo'lmagan click_paydoc_id -8.
+    expect((await post("prepare", prepareReq(o.id, { click_paydoc_id: "12a" }))).error).toBe(-8);
   });
 
   it("JSON tanasi ham qabul qilinadi; '48000.00' summa ham to'g'ri", async () => {
@@ -219,7 +257,7 @@ describe("Complete", () => {
     const o = await newOrder(u);
     const { req, prepareId } = await prepared(o.id);
     const res = await post("complete", completeReq(req, prepareId));
-    expect(res).toEqual({ click_trans_id: Number(req.click_trans_id), merchant_trans_id: o.id, merchant_confirm_id: prepareId, error: 0, error_note: "Success" });
+    expect(res).toEqual({ click_trans_id: req.click_trans_id, merchant_trans_id: o.id, merchant_confirm_id: prepareId, error: 0, error_note: "Success" });
     expect((await order(o.id)).status).toBe("PAID");
     expect(await subs(o.id)).toBe(1);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
@@ -281,6 +319,36 @@ describe("Complete", () => {
     expect((await post("complete", completeReq(b.req, b.prepareId))).error).toBe(-4);
     expect((await prisma.clickTransaction.findUniqueOrThrow({ where: { clickTransId: b.req.click_trans_id } })).state).toBe(-1);
     expect(await subs(o.id)).toBe(1);
+  });
+
+  it("obunani faollashtirishda kutilmagan xato: -7, hech narsa saqlanmaydi, qayta Complete obunani beradi", async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, "error").mockImplementation((msg: unknown) => void lines.push(String(msg)));
+    try {
+      const u = await newUser();
+      const o = await newOrder(u);
+      const { req, prepareId } = await prepared(o.id);
+      // Subscription.orderId unique — oldindan qo'yilgan yozuv markOrderPaid ichida xato beradi.
+      const blocker = await prisma.subscription.create({ data: { userId: u.id, orderId: o.id, tariff: "STANDART_14", durationDays: 14, activatedAt: new Date(), startsAt: new Date() } });
+      const c = completeReq(req, prepareId);
+      const res = await post("complete", c);
+      expect(res).toEqual({ click_trans_id: req.click_trans_id, merchant_trans_id: o.id, merchant_confirm_id: null, error: -7, error_note: "Failed to update user" });
+      expect((await prisma.clickTransaction.findUniqueOrThrow({ where: { clickTransId: req.click_trans_id } })).state).toBe(1);
+      expect((await order(o.id)).status).toBe("PENDING");
+      const err = lines.find((l) => l.startsWith("complete failed"));
+      expect(err).toContain(`orderId=${o.id}`);
+      expect(err).toContain(`click_trans_id=${req.click_trans_id}`);
+      expect(lines.join("\n")).not.toContain(c.sign_string);
+      expect(lines.join("\n")).not.toContain(SECRET);
+      // Muammo bartaraf etildi — Click qayta urinadi.
+      await prisma.subscription.delete({ where: { id: blocker.id } });
+      expect(await post("complete", c)).toMatchObject({ error: 0, merchant_confirm_id: prepareId });
+      expect((await order(o.id)).status).toBe("PAID");
+      expect(await subs(o.id)).toBe(1);
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).subscriptionTariff).toBe("STANDART_14");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("boshqa provayderda to'langan buyurtma: Complete -4, obuna qo'shilmaydi", async () => {

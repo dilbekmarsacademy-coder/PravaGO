@@ -22,6 +22,7 @@ export const CLICK_ERROR = {
   ALREADY_PAID: -4,
   ORDER_NOT_FOUND: -5,
   TRANSACTION_NOT_FOUND: -6,
+  UPDATE_FAILED: -7,
   BAD_REQUEST: -8,
   CANCELLED: -9,
 } as const;
@@ -34,6 +35,7 @@ const NOTE: Record<number, string> = {
   [-4]: "Already paid",
   [-5]: "Order does not exist",
   [-6]: "Transaction does not exist",
+  [-7]: "Failed to update user",
   [-8]: "Error in request from click",
   [-9]: "Transaction cancelled",
 };
@@ -43,7 +45,10 @@ class ClickFail {
 }
 
 interface Fields {
+  /** bigint — doim satr (JS Number aniqlikni yo'qotadi). */
   clickTransId: string;
+  /** bigint — satr; Click yubormasa null. */
+  clickPaydocId: string | null;
   serviceId: string;
   merchantTransId: string;
   merchantPrepareId: string | null;
@@ -55,7 +60,8 @@ interface Fields {
 }
 
 export interface ClickReply {
-  click_trans_id: number | string | null;
+  /** So'rovda kelgan matn aynan (bigint — Number'ga o'girilmaydi). */
+  click_trans_id: string | null;
   merchant_trans_id: string | null;
   merchant_prepare_id?: number | null;
   merchant_confirm_id?: number | null;
@@ -63,10 +69,15 @@ export interface ClickReply {
   error_note: string;
 }
 
-/** Forma (satr) yoki JSON (son) — satr ko'rinishida; boshqa tur yoki juda uzun — null. */
+/**
+ * Forma (satr) yoki JSON (son) — satr ko'rinishida; boshqa tur yoki juda uzun — null.
+ * JSON'dagi son faqat xavfsiz butun bo'lsa olinadi (summa — chekli son): katta bigint
+ * JSON.parse'da aniqligini yo'qotgan bo'ladi, uni qabul qilib bo'lmaydi.
+ */
 function field(body: Body, key: string, max = 64): string | null {
   const v = body[key];
-  const s = typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
+  const numOk = typeof v === "number" && (key === "amount" ? Number.isFinite(v) : Number.isSafeInteger(v));
+  const s = typeof v === "string" ? v : numOk ? String(v) : null;
   if (s === null || !s || s.length > max || s.includes("\0")) return null;
   return s;
 }
@@ -90,13 +101,6 @@ function forLog(body: Body | null): unknown {
   const copy: Body = { ...body };
   if (typeof copy.sign_string === "string") copy.sign_string = `${copy.sign_string.slice(0, 4)}…`;
   return redactForLog(copy);
-}
-
-/** click_trans_id javobda son sifatida (Click uni son yuboradi). */
-function echoId(v: string | null): number | string | null {
-  if (v === null) return null;
-  const n = Number(v);
-  return Number.isSafeInteger(n) ? n : v;
 }
 
 @Injectable()
@@ -123,7 +127,7 @@ export class ClickService implements OnModuleInit {
   private async handle(action: number, raw: unknown): Promise<ClickReply> {
     const body = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Body | null;
     const base = {
-      click_trans_id: echoId(body ? field(body, "click_trans_id", 20) : null),
+      click_trans_id: body ? field(body, "click_trans_id", 20) : null,
       merchant_trans_id: body ? field(body, "merchant_trans_id") : null,
     };
     const idKey = action === ACTION.PREPARE ? "merchant_prepare_id" : "merchant_confirm_id";
@@ -139,7 +143,15 @@ export class ClickService implements OnModuleInit {
     } catch (err) {
       let code: number = CLICK_ERROR.BAD_REQUEST;
       if (err instanceof ClickFail) code = err.error;
-      else this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
+      else if (action === ACTION.COMPLETE) {
+        // Kutilmagan xato (masalan, obunani faollashtirishda): DB tranzaksiyasi to'liq
+        // qaytarilgan, Click tranzaksiyasi PREPARED holatida qoladi — -7 bilan Click qayta
+        // uradi va keyingi Complete obunani beradi. Logda sign va sirlar yo'q.
+        code = CLICK_ERROR.UPDATE_FAILED;
+        this.log.error(
+          `complete failed (orderId=${base.merchant_trans_id ?? "-"}, click_trans_id=${base.click_trans_id ?? "-"}): ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+        );
+      } else this.log.error(err instanceof Error ? (err.stack ?? err.message) : String(err));
       reply = { ...base, [idKey]: null, error: code, error_note: NOTE[code] };
     }
     const name = action === ACTION.PREPARE ? "prepare" : "complete";
@@ -160,6 +172,7 @@ export class ClickService implements OnModuleInit {
     if (!/^-?\d{1,10}$/.test(errorStr)) throw new ClickFail(CLICK_ERROR.BAD_REQUEST);
     return {
       clickTransId: need("click_trans_id", /^\d{1,20}$/, 20),
+      clickPaydocId: this.optional(body, "click_paydoc_id"),
       serviceId: need("service_id", /^\d{1,20}$/, 20),
       merchantTransId: need("merchant_trans_id", /^[^\s]{1,64}$/),
       merchantPrepareId: action === ACTION.COMPLETE ? need("merchant_prepare_id", /^\d{1,10}$/, 10) : null,
@@ -169,6 +182,14 @@ export class ClickService implements OnModuleInit {
       signString: need("sign_string", /^[0-9a-fA-F]{32}$/, 32),
       error: Number(errorStr),
     };
+  }
+
+  /** Ixtiyoriy bigint maydon: yo'q — null, bor bo'lsa faqat raqamlar (aks holda -8). */
+  private optional(body: Body, key: string): string | null {
+    if (body[key] === undefined || body[key] === "") return null;
+    const v = field(body, key, 20);
+    if (v === null || !/^\d{1,20}$/.test(v)) throw new ClickFail(CLICK_ERROR.BAD_REQUEST);
+    return v;
   }
 
   /** md5(click_trans_id + service_id + SECRET_KEY + merchant_trans_id + [merchant_prepare_id] + amount + action + sign_time) — kelgan satrlar o'zgartirilmaydi. */
@@ -200,7 +221,7 @@ export class ClickService implements OnModuleInit {
       }
       const fail = await this.payableError(tx, order, f.amount);
       if (fail) return fail;
-      const t = await tx.clickTransaction.create({ data: { clickTransId: f.clickTransId, orderId: order!.id, amount: order!.amount, state: CLICK_STATE.PREPARED } });
+      const t = await tx.clickTransaction.create({ data: { clickTransId: f.clickTransId, clickPaydocId: f.clickPaydocId, orderId: order!.id, amount: order!.amount, state: CLICK_STATE.PREPARED } });
       return t.prepareId;
     });
     if (outcome instanceof ClickFail) throw outcome;
@@ -239,7 +260,7 @@ export class ClickService implements OnModuleInit {
       if (order.status !== "PENDING") return this.cancel(tx, t, CLICK_ERROR.CANCELLED);
       if (!addsAccess(await tx.user.findUniqueOrThrow({ where: { id: order.userId } }), order.tariff)) return this.cancel(tx, t, CLICK_ERROR.ALREADY_PAID);
       await markOrderPaid(tx, order, new Date());
-      const done = await tx.clickTransaction.update({ where: { id: t.id }, data: { state: CLICK_STATE.CONFIRMED, confirmId: t.prepareId } });
+      const done = await tx.clickTransaction.update({ where: { id: t.id }, data: { state: CLICK_STATE.CONFIRMED, confirmId: t.prepareId, clickPaydocId: t.clickPaydocId ?? f.clickPaydocId } });
       return done.confirmId!;
     });
     if (outcome instanceof ClickFail) throw outcome;
