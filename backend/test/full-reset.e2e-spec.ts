@@ -15,6 +15,8 @@ import { adminHeaders, configureAdminEnv, createTestAdmin } from "./helpers/admi
 // video surish (GET /lessons/:id → topicCompleted). Faqat test bazasi.
 
 const iso = (s: string) => new Date(s);
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const TOPIC = "full-reset-e2e-topic";
 // Darsi bor mavzu (lessons.config) — video + test.
 const LESSON = "day4-topic6";
@@ -259,20 +261,25 @@ describe("Shanba jadvali: catch-up ortiqcha nollamaydi", () => {
   });
 
   it("chegaradan keyin qo'lda/to'liq nollash bo'lgan bo'lsa — hafta 'covered', qayta nollanmaydi", async () => {
-    const boundary = iso("2026-12-05T17:00:00Z");
+    // Sana bugungi kundan hisoblanadi: yuqoridagi "haftalik" testi nextResetAt(now) haftasini
+    // "done" qiladi — qattiq sana (masalan 2026-12-05) o'sha hafta bilan to'qnashib qolardi.
+    // 2 hafta keyingi shanba chegarasi hech qaysi boshqa test bilan kesishmaydi.
+    const boundary = new Date(nextResetAt(new Date()).getTime() + 14 * DAY_MS);
+    const after = (ms: number) => new Date(boundary.getTime() + ms);
     const weekKey = weekKeyOf(boundary);
     await prisma.weeklyReset.create({
-      data: { weekKey: "manual-e2e-after-boundary", status: "done", triggeredBy: "manual", startedAt: iso("2026-12-05T18:00:00Z"), finishedAt: iso("2026-12-05T18:01:00Z") },
+      data: { weekKey: "manual-e2e-after-boundary", status: "done", triggeredBy: "manual", startedAt: after(HOUR_MS), finishedAt: after(HOUR_MS + 60_000) },
     });
     const u = await newUser("Catchup");
     await prisma.topicTestAttempt.create({ data: { userId: u.userId, topicId, correct: 10, total: 10, percent: 100 } });
-    const res = await service.runWeekly("catchup", iso("2026-12-06T05:00:00Z"));
+    const res = await service.runWeekly("catchup", after(12 * HOUR_MS));
     expect(res.skipped).toBe(true);
     expect((await prisma.weeklyReset.findUniqueOrThrow({ where: { weekKey } })).status).toBe("covered");
     expect((await live(u.userId)).topic).toBe(1);
     // Keyingi shanba — odatdagidek bajariladi.
-    const next = await service.runWeekly("cron", iso("2026-12-12T17:01:00Z"));
-    expect(next).toMatchObject({ skipped: false, weekKey: weekKeyOf(lastResetBoundary(iso("2026-12-12T17:01:00Z"))) });
+    const nextAt = after(7 * DAY_MS + 60_000);
+    const next = await service.runWeekly("cron", nextAt);
+    expect(next).toMatchObject({ skipped: false, weekKey: weekKeyOf(lastResetBoundary(nextAt)) });
     expect((await live(u.userId)).topic).toBe(0);
   });
 });
