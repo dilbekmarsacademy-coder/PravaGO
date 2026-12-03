@@ -59,7 +59,7 @@ export class AdminUsersController {
     return this.users.setVideosUnlocked(admin, ip, params.id, body.enabled);
   }
 
-  /** Foydalanuvchini butunlay o'chirish: sessiyalari, progressi, saqlanganlari va to'lovlari bilan. */
+  /** Foydalanuvchini butunlay o'chirish: sessiyalari, progressi va saqlanganlari bilan. Onlayn buyurtmalar (Payme/Click) saqlanadi — Order.userId NULL bo'ladi. */
   @Delete(":id")
   @HttpCode(204)
   async remove(@Param() params: UserIdParamDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string): Promise<void> {

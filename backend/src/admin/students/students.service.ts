@@ -7,6 +7,7 @@ import type { AdminUser } from "../admin-request";
 import { AuditService } from "../audit.service";
 import { hashSecret } from "../password";
 import { computeProgress, loadBestPercents, loadCourseTopics, type UserProgress } from "../progress";
+import { detachUserOrders } from "../../payments/orders.service";
 import type { CreateStudentDto, StudentsQueryDto, UpdateStudentDto } from "./students.dto";
 
 /** Yaratilgan o'quvchi — parolsiz (parolni admin o'zi kiritgan, javobda qaytmaydi). */
@@ -306,6 +307,8 @@ export class StudentsService {
       const user = await tx.user.findUnique({ where: { id }, select: { ...AUDIT_SELECT, type: true } });
       if (!user || user.type !== "CENTER") throw new NotFoundException({ statusCode: 404, code: "STUDENT_NOT_FOUND", message: "O'quvchi topilmadi" });
       await tx.analyticsEvent.updateMany({ where: { userId: id }, data: { userId: null } });
+      // Onlayn buyurtmalar va Payme/Click tranzaksiyalari saqlanadi (Order.userId → NULL).
+      await detachUserOrders(tx, user, new Date());
       await tx.user.delete({ where: { id } });
       await this.audit.log(admin, ip, { action: "student.deleted", entityType: "user", entityId: id, before: user }, tx);
     });

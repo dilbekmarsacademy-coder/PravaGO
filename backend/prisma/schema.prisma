@@ -1034,8 +1034,13 @@ enum PaymentProvider {
 /// Onlayn buyurtma. Narx va muddat serverda (payments/tariffs.ts) belgilanadi va shu yerda muhrlanadi.
 model Order {
   id                String             @id @default(uuid())
-  userId            String
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// null — foydalanuvchi o'chirilgan: buyurtma va tranzaksiyalar hisob uchun saqlanadi.
+  userId            String?
+  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Foydalanuvchi o'chirilganda yoziladigan nusxa (o'chirilmaguncha null).
+  formerUserId      String?
+  customerName      String?            @db.VarChar(200)
+  customerPhone     String?            @db.VarChar(32)
   provider          PaymentProvider
   tariff            Tariff
   /// tiyin

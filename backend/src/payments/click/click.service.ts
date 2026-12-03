@@ -235,6 +235,8 @@ export class ClickService implements OnModuleInit {
     if (order.status === "PAID") return new ClickFail(CLICK_ERROR.ALREADY_PAID);
     if (order.status === "CANCELLED") return new ClickFail(CLICK_ERROR.CANCELLED);
     if (somToTiyin(amount) !== order.amount) return new ClickFail(CLICK_ERROR.WRONG_AMOUNT);
+    // Foydalanuvchisi o'chirilgan buyurtma (odatda allaqachon CANCELLED — detachUserOrders).
+    if (!order.userId) return new ClickFail(CLICK_ERROR.CANCELLED);
     // Payme'da jarayonda yoki to'langan (himoya qatlami: CLICK buyurtmasiga Payme tranzaksiyasi bo'lmasligi kerak).
     const payme = await tx.paymeTransaction.count({ where: { orderId: order.id, state: { in: [PAYME_STATE.CREATED, PAYME_STATE.PERFORMED] } } });
     if (payme) return new ClickFail(CLICK_ERROR.ALREADY_PAID);
@@ -257,7 +259,7 @@ export class ClickService implements OnModuleInit {
       if (f.error < 0) return this.cancel(tx, t, CLICK_ERROR.CANCELLED);
       if (somToTiyin(f.amount) !== t.amount) return new ClickFail(CLICK_ERROR.WRONG_AMOUNT);
       if (order.status === "PAID") return this.cancel(tx, t, CLICK_ERROR.ALREADY_PAID);
-      if (order.status !== "PENDING") return this.cancel(tx, t, CLICK_ERROR.CANCELLED);
+      if (order.status !== "PENDING" || !order.userId) return this.cancel(tx, t, CLICK_ERROR.CANCELLED);
       if (!addsAccess(await tx.user.findUniqueOrThrow({ where: { id: order.userId } }), order.tariff)) return this.cancel(tx, t, CLICK_ERROR.ALREADY_PAID);
       await markOrderPaid(tx, order, new Date());
       const done = await tx.clickTransaction.update({ where: { id: t.id }, data: { state: CLICK_STATE.CONFIRMED, confirmId: t.prepareId, clickPaydocId: t.clickPaydocId ?? f.clickPaydocId } });

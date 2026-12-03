@@ -163,7 +163,7 @@ export class PaymeService implements OnModuleInit {
     // Xato tranzaksiya ICHIDA otilmaydi: timeout bo'yicha bekor qilish saqlanishi kerak.
     const outcome = await this.withTransaction(params, async (tx, t, order) => {
       if (t.state === STATE.PERFORMED) return t;
-      if (t.state !== STATE.CREATED || (await this.expire(tx, t)) || order.status !== "PENDING") return paymeErrors.cannotPerform();
+      if (t.state !== STATE.CREATED || (await this.expire(tx, t)) || order.status !== "PENDING" || !order.userId) return paymeErrors.cannotPerform();
       const now = new Date();
       await markOrderPaid(tx, order, now);
       return tx.paymeTransaction.update({ where: { id: t.id }, data: { state: STATE.PERFORMED, performTime: BigInt(now.getTime()) } });
@@ -223,6 +223,8 @@ export class PaymeService implements OnModuleInit {
     if (order.provider !== "PAYME") throw paymeErrors.orderUnavailable();
     if (amount !== order.amount) throw paymeErrors.wrongAmount();
     if (order.status !== "PENDING") throw paymeErrors.orderUnavailable();
+    // Foydalanuvchisi o'chirilgan buyurtma.
+    if (!order.userId) throw paymeErrors.orderUnavailable();
     // Buyurtma ochiq turganda foydalanuvchi boshqa to'lov bilan shu (yoki yuqori) kirishni olgan bo'lsa.
     if (!addsAccess(await tx.user.findUniqueOrThrow({ where: { id: order.userId } }), order.tariff)) throw paymeErrors.orderUnavailable();
     if (await tx.paymeTransaction.count({ where: { orderId: order.id, state: { in: [STATE.CREATED, STATE.PERFORMED] } } })) throw paymeErrors.orderUnavailable();

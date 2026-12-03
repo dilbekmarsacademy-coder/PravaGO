@@ -33,8 +33,12 @@ export function paymeMerchantId(): string | null {
 export function paymentsAvailableFor(userId: string | undefined): boolean {
   if (!paymentsEnabled() || !paymeEnv() || !paymeMerchantId() || !paymeKey()) return false;
   if (paymeEnv() === "prod" || process.env.VERCEL_ENV !== "production") return true;
-  const allowed = (process.env.PAYME_TEST_USERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return userId !== undefined && allowed.includes(userId);
+  return userId !== undefined && paymeTestUserIds().includes(userId);
+}
+
+/** PAYME_TEST_USERS — sinov (sandbox) foydalanuvchilari ID'lari. Admin daromadida ham hisobga olinmaydi. */
+export function paymeTestUserIds(): string[] {
+  return (process.env.PAYME_TEST_USERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 }
 
 const RETURN_URL = "https://www.pravaishonch.uz/kabinet/tolov-natija";

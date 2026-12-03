@@ -4,6 +4,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { PASS_PERCENT } from "../../common/rules";
 import { loadCourseTopics } from "../progress";
 import { COURSE_PRICES, EXAM_STATUSES } from "../../common/prices";
+import { paymeTestUserIds } from "../../payments/payme/payme.config";
+import { buildOnlineRevenue, type OnlineRevenue, type RevenueRow } from "./online-revenue";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** "Bugun" — Toshkent vaqti bo'yicha (UTC+5). */
@@ -169,6 +171,7 @@ export class StatsService {
       topWrong,
       funnel: await this.funnel(topics),
       sales: await this.sales(since),
+      onlineRevenue: await this.onlineRevenue(now),
       passRate: await this.passRate(since),
     };
   }
@@ -186,6 +189,44 @@ export class StatsService {
       return { tariff, label: TARIFF_LABELS[tariff], price: COURSE_PRICES[tariff], count: own.reduce((a, r) => a + n(r.c), 0), revenue: own.reduce((a, r) => a + n(r.revenue), 0) };
     });
     return { byTariff, count: byTariff.reduce((a, t) => a + t.count, 0), revenue: byTariff.reduce((a, t) => a + t.revenue, 0) };
+  }
+
+  /**
+   * Payme/Click daromadi — faqat PAID buyurtmalar (paidAt bo'yicha): jami, bugun (Toshkent),
+   * 7 va 30 kun. Sinov foydalanuvchilari (PAYME_TEST_USERS; o'chirilgan bo'lsa formerUserId)
+   * daromadga kirmaydi. Bekor qilingan (qaytarilgan) buyurtma PAID emas — hisobga olinmaydi.
+   */
+  async onlineRevenue(now = Date.now()): Promise<OnlineRevenue> {
+    const testIds = paymeTestUserIds();
+    const today = rangeStart("today", now);
+    const d7 = rangeStart("7d", now);
+    const d30 = rangeStart("30d", now);
+    const rows = await this.prisma.$queryRaw<
+      { provider: string; tariff: string; test: boolean; c: bigint; s: bigint | null; ct: bigint; st: bigint | null; c7: bigint; s7: bigint | null; c30: bigint; s30: bigint | null }[]
+    >`
+      SELECT o.provider::text AS provider, o.tariff::text AS tariff,
+        COALESCE(COALESCE(o."userId", o."formerUserId") = ANY(${testIds}::text[]), false) AS test,
+        COUNT(*) AS c, SUM(o.amount) AS s,
+        COUNT(*) FILTER (WHERE o."paidAt" >= ${today}) AS ct, SUM(o.amount) FILTER (WHERE o."paidAt" >= ${today}) AS st,
+        COUNT(*) FILTER (WHERE o."paidAt" >= ${d7}) AS c7, SUM(o.amount) FILTER (WHERE o."paidAt" >= ${d7}) AS s7,
+        COUNT(*) FILTER (WHERE o."paidAt" >= ${d30}) AS c30, SUM(o.amount) FILTER (WHERE o."paidAt" >= ${d30}) AS s30
+      FROM "Order" o
+      WHERE o.status = 'PAID'
+      GROUP BY 1, 2, 3`;
+    const data: RevenueRow[] = rows.map((r) => ({
+      provider: r.provider,
+      tariff: r.tariff,
+      test: r.test,
+      count: n(r.c),
+      amount: n(r.s),
+      countToday: n(r.ct),
+      amountToday: n(r.st),
+      count7d: n(r.c7),
+      amount7d: n(r.s7),
+      count30d: n(r.c30),
+      amount30d: n(r.s30),
+    }));
+    return buildOnlineRevenue(data, testIds.length);
   }
 
   /** 98% qoidasi: davrdagi urinishlardan nechtasi o'tdi va nechta foydalanuvchi kamida bitta testdan o'tdi. */

@@ -6,6 +6,7 @@ import { AuditService } from "../audit.service";
 import { deviceLabel, deviceType } from "../../common/device";
 import { PASS_PERCENT } from "../../common/rules";
 import { LESSONS } from "../../lessons/lessons.config";
+import { detachUserOrders } from "../../payments/orders.service";
 import { userSearch } from "../../payments/payments.service";
 import { computeProgress, loadBestPercents, loadCourseTopics, type CourseTopic, type UserProgress } from "../progress";
 import type { UsersQueryDto } from "./admin-users.dto";
@@ -332,6 +333,8 @@ export class AdminUsersService {
       if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
       // Analitikada userId FK emas — ichki ID'ni ham uzib qo'yamiz.
       await tx.analyticsEvent.updateMany({ where: { userId: id }, data: { userId: null } });
+      // Onlayn buyurtmalar va Payme/Click tranzaksiyalari saqlanadi (Order.userId → NULL).
+      await detachUserOrders(tx, user, new Date());
       await tx.user.delete({ where: { id } });
       await this.audit.log(admin, ip, { action: "user.deleted", entityType: "user", entityId: id, before: user }, tx);
     });

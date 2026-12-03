@@ -6,6 +6,7 @@ import { formatDuration, formatNumber, formatSom } from "@/lib/admin/format";
 import { BarChart, HBars } from "@/components/admin/charts";
 import MissingAnswersBanner from "@/components/admin/MissingAnswersBanner";
 import MissingKeywordsBanner from "@/components/admin/MissingKeywordsBanner";
+import OnlineRevenuePanel, { type OnlineRevenue } from "@/components/admin/OnlineRevenuePanel";
 import { ErrorBlock, LoadingBlock, PageHeader, Panel, StatCard, Table, Tabs, Td, Th } from "@/components/admin/ui";
 
 type Range = "today" | "7d" | "30d";
@@ -23,6 +24,7 @@ interface Dashboard {
   abandoned: { slug: string; title: string; started: number; finished: number; abandoned: number }[];
   topWrong: { questionId: string; topicSlug: string; order: number; text: string; answers: number; wrong: number; wrongRate: number }[];
   sales?: { byTariff: { tariff: string; label: string; price: number; count: number; revenue: number }[]; count: number; revenue: number };
+  onlineRevenue?: OnlineRevenue;
   passRate?: { threshold: number; attempts: number; passed: number; percent: number; users: { total: number; passed: number; percent: number } };
   funnel: {
     registered: number;
@@ -153,6 +155,8 @@ export default function AdminDashboardPage() {
               </div>
             </div>
           )}
+
+          {data.onlineRevenue && <OnlineRevenuePanel data={data.onlineRevenue} />}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Panel title="Tashrifchilar">

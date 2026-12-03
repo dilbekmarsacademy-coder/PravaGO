@@ -21,21 +21,37 @@ export async function lockOrder(tx: Tx, id: string): Promise<Order | null> {
 
 /** Buyurtma qulflangan va PENDING bo'lishi shart. */
 export async function markOrderPaid(tx: Tx, order: Order, now: Date): Promise<void> {
+  // Foydalanuvchisi o'chirilgan buyurtma PENDING bo'lib qolmaydi (detachUserOrders) — bu himoya qatlami.
+  if (!order.userId) throw new Error(`markOrderPaid: buyurtma ${order.id} foydalanuvchisiz`);
+  const userId = order.userId;
   await tx.order.update({ where: { id: order.id }, data: { status: "PAID", paidAt: now } });
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${order.userId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
   await tx.subscription.create({
-    data: { userId: order.userId, orderId: order.id, tariff: order.tariff, durationDays: order.durationDays, activatedAt: now, startsAt: now },
+    data: { userId, orderId: order.id, tariff: order.tariff, durationDays: order.durationDays, activatedAt: now, startsAt: now },
   });
-  await replaySubscriptions(tx, order.userId);
+  await replaySubscriptions(tx, userId);
 }
 
 /** Bekor qilish; to'langan bo'lsa obunasi olib tashlanadi. */
 export async function cancelOrder(tx: Tx, order: Order, now: Date): Promise<void> {
   await tx.order.update({ where: { id: order.id }, data: { status: "CANCELLED", cancelledAt: now } });
-  if (order.status !== "PAID") return;
+  // Foydalanuvchi o'chirilgan bo'lsa obunasi ham yo'q — qayta hisoblanadigan kirish yo'q.
+  if (order.status !== "PAID" || !order.userId) return;
   await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${order.userId} FOR UPDATE`;
   await tx.subscription.updateMany({ where: { orderId: order.id, revokedAt: null }, data: { revokedAt: now } });
   await replaySubscriptions(tx, order.userId);
+}
+
+/**
+ * Foydalanuvchini o'chirishdan OLDIN (o'sha tranzaksiyada) chaqiriladi. Buyurtmalar va
+ * Payme/Click tranzaksiyalari o'chmaydi (Order.userId → SET NULL): buyurtmaga ism, telefon
+ * va eski ID nusxasi yoziladi; ochiq (PENDING) buyurtmalar bekor qilinadi — egasiz
+ * buyurtma keyin to'lanib qolmasin (Payme/Click ularni "to'lab bo'lmaydi" deb rad etadi).
+ */
+export async function detachUserOrders(tx: Tx, user: { id: string; firstName: string | null; lastName: string | null; phone: string | null }, now: Date): Promise<void> {
+  const name = [user.firstName, user.lastName].map((s) => s?.trim()).filter(Boolean).join(" ").slice(0, 200) || null;
+  await tx.order.updateMany({ where: { userId: user.id }, data: { formerUserId: user.id, customerName: name, customerPhone: user.phone } });
+  await tx.order.updateMany({ where: { userId: user.id, status: "PENDING" }, data: { status: "CANCELLED", cancelledAt: now } });
 }
 
 /**
