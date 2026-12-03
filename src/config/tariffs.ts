@@ -87,8 +87,6 @@ const LIST: Tariff[] = [
 export const TARIFFS: Tariff[] = [...LIST].sort((a, b) => a.order - b.order);
 
 export const TARIFF_RULES = {
-  /** Bepul sinov muddati (kun). */
-  trialDays: 1,
   /** Bitta akkaunt — nechta qurilma. */
   maxDevices: 1,
   /** Farqini to'lab yuqori tarifga o'tish — hozircha faqat flag, mantiq keyingi bosqichda. */

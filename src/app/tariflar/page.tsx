@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GiftIcon, MonitorSmartphoneIcon, ShieldCheckIcon, UserCheckIcon } from "lucide-react";
+import { MonitorSmartphoneIcon, ShieldCheckIcon, UserCheckIcon } from "lucide-react";
 import { BUSINESS } from "@/config/business";
 import { getRequisites } from "@/config/requisites.server";
 import { TARIFFS, TARIFF_RULES, UNTIL_PASSED_LABEL, formatSom, inheritsLabel, minPrice } from "@/config/tariffs";
@@ -10,7 +10,7 @@ import TariffCards from "@/components/tariffs/TariffCards";
 import { DocSection, PublicPage } from "@/components/legal/PublicPage";
 
 const TITLE = "Tariflar va narxlar";
-const DESCRIPTION = `PravaIshonch tariflari: ${TARIFFS.map((t) => `${t.name} — ${formatSom(minPrice(t))}${t.options.length > 1 ? "dan" : ""}`).join(", ")}. ${TARIFF_RULES.trialDays} kunlik bepul sinov, haydovchilik imtihoniga onlayn tayyorgarlik.`;
+const DESCRIPTION = `PravaIshonch tariflari: ${TARIFFS.map((t) => `${t.name} — ${formatSom(minPrice(t))}${t.options.length > 1 ? "dan" : ""}`).join(", ")}. Haydovchilik imtihoniga onlayn tayyorgarlik.`;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -49,14 +49,7 @@ export default function TariffsPage() {
       lead="Standart — testlar bilan mustaqil tayyorgarlik. Premium va Mentor — videodarslar, shaxsiy kurator va ustoz bilan, haydovchilik imtihonidan oʻtguningizcha."
       jsonLd={jsonLd}
     >
-      <div className="flex items-start gap-3 rounded-2xl border border-neon-orange/40 bg-neon-orange/10 p-4 text-sm text-foreground" data-testid="trial-note">
-        <GiftIcon className="mt-0.5 size-5 shrink-0 text-neon-orange" />
-        <p>
-          <b>{TARIFF_RULES.trialDays} kunlik bepul sinov.</b> Roʻyxatdan oʻtgach, platformani bepul sinab koʻrasiz va keyin tarifni tanlaysiz.
-        </p>
-      </div>
-
-      <div className="mt-8">
+      <div>
         <TariffCards />
       </div>
 
@@ -86,7 +79,7 @@ export default function TariffsPage() {
         </DocSection>
         <DocSection title="Toʻlov va qaytarish">
           <p>
-            Toʻlov qilish orqali siz <Link href="/oferta">ommaviy oferta</Link> shartlarini qabul qilasiz. Bepul sinovdan keyin amalga oshirilgan toʻlov qaytarilmaydi; texnik
+            Toʻlov qilish orqali siz <Link href="/oferta">ommaviy oferta</Link> shartlarini qabul qilasiz. Amalga oshirilgan toʻlov qaytarilmaydi; texnik
             nosozlik boʻlsa, yoʻqotilgan vaqt obuna muddatiga qoʻshib beriladi. Batafsil: <Link href="/qaytarish">qaytarish siyosati</Link>.
           </p>
         </DocSection>
@@ -95,7 +88,7 @@ export default function TariffsPage() {
   );
 }
 
-function Rule({ icon: Icon, title, children }: { icon: typeof GiftIcon; title: string; children: React.ReactNode }) {
+function Rule({ icon: Icon, title, children }: { icon: typeof ShieldCheckIcon; title: string; children: React.ReactNode }) {
   return (
     <div className="glass rounded-2xl p-5">
       <Icon className="size-5 text-neon-cyan" />

@@ -92,12 +92,11 @@ export default function OfferPage() {
             keyin administrator uning akkauntiga kirishni yopadi (foydalanuvchini saytdan chiqaradi). <b>Mentor</b> tarifida ustoz Xaridor bilan koʻrishib, 2 kun
             davomida jonli dars oʻtib beradi; dars vaqti va joyi tomonlar tomonidan kelishiladi.
           </p>
-          <p>Roʻyxatdan oʻtgan foydalanuvchiga {TARIFF_RULES.trialDays} kunlik bepul sinov beriladi.</p>
         </DocSection>
 
         <DocSection title="6. Qaytarish">
           <p>
-            Bepul sinovdan keyin amalga oshirilgan toʻlov qaytarilmaydi. Sotuvchi tomonidagi texnik sabab bilan xizmatdan foydalanib boʻlmagan vaqt obuna muddatiga
+            Amalga oshirilgan toʻlov qaytarilmaydi. Sotuvchi tomonidagi texnik sabab bilan xizmatdan foydalanib boʻlmagan vaqt obuna muddatiga
             qoʻshib beriladi. Batafsil: <Link href="/qaytarish">qaytarish siyosati</Link>.
           </p>
         </DocSection>

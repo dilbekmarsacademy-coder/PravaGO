@@ -117,7 +117,6 @@ export const uzLatn: Dictionary = {
     durationLabel: (days) => (days === 7 ? "1 hafta" : days === 14 ? "2 hafta" : days === 30 ? "1 oy" : `${days} kun`),
     period: (days) => `${days} kun uchun`,
     untilPassed: UNTIL_PASSED_LABEL,
-    trialNote: (days) => `${days} kunlik bepul sinov`,
     details: "Barcha tariflar",
     // Matnlar src/config/tariffs.ts dan (o'zbek lotin — yagona manba).
     plans: TARIFFS.map((t) => ({ name: t.name, desc: t.summary, inherits: inheritsLabel(t), features: t.features })),
@@ -189,7 +188,7 @@ export const uzLatn: Dictionary = {
       rules: [
         "Xizmat 16 yoshdan katta foydalanuvchilar uchun.",
         "Bitta akkaunt faqat 1 ta qurilmada ishlaydi; akkauntni boshqalarga berish mumkin emas.",
-        "1 kunlik bepul sinovdan keyin amalga oshirilgan to'lov qaytarilmaydi.",
+        "Amalga oshirilgan to'lov qaytarilmaydi.",
         "Ism, telefon raqam va test natijalari faqat xizmat ko'rsatish uchun ishlatiladi.",
       ],
       consent: { pre: "16 yoshdan kattaman va ", offer: "oferta", mid: " hamda ", privacy: "maxfiylik siyosati", post: "ga roziman" },

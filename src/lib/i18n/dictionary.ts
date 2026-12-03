@@ -89,7 +89,6 @@ export interface Dictionary {
     period: (days: number) => string;
     /** Premium/Mentor muddati: "Imtihondan o'tguncha". */
     untilPassed: string;
-    trialNote: (days: number) => string;
     /** /tariflar havolasi */
     details: string;
     /** Narx va muddat — src/config/tariffs.ts; tartib TARIFFS bilan bir xil. */

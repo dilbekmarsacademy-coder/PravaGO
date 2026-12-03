@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRightIcon, CheckIcon, GiftIcon, RocketIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, RocketIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { TARIFFS, TARIFF_RULES, formatPrice, type Tariff } from "@/config/tariffs";
+import { TARIFFS, formatPrice, type Tariff } from "@/config/tariffs";
 import type { Dictionary } from "@/lib/i18n/dictionary";
 import DurationSwitch from "@/components/tariffs/DurationSwitch";
 import { cn } from "@/lib/utils";
@@ -48,10 +48,6 @@ export default function Pricing({ onStart }: PricingProps) {
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3 text-sm sm:flex-row sm:justify-center sm:gap-6">
-          <span className="inline-flex items-center gap-2 text-muted-foreground">
-            <GiftIcon className="size-4 text-neon-orange" />
-            {t.pricing.trialNote(TARIFF_RULES.trialDays)}
-          </span>
           <Link href="/tariflar" className="inline-flex items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-neon-cyan">
             {t.pricing.details}
             <ArrowRightIcon className="size-4" />
