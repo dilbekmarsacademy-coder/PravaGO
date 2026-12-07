@@ -695,6 +695,13 @@ export const uzLatn: Dictionary = {
     recheck: "Qayta tekshirish",
     stillClosed: "Sayt hali ham yopiq",
   },
+  maintenance: {
+    title: "Sayt hozircha ish faoliyatida emas",
+    desc: "Texnik ishlar olib borilmoqda. Natijalaringiz va to'lovlaringiz saqlanadi — sayt qayta ishga tushgach, davom ettirasiz.",
+    contact: "Admin bilan bog'lanish",
+    recheck: "Qayta tekshirish",
+    stillClosed: "Sayt hali ham ish faoliyatida emas",
+  },
   onlinePay: {
     payme: "Payme orqali toʻlash",
     click: "Click orqali toʻlash",

@@ -36,3 +36,37 @@ export async function detectSiteClosed(res: Response): Promise<boolean> {
   notifySiteClosed();
   return true;
 }
+
+// Texnik tanaffus (butun sayt, backend 503 + `SITE_MAINTENANCE`): ochiq turgan
+// sahifada ham darhol butun ekranli "Sayt hozircha ish faoliyatida emas" chiqadi.
+export const SITE_MAINTENANCE = "SITE_MAINTENANCE";
+export const SITE_MAINTENANCE_EVENT = "pt:site-maintenance";
+
+let maintenance = false;
+
+export function isSiteMaintenance(): boolean {
+  return maintenance;
+}
+
+export function notifySiteMaintenance(): void {
+  if (typeof window === "undefined") return;
+  maintenance = true;
+  window.dispatchEvent(new Event(SITE_MAINTENANCE_EVENT));
+}
+
+export function clearSiteMaintenance(): void {
+  maintenance = false;
+}
+
+/** fetch javobi SITE_MAINTENANCE bo'lsa — xabar beradi va true qaytaradi (nusxasini o'qiydi). */
+export async function detectSiteMaintenance(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const body = (await res.clone().json()) as { code?: unknown };
+    if (body.code !== SITE_MAINTENANCE) return false;
+  } catch {
+    return false;
+  }
+  notifySiteMaintenance();
+  return true;
+}

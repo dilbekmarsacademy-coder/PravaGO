@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE, adminSecret, openAdminCookie } from "@/lib/admin/session-cookie";
 import { canonicalAdminPath } from "@/lib/admin/path";
+import { MAINTENANCE_PATH, siteMaintenance } from "@/lib/maintenance";
 import { MOVED_PATH, OLD_HOST } from "@/lib/transfer";
 
 /** Ko'chish sahifasi (server qismi) eski yo'lni shu sarlavhadan oladi — JS'siz meta refresh uchun. */
@@ -11,6 +12,13 @@ export const MOVED_FROM_HEADER = "x-moved-from";
 // Har bir javob qidiruv tizimlari uchun yopiq.
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Texnik tanaffus (SITE_MAINTENANCE=true): admin paneldan boshqa barcha
+  // sahifalar — "Sayt hozircha ish faoliyatida emas"; URL o'zgarmaydi.
+  if (siteMaintenance() && !pathname.toLowerCase().startsWith("/admin")) {
+    const response = pathname === MAINTENANCE_PATH ? NextResponse.next() : NextResponse.rewrite(new URL(MAINTENANCE_PATH, request.url));
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
   // Eski manzil (aynan pravatayyor.vercel.app): har qanday sahifa — "Sayt
   // ko'chdi" sahifasi; brauzerdagi URL (yo'l va query) o'zgarmaydi.
   if (request.headers.get("host") === OLD_HOST) {

@@ -2,7 +2,7 @@
 // bilan kiradi. Muvaffaqiyatli bo'lsa, token shu qurilmaning yagona sessiyasi.
 
 import { ApiError, authFetch, setCenterSessionToken } from "./session";
-import { SITE_CLOSED, notifySiteClosed } from "./site-closed";
+import { SITE_CLOSED, SITE_MAINTENANCE, notifySiteClosed, notifySiteMaintenance } from "./site-closed";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -21,6 +21,7 @@ export async function centerLogin(input: { phone: string; login: string; passwor
     }
     // Parol to'g'ri, lekin admin saytni yopgan — butun ekranli sahifa.
     if (res.status === 403 && code === SITE_CLOSED) notifySiteClosed();
+    if (res.status === 503 && code === SITE_MAINTENANCE) notifySiteMaintenance();
     throw new ApiError(res.status, code);
   }
   const { token } = (await res.json()) as { token: string };

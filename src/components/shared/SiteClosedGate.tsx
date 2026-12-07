@@ -5,15 +5,17 @@
 // Ikki yo'l bilan ochiladi: (1) har qanday API so'rovi SITE_CLOSED olsa —
 // `notifySiteClosed()` hodisasi; (2) sahifa ochilganda token bo'lsa — bitta
 // yengil `/auth/check`. Admin panelda ishlamaydi (u alohida sessiya).
+// Texnik tanaffus (503 SITE_MAINTENANCE, butun sayt) ham shu yerda — MaintenanceView.
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LockKeyholeIcon, RotateCcwIcon, SendIcon } from "lucide-react";
 import { ADMIN_TELEGRAM_URL } from "@/config/business";
 import { currentSessionToken } from "@/lib/api/session";
-import { SITE_CLOSED_EVENT, clearSiteClosed, detectSiteClosed, isSiteClosed } from "@/lib/api/site-closed";
+import { SITE_CLOSED_EVENT, SITE_MAINTENANCE_EVENT, clearSiteClosed, detectSiteClosed, detectSiteMaintenance, isSiteClosed, isSiteMaintenance } from "@/lib/api/site-closed";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { Button, buttonClasses } from "@/components/shared/Button";
+import { MaintenanceView } from "@/components/shared/MaintenanceView";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -23,6 +25,7 @@ async function probe(): Promise<boolean> {
   if (!token || !API_BASE_URL) return false;
   try {
     const res = await fetch(`${API_BASE_URL}/auth/check`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    if (await detectSiteMaintenance(res)) return false;
     return await detectSiteClosed(res);
   } catch {
     return false;
@@ -34,26 +37,33 @@ export default function SiteClosedGate() {
   const enabled = !pathname.startsWith("/admin");
   const { t } = useLocale();
   const [closed, setClosed] = useState(false);
+  const [maintenance, setMaintenance] = useState(false);
   const [checking, setChecking] = useState(false);
   const [stillClosed, setStillClosed] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
     const onClosed = () => setClosed(true);
+    const onMaintenance = () => setMaintenance(true);
     window.addEventListener(SITE_CLOSED_EVENT, onClosed);
+    window.addEventListener(SITE_MAINTENANCE_EVENT, onMaintenance);
+    if (isSiteMaintenance()) onMaintenance();
     if (isSiteClosed()) onClosed();
     else void probe();
-    return () => window.removeEventListener(SITE_CLOSED_EVENT, onClosed);
+    return () => {
+      window.removeEventListener(SITE_CLOSED_EVENT, onClosed);
+      window.removeEventListener(SITE_MAINTENANCE_EVENT, onMaintenance);
+    };
   }, [enabled]);
 
   useEffect(() => {
-    if (!closed) return;
+    if (!closed && !maintenance) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [closed]);
+  }, [closed, maintenance]);
 
   const recheck = useCallback(async () => {
     setChecking(true);
@@ -69,7 +79,10 @@ export default function SiteClosedGate() {
     window.location.reload();
   }, []);
 
-  if (!enabled || !closed) return null;
+  if (!enabled) return null;
+  // Texnik tanaffus — barcha foydalanuvchilar uchun, shaxsiy yopishdan ustun.
+  if (maintenance) return <MaintenanceView overlay />;
+  if (!closed) return null;
 
   return (
     <div

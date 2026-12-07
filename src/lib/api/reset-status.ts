@@ -3,7 +3,7 @@
 // bo'lmasa so'rov yuborilmaydi.
 
 import { currentSessionToken } from "./session";
-import { detectSiteClosed } from "./site-closed";
+import { detectSiteClosed, detectSiteMaintenance } from "./site-closed";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -23,6 +23,7 @@ export async function getResetStatus(): Promise<ResetStatus | null> {
   const res = await fetch(`${API_BASE_URL}/meta/reset-status`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!res.ok) {
     await detectSiteClosed(res);
+    await detectSiteMaintenance(res);
     return null;
   }
   return (await res.json()) as ResetStatus;

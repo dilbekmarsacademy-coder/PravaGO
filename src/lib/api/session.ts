@@ -7,7 +7,7 @@
 // kirilganda eski tokenga 401 + kod qaytaradi. Bunday holda sessiya tozalanadi,
 // sabab sessionStorage'ga yoziladi va bosh sahifa (qayta kirish oynasi) ochiladi.
 
-import { SITE_CLOSED, notifySiteClosed } from "./site-closed";
+import { SITE_CLOSED, SITE_MAINTENANCE, detectSiteMaintenance, notifySiteClosed, notifySiteMaintenance } from "./site-closed";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 const TOKEN_KEY = "pt_session_token";
@@ -42,7 +42,10 @@ function readToken(): string | null {
 
 async function createToken(): Promise<string> {
   const res = await fetch(`${API_BASE_URL}/auth/session`, { method: "POST" });
-  if (!res.ok) throw new ApiError(res.status);
+  if (!res.ok) {
+    await detectSiteMaintenance(res);
+    throw new ApiError(res.status);
+  }
   const { token } = (await res.json()) as { token: string };
   try {
     localStorage.setItem(TOKEN_KEY, token);
@@ -192,6 +195,8 @@ export async function authFetch<T>(path: string, init?: RequestInit): Promise<T>
     }
     // Admin saytni shu foydalanuvchi uchun yopgan — butun ekranli sahifa (token saqlanadi).
     if (res.status === 403 && code === SITE_CLOSED) notifySiteClosed();
+    // Butun sayt vaqtincha to'xtatilgan (texnik tanaffus).
+    if (res.status === 503 && code === SITE_MAINTENANCE) notifySiteMaintenance();
     // To'lov tasdiqlanmagan (yoki bekor qilingan) — kurs kontenti yopiq.
     if (res.status === 403 && code === "PAYMENT_REQUIRED" && typeof window !== "undefined" && window.location.pathname !== "/tolov") {
       window.location.assign("/tolov");

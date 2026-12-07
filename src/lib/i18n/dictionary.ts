@@ -669,6 +669,14 @@ export interface Dictionary {
     recheck: string;
     stillClosed: string;
   };
+  /** Butun sayt vaqtincha to'xtatilgan (texnik tanaffus, 503 SITE_MAINTENANCE). */
+  maintenance: {
+    title: string;
+    desc: string;
+    contact: string;
+    recheck: string;
+    stillClosed: string;
+  };
   /** Onlayn to'lov (Payme): /tariflar tugmalari va /kabinet/tolov-natija. */
   onlinePay: {
     payme: string;

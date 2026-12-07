@@ -1,4 +1,5 @@
 import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { MaintenanceMiddleware } from "./common/maintenance.middleware";
 import { NoStoreMiddleware } from "./common/no-store.middleware";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerModule } from "@nestjs/throttler";
@@ -65,6 +66,6 @@ import { WeeklyResetModule } from "./weekly-reset/weekly-reset.module";
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(NoStoreMiddleware).forRoutes("*");
+    consumer.apply(NoStoreMiddleware, MaintenanceMiddleware).forRoutes("*");
   }
 }
