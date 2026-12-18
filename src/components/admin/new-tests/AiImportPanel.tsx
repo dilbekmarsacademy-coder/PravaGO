@@ -35,7 +35,7 @@ type FileState = "uploading" | "done" | "error";
 export function statusTone(status: string): "success" | "warning" | "danger" | "brand" | "muted" {
   if (status === "done" || status === "approved") return "success";
   if (status === "review") return "brand";
-  if (status === "partial_error" || status === "paused") return "danger";
+  if (status === "partial_error" || status === "paused" || status === "failed" || status === "no_questions") return "danger";
   if (status === "ready") return "warning";
   return "muted";
 }

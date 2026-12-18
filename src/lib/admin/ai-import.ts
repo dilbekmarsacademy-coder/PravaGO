@@ -198,6 +198,7 @@ export const STATUS_LABEL: Record<string, string> = {
   done: "Tugagan",
   approved: "Chiqarilgan",
   failed: "Xato",
+  no_questions: "Savol topilmadi",
 };
 
 export const STAGE_LABEL: Record<string, string> = {

@@ -14,6 +14,11 @@ import { showToast } from "@/components/shared/Toast";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { EmptyState, ErrorBlock, Field, LoadingBlock, Panel, Select, TextInput } from "@/components/admin/ui";
 
+/** Server xatosini foydalanuvchiga ko'rsatadi (toast) — amal jimgina yiqilmasin. */
+function toastError(err: unknown, fallback = "Saqlab bo'lmadi") {
+  showToast({ message: err instanceof Error && err.message ? err.message : fallback, tone: "danger" });
+}
+
 function swap<T>(list: T[], index: number, dir: -1 | 1): T[] | null {
   const target = index + dir;
   if (target < 0 || target >= list.length) return null;
@@ -53,7 +58,7 @@ export default function ManualTestsPanel() {
       showToast({ message: "To'plam yaratildi", tone: "success" });
       load();
     } catch (err) {
-      showToast({ message: err instanceof Error ? err.message : "Xatolik", tone: "danger" });
+      toastError(err, "To'plamni yaratib bo'lmadi");
     }
   }
 
@@ -61,8 +66,14 @@ export default function ManualTestsPanel() {
     if (!groups) return;
     const next = swap(groups, index, dir);
     if (!next) return;
+    const prev = groups;
     setGroups(next);
-    setGroups(await adminFetch<TestGroup[]>("test-groups/reorder", { json: { ids: next.map((g) => g.id) } }));
+    try {
+      setGroups(await adminFetch<TestGroup[]>("test-groups/reorder", { json: { ids: next.map((g) => g.id) } }));
+    } catch (err) {
+      setGroups(prev);
+      toastError(err, "Tartibni saqlab bo'lmadi");
+    }
   }
 
   return (
@@ -132,9 +143,13 @@ function GroupCard({
   async function rename(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    await adminFetch(`test-groups/${group.id}`, { method: "PATCH", json: { name: name.trim() } });
-    setEditing(false);
-    onChange();
+    try {
+      await adminFetch(`test-groups/${group.id}`, { method: "PATCH", json: { name: name.trim() } });
+      setEditing(false);
+      onChange();
+    } catch (err) {
+      toastError(err, "Nomni saqlab bo'lmadi");
+    }
   }
 
   async function removeGroup() {
@@ -146,7 +161,13 @@ function GroupCard({
   async function createTest(e: FormEvent) {
     e.preventDefault();
     if (!uz.trim()) return;
-    await adminFetch("collections", { json: { groupId: group.id, title: { uz: uz.trim(), cyrl: (cyrlTouched ? cyrl : latinToCyrillic(uz)).trim(), ru: ru.trim() } } });
+    try {
+      await adminFetch("collections", { json: { groupId: group.id, title: { uz: uz.trim(), cyrl: (cyrlTouched ? cyrl : latinToCyrillic(uz)).trim(), ru: ru.trim() } } });
+    } catch (err) {
+      // Forma ochiq qoladi — admin yozganini yo'qotmaydi.
+      toastError(err, "Testni yaratib bo'lmadi");
+      return;
+    }
     setUz("");
     setCyrl("");
     setRu("");
@@ -159,8 +180,12 @@ function GroupCard({
   async function moveTest(index: number, dir: -1 | 1) {
     const next = swap(tests, index, dir);
     if (!next) return;
-    await adminFetch("collections/reorder", { json: { ids: next.map((t) => t.id) } });
-    onChange();
+    try {
+      await adminFetch("collections/reorder", { json: { ids: next.map((t) => t.id) } });
+      onChange();
+    } catch (err) {
+      toastError(err, "Tartibni saqlab bo'lmadi");
+    }
   }
 
   async function togglePublish(c: Collection) {
@@ -169,14 +194,18 @@ function GroupCard({
       showToast({ message: c.published ? "Qoralamaga qaytarildi" : "Nashr qilindi — kabinetda ko'rinadi", tone: "success" });
       onChange();
     } catch (err) {
-      showToast({ message: err instanceof AdminApiError ? err.message : "Xatolik", tone: "danger" });
+      toastError(err instanceof AdminApiError ? err : null, "Holatni o'zgartirib bo'lmadi");
     }
   }
 
   async function moveToGroup(c: Collection, groupId: string) {
-    await adminFetch(`collections/${c.id}`, { method: "PATCH", json: { groupId } });
-    showToast({ message: "Test boshqa to'plamga ko'chirildi", tone: "success" });
-    onChange();
+    try {
+      await adminFetch(`collections/${c.id}`, { method: "PATCH", json: { groupId } });
+      showToast({ message: "Test boshqa to'plamga ko'chirildi", tone: "success" });
+      onChange();
+    } catch (err) {
+      toastError(err, "Testni ko'chirib bo'lmadi");
+    }
   }
 
   async function removeTest(c: Collection) {

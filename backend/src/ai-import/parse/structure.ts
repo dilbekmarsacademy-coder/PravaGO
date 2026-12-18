@@ -81,7 +81,9 @@ const ANSWERS_HEADER = /^\s*(?:to['ʻ’`‘]?g['ʻ’`‘]?ri\s+)?(?:javoblar|�
 const ANSWER_PAIR = /(\d{1,3})\s*[-–—.)=:]\s*(?:F\s*)?([1-6]|[A-FА-Е])(?![\p{L}\d])/gu;
 const SYMBOL = /^\s*(?:\(\+\)|[✓✔☑]|\*|\+)\s*|\s*(?:\(\+\)|[✓✔☑]|\*|\+)\s*$/u;
 const OPTION_MARKER = /(?:^|\s)F\s*(\d)\s*[—–\-.:)]?\s+|(?:^|\s)F\s*(\d)\s*[—–\-.:)]\s*/gu;
-const LETTER_OPTION = /^\s*([A-FА-Е])\s*[).]\s+/u;
+// Harfli variant: lotin A–F / a–f va kirill А–Е / а–е ("a) ...", "Б. ..."). Faqat ketma-ket
+// tartibda (birinchisi a/А) variant hisoblanadi — splitOptions'ga `nextIndex` beriladi.
+const LETTER_OPTION = /^\s*([A-FА-Е])\s*[).]\s+/iu;
 
 const LETTER_INDEX: Record<string, number> = { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5, А: 0, Б: 1, В: 2, Г: 3, Д: 4, Е: 5 };
 
@@ -113,8 +115,12 @@ function ratio(s: Segment, flag: number): number {
   return letters ? marked / letters : 0;
 }
 
-/** Qatordagi variantlar: "F1 — ...", "F2 ..." (bitta qatorda bir nechtasi ham) yoki "A) ...". */
-function splitOptions(line: Line): { index: number; segment: Segment }[] | null {
+/**
+ * Qatordagi variantlar: "F1 — ...", "F2 ..." (bitta qatorda bir nechtasi ham) yoki "A) ...".
+ * Harfli variant faqat `nextIndex` indeksda (savolning navbatdagi varianti) qabul qilinadi:
+ * birinchisi a/А, keyin b/Б ... Matn ichidagi yolg'iz "e) ..." qatori variant emas.
+ */
+function splitOptions(line: Line, nextIndex: number): { index: number; segment: Segment }[] | null {
   const markers: { start: number; end: number; index: number }[] = [];
   let expected: number | null = null;
   for (const m of line.text.matchAll(OPTION_MARKER)) {
@@ -128,7 +134,10 @@ function splitOptions(line: Line): { index: number; segment: Segment }[] | null 
     return markers.map((mk, i) => ({ index: mk.index, segment: seg(line, mk.end, i + 1 < markers.length ? markers[i + 1].start : line.text.length) }));
   }
   const letter = LETTER_OPTION.exec(line.text);
-  if (letter) return [{ index: LETTER_INDEX[letter[1].toUpperCase()], segment: seg(line, letter[0].length) }];
+  if (letter) {
+    const index = LETTER_INDEX[letter[1].toUpperCase()];
+    if (index === nextIndex) return [{ index, segment: seg(line, letter[0].length) }];
+  }
   return null;
 }
 
@@ -331,13 +340,13 @@ export function parseStructure(lines: Line[], defaults: { day?: number | null; t
     }
 
     const arrow = !answersSection && trimmed.length < 170 ? ARROW.exec(trimmed) : null;
-    if (arrow && target && !splitOptions(line)) {
+    if (arrow && target && !splitOptions(line, target.options.length)) {
       target.questionKey = cleanText(arrow[1].replace(header, ""));
       target.answerKey = cleanText(arrow[2]);
       continue;
     }
 
-    const opts = splitOptions(line);
+    const opts = splitOptions(line, target?.options.length ?? 0);
     if (opts && target) {
       for (const o of opts) {
         const { marked } = stripSymbol(o.segment.text);
@@ -374,7 +383,7 @@ export function parseStructure(lines: Line[], defaults: { day?: number | null; t
 
     // Raqamsiz savol: keyingi qator variant bo'lsa — yangi savol boshlanadi.
     const next = lines[i + 1];
-    if (next && splitOptions(next)) {
+    if (next && splitOptions(next, 0)) {
       start(null, seg(line), images);
       continue;
     }

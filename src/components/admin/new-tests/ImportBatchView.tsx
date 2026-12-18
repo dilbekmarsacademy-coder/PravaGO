@@ -172,6 +172,12 @@ export default function ImportBatchView({ batchId }: { batchId: string }) {
           </Button>
         </div>
       )}
+      {(detail.status === "no_questions" || detail.status === "failed") && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger" data-testid="ai-no-questions">
+          <AlertTriangleIcon className="size-4" />
+          <span className="flex-1">{detail.error ?? (detail.status === "no_questions" ? "Fayldan savol topilmadi: variant formatini tekshiring" : "Import bajarilmadi")}</span>
+        </div>
+      )}
       {stepError && looping && <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning">Qadam xatosi: {stepError}. Qayta urinilmoqda…</div>}
       {stepError && !looping && isRunning && (
         <Button size="sm" variant="secondary" className="mb-4" onClick={run}>

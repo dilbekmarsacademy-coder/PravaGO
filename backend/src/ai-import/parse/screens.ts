@@ -19,8 +19,47 @@ export function documentImageRefs(lines: Line[]): string[] {
   return out;
 }
 
-export function looksLikeScreens(structure: ExtractedStructure, imageCount: number): boolean {
-  return imageCount >= MIN_SCREENS && structure.questions.length < imageCount / 2;
+/** Matnda shuncha "To'g'ri javob:" qatori yoki ✓ belgisi bo'lsa — savollar matnda (ekran rasmi emas). */
+export const MIN_TEXT_ANSWER_MARKS = 3;
+/**
+ * Ekran rasmi faylida matn — faqat qisqa javoblar ro'yxati (~10–40 belgi har savolga).
+ * Har rasmga shundan ko'p matn bo'lsa, savollar matnda, ammo parser ularni tanimagan.
+ */
+export const MAX_SCREEN_TEXT_CHARS_PER_IMAGE = 200;
+
+export const NO_QUESTIONS_MESSAGE = "Fayldan savol topilmadi: variant formatini tekshiring (masalan «a) …», «b) …» yoki «F1 …», to'g'ri javob ✓ yoki «To'g'ri javob: …» bilan)";
+
+// "To'g'ri javob: ..." (lotin/kirill/rus) — faqat aniq ibora; oddiy "Javob:" yoki "Javoblar" emas.
+const TEXT_ANSWER_LINE = /^\s*(?:\d{1,3}\s*[.)]\s*)?(?:to['ʻ’`‘]?g['ʻ’`‘]?ri\s+javob(?:i)?|тўғри\s+жавоб(?:и)?|тугри\s+жавоб(?:и)?|правильный\s+ответ)\s*[:\-–—]/iu;
+const CHECK_MARK = /[✓✔☑]/u;
+
+/** Matnda savol borligini ko'rsatadigan belgilar: "To'g'ri javob:" qatorlari va ✓ belgili qatorlar. */
+export function textAnswerMarks(lines: Line[]): number {
+  return lines.filter((l) => TEXT_ANSWER_LINE.test(l.text) || CHECK_MARK.test(l.text)).length;
+}
+
+function textChars(lines: Line[]): number {
+  return lines.reduce((n, l) => n + l.text.replace(/\s+/g, "").length, 0);
+}
+
+/**
+ * Fayl qanday ishlanadi:
+ * - "screens" — ekran rasmlari: savollarni AI rasmdan o'qiydi (pullik);
+ * - "text" — matndagi savollar (parser topgani) ishlatiladi;
+ * - "no_questions" — matnda savol bor (✓, "To'g'ri javob:", ko'p matn), lekin parser bittasini ham
+ *   tanimadi: AI ekran tahlili boshlanmaydi, admin "savol topilmadi" xabarini ko'radi.
+ */
+export function screensDecision(structure: ExtractedStructure, imageCount: number, lines: Line[]): "screens" | "text" | "no_questions" {
+  const parsed = structure.questions.length;
+  const marks = textAnswerMarks(lines);
+  // Kalit/javob fayllarida savol bo'lmasligi tabiiy — ular "savol topilmadi" emas. Lekin matnida ✓ bor
+  // "kalit yozuvi" — aslida variantlari tanilmagan savol (variantlar savol matniga qo'shilib ketgan).
+  const hasKeys = structure.answerKeys.length > 0 || structure.keywords.some((k) => !CHECK_MARK.test(k.questionText ?? ""));
+  const noQuestions = parsed === 0 && !hasKeys;
+  if (marks >= MIN_TEXT_ANSWER_MARKS) return noQuestions ? "no_questions" : "text";
+  if (imageCount < MIN_SCREENS || parsed >= imageCount / 2) return "text";
+  if (noQuestions && textChars(lines) > imageCount * MAX_SCREEN_TEXT_CHARS_PER_IMAGE) return "no_questions";
+  return "screens";
 }
 
 /** "4. билет", "4-bilet" → 4. */
