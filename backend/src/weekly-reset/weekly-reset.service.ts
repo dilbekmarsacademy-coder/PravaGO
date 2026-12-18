@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap } from "@nestjs/common";
+import { ConflictException, Injectable, Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -15,6 +15,22 @@ import {
   nextResetAt,
   weekKeyOf,
 } from "./schedule";
+import {
+  DAILY_RESET_CRON,
+  EXAM_RESET_CRON,
+  WEEKLY_SCHEDULE,
+  dailyBannerFrom,
+  dueBoundary,
+  examWindow,
+  isDailyBannerVisible,
+  isScheduleActive,
+  lastBoundary,
+  manualScheduledKey,
+  nextBoundary,
+  scheduleStart,
+  scheduledKey,
+  type ScheduledKind,
+} from "./weekly-schedule";
 
 // Haftalik natijalar yangilanishi (har shanba 22:00, Asia/Tashkent — RESET_SCHEDULE, schedule.ts).
 //
@@ -53,8 +69,22 @@ import {
 // faqat oxirgi to'liq nollashdan keyingi arxivni hisoblaydi).
 // Bitta foydalanuvchi: admin "Progressni to'liq nolga tushirish" va bir martalik
 // "tester-reset" (TESTER_RESET_ON_DEPLOY=true) — xuddi shu qadamlar, faqat u uchun.
+//
+// YANGI JADVAL (WEEKLY_SCHEDULE_START, weekly-schedule.ts) kuchga kirgach yuqoridagi
+// shanba 22:00 mexanizmi O'CHADI (runWeekly/catchUp/manual hech narsa qilmaydi) va
+// o'sha qadamlar ikki profilga bo'linadi — bir hafta uchun ikki marta nollash bo'lmaydi:
+//  • "exam"  (shanba 01:00, kalit exam-YYYY-MM-DD): random testlar + yakuniy imtihon
+//    urinishlari (faoli avval baholanib yopiladi — FinalExamService hook'i). Sertifikat qoladi.
+//  • "daily" (dushanba 22:00, kalit daily-YYYY-MM-DD): mavzu testlari, javoblar logi,
+//    AI xulosa, video va kalit so'zlar progressi, oqim bayrog'i. Mavzular ketma-ketligi ham
+//    qayta yopiladi: passedBefore oxirgi "daily" reset'dan oldingi arxivni hisoblamaydi
+//    (test-attempts.service.ts) — tarix arxivda va firstCompletedAt'da saqlanadi.
+// Ikkalasida ham weeklyResetExempt akkauntlarga tegilmaydi. Chegaradan KEYIN yaratilgan
+// yozuvlar (cutoff) arxivlanmaydi — kechikkan cron yangi hafta natijasini o'chirmaydi.
 
 export type ResetTrigger = "cron" | "catchup" | "manual" | "initial" | "tester" | "user" | "full";
+/** legacy — eski shanba 22:00 qadamlari; exam/daily — yangi jadval profillari. */
+export type ResetProfile = "legacy" | ScheduledKind;
 
 export interface ResetCounts {
   topicTests: number;
@@ -99,6 +129,10 @@ interface RunOptions {
    * video/kalit so'zlar progressi, yakuniy imtihon va sertifikatlar.
    */
   full?: boolean;
+  /** Qaysi qadamlar (standart — legacy). */
+  profile?: ResetProfile;
+  /** Faqat shu vaqtdan OLDIN yaratilgan natijalar arxivlanadi (rejali chegara). */
+  cutoff?: Date;
 }
 
 export const TESTER_WEEK_KEY = "tester-reset";
@@ -137,7 +171,27 @@ function userFilter(alias: string, includeExempt: boolean): Prisma.Sql {
     : Prisma.sql`AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u.id = ${Prisma.raw(`${alias}."userId"`)} AND u."weeklyResetExempt")`;
 }
 
-type Scope = Pick<RunOptions, "includeExempt" | "userId" | "full">;
+type Scope = Pick<RunOptions, "includeExempt" | "userId" | "full" | "profile" | "cutoff">;
+
+/** Profil bo'yicha bajariladigan qadamlar. */
+function stepsOf(o: Scope) {
+  const profile = o.full ? "legacy" : (o.profile ?? "legacy");
+  const results = profile !== "exam";
+  return {
+    topic: results,
+    random: profile !== "daily",
+    answers: results,
+    insights: results,
+    progress: results,
+    finalExams: Boolean(o.full) || profile === "exam",
+    certificates: Boolean(o.full),
+  };
+}
+
+/** Rejali chegara: undan keyin yaratilgan yozuvlar shu reset'ga kirmaydi. */
+function cutoffFilter(alias: string, column: string, o: Scope): Prisma.Sql {
+  return o.cutoff ? Prisma.sql`AND ${Prisma.raw(`${alias}."${column}"`)} < ${o.cutoff}` : Prisma.empty;
+}
 
 /** Natijalar (testlar, javoblar, AI xulosa): bitta foydalanuvchi yoki umumiy filtr. */
 function scopeFilter(alias: string, o: Scope): Prisma.Sql {
@@ -153,6 +207,29 @@ function progressFilter(alias: string, o: Scope): Prisma.Sql {
 
 /** Video progressi bor (nollanadigan) LessonProgress yozuvi. */
 const VIDEO_HAS_PROGRESS = Prisma.sql`(p."maxPosition" > 0 OR p."watchedSeconds" > 0 OR p."lastPosition" > 0 OR p."completedAt" IS NOT NULL)`;
+
+/**
+ * Foydalanuvchi so'rovi ichidagi catch-up shuncha kutiladi; reset uzoqroq cho'zilsa
+ * so'rov hozirgi holat bilan davom etadi, reset esa fonda (waitUntil) tugaydi.
+ * Tranzaksiya limiti 120 s — Vercel funksiyasi limitidan (300 s) kichik.
+ */
+export const CATCHUP_BUDGET_MS = 8_000;
+
+/** Javobdan keyin ham davom etadigan ish (Vercel'da waitUntil, boshqa joyda oddiy promise). */
+function runInBackground(task: Promise<unknown>): void {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { waitUntil } = require("@vercel/functions") as typeof import("@vercel/functions");
+    waitUntil(task);
+  } catch {
+    void task;
+  }
+}
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Yakuniy imtihon faol urinishlarini reset'dan oldin yopish (FinalExamService ro'yxatdan o'tkazadi). */
+export type ExamCloser = (kind: ScheduledKind, cutoff: Date, now: Date) => Promise<void>;
 
 /** "Bir foydalanuvchi" yangilanishlari umumiy jadval/holatga ta'sir qilmaydi. */
 const GLOBAL_RESET = { userId: null } satisfies Prisma.WeeklyResetWhereInput;
@@ -248,7 +325,8 @@ export class WeeklyResetService implements OnApplicationBootstrap {
   async runWeekly(triggeredBy: "cron" | "catchup", now = new Date()): Promise<ResetResult> {
     const boundary = lastResetBoundary(now);
     const weekKey = weekKeyOf(boundary);
-    if (!isScheduledBoundary(boundary) || (await this.coverIfResetSince(boundary, weekKey, triggeredBy, now))) {
+    // Yangi jadval faol — eski shanba 22:00 reset'i o'chiq (ikki marta nollanmasligi uchun).
+    if (isScheduleActive(now) || !isScheduledBoundary(boundary) || (await this.coverIfResetSince(boundary, weekKey, triggeredBy, now))) {
       return { weekKey, skipped: true, dryRun: false, affectedUsers: 0, counts: { ...ZERO } };
     }
     return this.run({ weekKey, triggeredBy, includeExempt: false, now });
@@ -283,6 +361,8 @@ export class WeeklyResetService implements OnApplicationBootstrap {
     const boundary = lastResetBoundary(now);
     const weekKey = weekKeyOf(boundary);
     if (this.checkedWeekKey === weekKey) return;
+    // Yangi jadval faol — eski catch-up hech narsa qilmaydi (o'rniga catchUpScheduled).
+    if (isScheduleActive(now)) return;
     // Jadval kuchga kirgunga qadar (masalan, dushanba → shanba almashgan hafta) — hech narsa.
     if (!isScheduledBoundary(boundary)) {
       this.checkedWeekKey = weekKey;
@@ -372,7 +452,158 @@ export class WeeklyResetService implements OnApplicationBootstrap {
 
   /** Admin "Hozir yangilash" (exempt'larga tegmaydi). */
   manual(adminId: string, dryRun: boolean, now = new Date()): Promise<ResetResult> {
+    if (isScheduleActive(now)) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: "LEGACY_RESET_DISABLED",
+        message: "Yangi jadval faol: \"Imtihon reset\" yoki \"Kunlik reset\" dan foydalaning",
+      });
+    }
     return this.run({ weekKey: manualWeekKey(now), triggeredBy: "manual", includeExempt: false, dryRun, adminId, now });
+  }
+
+  // ── Yangi jadval: shanba 01:00 "exam" va dushanba 22:00 "daily" (weekly-schedule.ts) ──
+
+  private examCloser: ExamCloser | null = null;
+  /** Shu instansiyada bajarilgani tasdiqlangan rejali kalitlar (har so'rovda bazaga bormaslik uchun). */
+  private readonly checkedScheduled = new Set<string>();
+  private scheduledRunning: Promise<void> | null = null;
+
+  registerExamCloser(closer: ExamCloser): void {
+    this.examCloser = closer;
+  }
+
+  @Cron(EXAM_RESET_CRON, { name: "exam-week-reset", timeZone: WEEKLY_SCHEDULE.timeZone })
+  async scheduledExamCron(): Promise<void> {
+    await this.runScheduledDue("cron").catch((err) => this.log.error(`exam reset (cron) xatosi: ${errorText(err)}`));
+  }
+
+  @Cron(DAILY_RESET_CRON, { name: "daily-reset", timeZone: WEEKLY_SCHEDULE.timeZone })
+  async scheduledDailyCron(): Promise<void> {
+    await this.runScheduledDue("cron").catch((err) => this.log.error(`daily reset (cron) xatosi: ${errorText(err)}`));
+  }
+
+  /** Bajarilishi kerak bo'lgan rejali chegaralar (eskisi avval). Jadval o'chiq bo'lsa — bo'sh. */
+  private dueList(now: Date): { kind: ScheduledKind; boundary: Date; weekKey: string }[] {
+    const start = scheduleStart();
+    return (["exam", "daily"] as const)
+      .map((kind) => ({ kind, boundary: dueBoundary(kind, now, start) }))
+      .filter((d): d is { kind: ScheduledKind; boundary: Date } => d.boundary !== null)
+      .sort((a, b) => a.boundary.getTime() - b.boundary.getTime())
+      .map((d) => ({ ...d, weekKey: scheduledKey(d.kind, d.boundary) }));
+  }
+
+  /**
+   * Cron va catch-up: ikkala profilning oxirgi chegarasi bajarilmagan bo'lsa — bajaradi.
+   * Idempotent (weekKey). Bitta profil xatosi ikkinchisini to'xtatmaydi; oxirida xato tashlanadi.
+   */
+  async runScheduledDue(triggeredBy: "cron" | "catchup", now = new Date()): Promise<ResetResult[]> {
+    const results: ResetResult[] = [];
+    const errors: string[] = [];
+    for (const d of this.dueList(now)) {
+      try {
+        results.push(await this.runScheduled(d.kind, d.boundary, triggeredBy, now));
+      } catch (err) {
+        errors.push(`${d.weekKey}: ${errorText(err)}`);
+      }
+    }
+    if (errors.length) throw new Error(errors.join("; "));
+    return results;
+  }
+
+  private async runScheduled(kind: ScheduledKind, boundary: Date, triggeredBy: "cron" | "catchup", now: Date): Promise<ResetResult> {
+    const weekKey = scheduledKey(kind, boundary);
+    const skipped = { weekKey, skipped: true, dryRun: false, affectedUsers: 0, counts: { ...ZERO } };
+    if (await this.isSettled(weekKey)) return skipped;
+    if (await this.coverScheduled(kind, boundary, weekKey, triggeredBy, now)) return skipped;
+    await this.closeExams(kind, boundary, now);
+    return this.run({ weekKey, triggeredBy, includeExempt: false, profile: kind, cutoff: boundary, now });
+  }
+
+  /** Chegaradan keyin to'liq nollash yoki shu profilning qo'lda reset'i bajarilgan — "covered". */
+  private async coverScheduled(kind: ScheduledKind, boundary: Date, weekKey: string, triggeredBy: ResetTrigger, now: Date): Promise<boolean> {
+    const later = await this.prisma.weeklyReset.findFirst({
+      where: { ...GLOBAL_RESET, status: "done", startedAt: { gte: boundary }, OR: [{ triggeredBy: "full" }, { weekKey: { startsWith: `manual-${kind}-` } }] },
+      select: { weekKey: true },
+    });
+    if (!later) return false;
+    await this.prisma.weeklyReset.createMany({ data: [{ weekKey, status: "covered", triggeredBy, startedAt: now, finishedAt: now }], skipDuplicates: true });
+    this.log.log(`${weekKey}: ${later.weekKey} chegaradan keyin bajarilgan — o'tkazib yuborildi`);
+    return true;
+  }
+
+  private async closeExams(kind: ScheduledKind, cutoff: Date, now: Date): Promise<void> {
+    if (this.examCloser) await this.examCloser(kind, cutoff, now);
+  }
+
+  /**
+   * Foydalanuvchi so'rovi ichidagi catch-up (imtihon/random overview va start,
+   * /meta/reset-status). HECH QACHON xato tashlamaydi: xato logga yoziladi, so'rov
+   * hozirgi soat bo'yicha davom etadi. Bir instansiyada bitta reset (promise), bazada —
+   * acquire (weekKey "running"). `budgetMs` dan uzoq cho'zilsa — kutmasdan qaytadi.
+   */
+  async safeCatchUp(now = new Date(), budgetMs = CATCHUP_BUDGET_MS): Promise<void> {
+    try {
+      const due = this.dueList(now);
+      if (due.every((d) => this.checkedScheduled.has(d.weekKey))) return;
+      if (!this.scheduledRunning) {
+        this.scheduledRunning = (async () => {
+          try {
+            await this.runScheduledDue("catchup", now);
+          } catch (err) {
+            this.log.error(`catch-up (jadval) xatosi: ${errorText(err)}`);
+          }
+          for (const d of due) {
+            if (await this.isSettled(d.weekKey).catch(() => false)) this.checkedScheduled.add(d.weekKey);
+          }
+        })().finally(() => {
+          this.scheduledRunning = null;
+        });
+        runInBackground(this.scheduledRunning);
+      }
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([this.scheduledRunning, new Promise<void>((resolve) => (timer = setTimeout(resolve, budgetMs)))]);
+      if (timer) clearTimeout(timer);
+    } catch (err) {
+      this.log.error(`catch-up (jadval) xatosi: ${errorText(err)}`);
+    }
+  }
+
+  /** Admin: profilni qo'lda bajarish (yoki dryRun — faqat sanash). Real bajarish faqat jadval faol bo'lganda. */
+  async manualScheduled(kind: ScheduledKind, adminId: string, dryRun: boolean, now = new Date()): Promise<ResetResult> {
+    const opts: RunOptions = { weekKey: manualScheduledKey(kind, now), triggeredBy: "manual", includeExempt: false, profile: kind, cutoff: now, dryRun, adminId, now };
+    if (dryRun) return this.run(opts);
+    if (!isScheduleActive(now)) {
+      throw new ConflictException({ statusCode: 409, code: "SCHEDULE_NOT_ACTIVE", message: "Yangi jadval hali kuchga kirmagan (WEEKLY_SCHEDULE_START)" });
+    }
+    await this.closeExams(kind, now, now);
+    return this.run(opts);
+  }
+
+  /** Admin: jadval holati, imtihon oynasi, keyingi va oxirgi reset'lar. */
+  async scheduleState(now = new Date()) {
+    const start = scheduleStart();
+    const active = isScheduleActive(now, start);
+    // Jadval hali boshlanmagan bo'lsa — boshlanishdan keyingi (yoki aynan o'sha) birinchi chegara.
+    const from = start && !active ? new Date(start.getTime() - 1) : now;
+    const lastOf = (kind: ScheduledKind) =>
+      this.prisma.weeklyReset.findFirst({
+        where: { ...GLOBAL_RESET, OR: [{ weekKey: { startsWith: `${kind}-` } }, { weekKey: { startsWith: `manual-${kind}-` } }] },
+        orderBy: { startedAt: "desc" },
+        select: { weekKey: true, status: true, triggeredBy: true, startedAt: true, finishedAt: true, affectedUsers: true, counts: true, error: true },
+      });
+    const [lastExam, lastDaily] = await Promise.all([lastOf("exam"), lastOf("daily")]);
+    const window = examWindow(now, start);
+    return {
+      serverNow: now.toISOString(),
+      configured: start !== null,
+      start: start?.toISOString() ?? null,
+      active,
+      legacyDisabled: active,
+      window: { ...window, opensAt: window.opensAt?.toISOString() ?? null, closesAt: window.closesAt?.toISOString() ?? null },
+      next: start ? { exam: nextBoundary("exam", from).toISOString(), daily: nextBoundary("daily", from).toISOString() } : null,
+      last: { exam: lastExam, daily: lastDaily },
+    };
   }
 
   // ── Asosiy amal ──
@@ -390,16 +621,17 @@ export class WeeklyResetService implements OnApplicationBootstrap {
       const result = await this.prisma.$transaction(
         async (tx) => {
           const users = await this.affectedUserIds(tx, opts);
+          const st = stepsOf(opts);
           // Har tur: avval arxiv, keyin belgilash/nollash. Istalgan qadam xatosi — butun tranzaksiya qaytadi.
-          const topicTests = await this.archiveTopicTests(tx, opts, now);
-          const randomTests = await this.archiveRandomTests(tx, opts, now);
-          const answers = await this.archiveAnswers(tx, opts, now);
-          const aiInsights = await this.archiveInsights(tx, opts, now);
-          const videoProgress = await this.archiveVideoProgress(tx, opts, now);
-          const { keywordReviews, keywordViews } = await this.archiveKeywordsProgress(tx, opts, now);
-          const flowEnabled = await this.enableFlow(tx, opts, now);
-          const finalExams = opts.full ? await this.archiveFinalExams(tx, opts, now) : 0;
-          const certificates = opts.full ? await this.archiveCertificates(tx, opts, now) : 0;
+          const topicTests = st.topic ? await this.archiveTopicTests(tx, opts, now) : 0;
+          const randomTests = st.random ? await this.archiveRandomTests(tx, opts, now) : 0;
+          const answers = st.answers ? await this.archiveAnswers(tx, opts, now) : 0;
+          const aiInsights = st.insights ? await this.archiveInsights(tx, opts, now) : 0;
+          const videoProgress = st.progress ? await this.archiveVideoProgress(tx, opts, now) : 0;
+          const { keywordReviews, keywordViews } = st.progress ? await this.archiveKeywordsProgress(tx, opts, now) : { keywordReviews: 0, keywordViews: 0 };
+          const flowEnabled = st.progress ? await this.enableFlow(tx, opts, now) : 0;
+          const finalExams = st.finalExams ? await this.archiveFinalExams(tx, opts, now) : 0;
+          const certificates = st.certificates ? await this.archiveCertificates(tx, opts, now) : 0;
           return {
             affectedUsers: users,
             counts: { topicTests, randomTests, answers, aiInsights, videoProgress, keywordReviews, keywordViews, flowEnabled, finalExams, certificates },
@@ -448,17 +680,19 @@ export class WeeklyResetService implements OnApplicationBootstrap {
   /** dryRun: nechta foydalanuvchi va yozuv ta'sirlanadi — hech narsa o'zgarmaydi. */
   async preview(o: Scope): Promise<{ affectedUsers: number; counts: ResetCounts }> {
     const n = (rows: { n: bigint }[]) => Number(rows[0]?.n ?? 0);
+    const st = stepsOf(o);
+    const count = (on: boolean, q: () => Promise<{ n: bigint }[]>) => (on ? q().then(n) : Promise.resolve(0));
     const [topicTests, randomTests, answers, aiInsights, videoProgress, keywordReviews, keywordViews, flowEnabled, finalExams, certificates, users] = await Promise.all([
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "TopicTestAttempt" a WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "RandomTestAttempt" a WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${scopeFilter("a", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "AnswerLog" a WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "AiStudentInsight" a WHERE TRUE ${scopeFilter("a", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "LessonProgress" p WHERE ${VIDEO_HAS_PROGRESS} ${progressFilter("p", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "KeywordReview" k WHERE TRUE ${progressFilter("k", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "TopicKeywordsView" k WHERE TRUE ${progressFilter("k", o)}`.then(n),
-      this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM (SELECT id AS "userId", "topicFlowGatingEnabled" FROM "User") x WHERE NOT x."topicFlowGatingEnabled" ${progressFilter("x", o)}`.then(n),
-      o.full ? this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "FinalExamAttempt" a WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`.then(n) : 0,
-      o.full ? this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM "Certificate" a WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`.then(n) : 0,
+      count(st.topic, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "TopicTestAttempt" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`),
+      count(st.random, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "RandomTestAttempt" a WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`),
+      count(st.answers, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "AnswerLog" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`),
+      count(st.insights, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "AiStudentInsight" a WHERE TRUE ${scopeFilter("a", o)}`),
+      count(st.progress, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "LessonProgress" p WHERE ${VIDEO_HAS_PROGRESS} ${progressFilter("p", o)}`),
+      count(st.progress, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "KeywordReview" k WHERE TRUE ${progressFilter("k", o)}`),
+      count(st.progress, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "TopicKeywordsView" k WHERE TRUE ${progressFilter("k", o)}`),
+      count(st.progress, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM (SELECT id AS "userId", "topicFlowGatingEnabled" FROM "User") x WHERE NOT x."topicFlowGatingEnabled" ${progressFilter("x", o)}`),
+      count(st.finalExams, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "FinalExamAttempt" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`),
+      count(st.certificates, () => this.prisma.$queryRaw`SELECT COUNT(*) AS n FROM "Certificate" a WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`),
       this.affectedUserIds(this.prisma, o),
     ]);
     return {
@@ -468,21 +702,25 @@ export class WeeklyResetService implements OnApplicationBootstrap {
   }
 
   private async affectedUserIds(db: Prisma.TransactionClient | PrismaService, o: Scope): Promise<number> {
-    const rows = await db.$queryRaw<{ n: bigint }[]>`
-      SELECT COUNT(DISTINCT x."userId") AS n FROM (
-        SELECT r."userId" FROM (
-          SELECT "userId" FROM "TopicTestAttempt" WHERE "archivedAt" IS NULL
-          UNION SELECT "userId" FROM "RandomTestAttempt" WHERE "archivedAt" IS NULL AND "status" <> 'in_progress'
-          UNION SELECT "userId" FROM "AnswerLog" WHERE "archivedAt" IS NULL
-          ${o.full ? Prisma.sql`UNION SELECT "userId" FROM "FinalExamAttempt" WHERE "archivedAt" IS NULL UNION SELECT "userId" FROM "Certificate" WHERE "archivedAt" IS NULL` : Prisma.empty}
-        ) r WHERE TRUE ${scopeFilter("r", o)}
-        UNION
+    const st = stepsOf(o);
+    const results: Prisma.Sql[] = [];
+    if (st.topic) results.push(Prisma.sql`SELECT a."userId" FROM "TopicTestAttempt" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)}`);
+    if (st.random) results.push(Prisma.sql`SELECT a."userId" FROM "RandomTestAttempt" a WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${cutoffFilter("a", "startedAt", o)}`);
+    if (st.answers) results.push(Prisma.sql`SELECT a."userId" FROM "AnswerLog" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)}`);
+    if (st.finalExams) results.push(Prisma.sql`SELECT a."userId" FROM "FinalExamAttempt" a WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "startedAt", o)}`);
+    if (st.certificates) results.push(Prisma.sql`SELECT a."userId" FROM "Certificate" a WHERE a."archivedAt" IS NULL`);
+    const parts: Prisma.Sql[] = [];
+    if (results.length) parts.push(Prisma.sql`SELECT r."userId" FROM (${Prisma.join(results, " UNION ")}) r WHERE TRUE ${scopeFilter("r", o)}`);
+    if (st.progress) {
+      parts.push(Prisma.sql`
         SELECT g."userId" FROM (
           SELECT p."userId" FROM "LessonProgress" p WHERE ${VIDEO_HAS_PROGRESS}
           UNION SELECT "userId" FROM "KeywordReview"
           UNION SELECT "userId" FROM "TopicKeywordsView"
-        ) g WHERE TRUE ${progressFilter("g", o)}
-      ) x`;
+        ) g WHERE TRUE ${progressFilter("g", o)}`);
+    }
+    if (!parts.length) return 0;
+    const rows = await db.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT x."userId") AS n FROM (${Prisma.join(parts, " UNION ")}) x`;
     return Number(rows[0]?.n ?? 0);
   }
 
@@ -495,10 +733,10 @@ export class WeeklyResetService implements OnApplicationBootstrap {
         jsonb_build_object('topicSlug', t."slug", 'topicTitle', t."title", 'correct', a."correct", 'total', a."total", 'percent', a."percent", 'createdAt', a."createdAt"),
         a."createdAt", ${now}
       FROM "TopicTestAttempt" a JOIN "Topic" t ON t."id" = a."topicId"
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`;
     const cleared = await tx.$executeRaw`
       UPDATE "TopicTestAttempt" a SET "archivedAt" = ${now}, "archiveWeekKey" = ${o.weekKey}
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`;
     return this.same("topic_test", archived, cleared);
   }
 
@@ -515,10 +753,10 @@ export class WeeklyResetService implements OnApplicationBootstrap {
             FROM "RandomTestAnswer" r WHERE r."attemptId" = a."id"), '[]'::jsonb)),
         a."startedAt", ${now}
       FROM "RandomTestAttempt" a
-      WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`;
     const cleared = await tx.$executeRaw`
       UPDATE "RandomTestAttempt" a SET "archivedAt" = ${now}, "archiveWeekKey" = ${o.weekKey}
-      WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL AND a."status" <> 'in_progress' ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`;
     return this.same("random_test", archived, cleared);
   }
 
@@ -529,10 +767,10 @@ export class WeeklyResetService implements OnApplicationBootstrap {
         jsonb_build_object('questionId', a."questionId", 'correct', a."correct", 'createdAt', a."createdAt"),
         a."createdAt", ${now}
       FROM "AnswerLog" a
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`;
     const cleared = await tx.$executeRaw`
       UPDATE "AnswerLog" a SET "archivedAt" = ${now}, "archiveWeekKey" = ${o.weekKey}
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "createdAt", o)} ${scopeFilter("a", o)}`;
     return this.same("answer", archived, cleared);
   }
 
@@ -625,9 +863,10 @@ export class WeeklyResetService implements OnApplicationBootstrap {
    * `archivedAt` qo'yiladi — kabinetda urinishlar, o'rtacha va natija nolga tushadi.
    */
   async archiveFinalExams(tx: Prisma.TransactionClient, o: RunOptions, now: Date): Promise<number> {
+    // Zaxira: "exam" profilida faol urinishlar oldinroq baholanib yopilgan (beforeExamReset hook).
     await tx.$executeRaw`
       UPDATE "FinalExamAttempt" a SET "status" = 'EXPIRED', "finishedAt" = ${now}
-      WHERE a."archivedAt" IS NULL AND a."status" = 'IN_PROGRESS' ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL AND a."status" = 'IN_PROGRESS' ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`;
     const archived = await tx.$executeRaw`
       INSERT INTO "WeeklyResultArchive" ("id", "userId", "kind", "sourceId", "weekKey", "data", "sourceCreatedAt", "archivedAt")
       SELECT gen_random_uuid()::text, a."userId", 'final_exam', a."id", ${o.weekKey},
@@ -636,10 +875,10 @@ export class WeeklyResetService implements OnApplicationBootstrap {
           'scorePercent', a."scorePercent", 'wrongCount', a."wrongCount", 'startedAt', a."startedAt", 'finishedAt', a."finishedAt"),
         a."startedAt", ${now}
       FROM "FinalExamAttempt" a
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`;
     const cleared = await tx.$executeRaw`
       UPDATE "FinalExamAttempt" a SET "archivedAt" = ${now}
-      WHERE a."archivedAt" IS NULL ${scopeFilter("a", o)}`;
+      WHERE a."archivedAt" IS NULL ${cutoffFilter("a", "startedAt", o)} ${scopeFilter("a", o)}`;
     return this.same("final_exam", archived, cleared);
   }
 
@@ -672,8 +911,11 @@ export class WeeklyResetService implements OnApplicationBootstrap {
   // ── Holat (lenta va jonli yangilash) ──
 
   async status(user: { id: string; registered: boolean; exempt: boolean } | null, now = new Date()) {
-    await this.catchUp(now);
-    const weekKey = weekKeyOf(lastResetBoundary(now));
+    const active = isScheduleActive(now);
+    if (active) await this.safeCatchUp(now);
+    else await this.catchUp(now).catch((err) => this.log.error(`catch-up xatosi: ${errorText(err)}`));
+    // Yangi jadvalda lenta va jonli yangilash — kunlik (dushanba 22:00) reset uchun.
+    const weekKey = active ? scheduledKey("daily", lastBoundary("daily", now)) : weekKeyOf(lastResetBoundary(now));
     const [current, last, own] = await Promise.all([
       this.prisma.weeklyReset.findUnique({ where: { weekKey }, select: { status: true } }),
       this.prisma.weeklyReset.findFirst({
@@ -690,10 +932,13 @@ export class WeeklyResetService implements OnApplicationBootstrap {
     const exempt = Boolean(user?.exempt);
     return {
       serverNow: now.toISOString(),
-      nextResetAt: nextResetAt(now).toISOString(),
-      bannerFrom: bannerFrom(now).toISOString(),
+      nextResetAt: (active ? nextBoundary("daily", now) : nextResetAt(now)).toISOString(),
+      bannerFrom: (active ? dailyBannerFrom(now) : bannerFrom(now)).toISOString(),
       // Faqat tizimga kirgan (ro'yxatdan o'tgan) va exempt bo'lmagan foydalanuvchiga.
-      bannerVisible: Boolean(user?.registered) && !exempt && isBannerVisible(now, current?.status === "running"),
+      bannerVisible:
+        Boolean(user?.registered) &&
+        !exempt &&
+        (active ? isDailyBannerVisible(now, current?.status === "running") : isBannerVisible(now, current?.status === "running")),
       lastResetAt: lastResetAt?.toISOString() ?? null,
       exempt,
     };

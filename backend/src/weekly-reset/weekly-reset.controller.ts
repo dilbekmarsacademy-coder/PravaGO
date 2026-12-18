@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers, HttpCode, InternalServerErrorException, Param, Post, Query, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import type { AdminUser } from "../admin/admin-request";
 import { safeEqual } from "../admin/admin-config";
 import { AdminGuard, CurrentAdmin, RequestIp, RequirePermission } from "../admin/admin.guard";
 import type { RequestWithUser } from "../auth/session.middleware";
 import { PrismaService } from "../prisma/prisma.service";
-import { ArchiveUserParamDto, ArchiveWeekParamDto, ExemptDto, FullResetDto, ManualResetDto, ProgressResetDto, WeekParamDto, WeekUsersQueryDto } from "./weekly-reset.dto";
+import { ArchiveUserParamDto, ArchiveWeekParamDto, ExemptDto, FullResetDto, ManualResetDto, ProgressResetDto, SCHEDULED_RESET_CONFIRM, ScheduledResetDto, WeekParamDto, WeekUsersQueryDto } from "./weekly-reset.dto";
 import { WeeklyArchiveService } from "./weekly-archive.service";
 import { WeeklyResetService } from "./weekly-reset.service";
 
@@ -42,12 +42,40 @@ export class MetaController {
 export class ResetCronController {
   constructor(private readonly reset: WeeklyResetService) {}
 
+  /** Eski shanba 22:00 (0 17 * * 6 UTC). WEEKLY_SCHEDULE_START dan keyin — hech narsa qilmaydi (skipped). */
   @Get("weekly-reset")
   async run(@Headers("authorization") auth?: string) {
-    const secrets = [process.env.RESET_CRON_SECRET, process.env.CRON_SECRET].filter((s): s is string => Boolean(s));
-    if (!auth || !secrets.some((s) => safeEqual(auth, `Bearer ${s}`))) throw new UnauthorizedException();
+    assertCronAuth(auth);
     return this.reset.runWeekly("cron");
   }
+
+  /** Shanba 01:00 Toshkent (0 20 * * 5 UTC). Ikkala profilning catch-up'i — idempotent. */
+  @Get("exam-week-reset")
+  async examWeek(@Headers("authorization") auth?: string) {
+    assertCronAuth(auth);
+    return this.scheduled();
+  }
+
+  /** Dushanba 22:00 Toshkent (0 17 * * 1 UTC). Ikkala profilning catch-up'i — idempotent. */
+  @Get("daily-reset")
+  async daily(@Headers("authorization") auth?: string) {
+    assertCronAuth(auth);
+    return this.scheduled();
+  }
+
+  private async scheduled() {
+    try {
+      return { results: await this.reset.runScheduledDue("cron") };
+    } catch (err) {
+      // Vercel loglarida ko'rinishi uchun 500; nollash bajarilmagan (tranzaksiya qaytgan), keyingi catch-up qayta uradi.
+      throw new InternalServerErrorException({ statusCode: 500, code: "SCHEDULED_RESET_FAILED", message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+}
+
+function assertCronAuth(auth?: string): void {
+  const secrets = [process.env.RESET_CRON_SECRET, process.env.CRON_SECRET].filter((s): s is string => Boolean(s));
+  if (!auth || !secrets.some((s) => safeEqual(auth, `Bearer ${s}`))) throw new UnauthorizedException();
 }
 
 @Controller("admin/weekly-resets")
@@ -87,6 +115,33 @@ export class AdminWeeklyResetController {
     const result = await this.reset.fullReset({ dryRun: Boolean(body.dryRun), adminId: admin.id });
     if (!result.dryRun) await this.archive.logFull(admin, ip, result);
     return { ...result, previous: result.dryRun ? await this.reset.resetState(result.weekKey) : null };
+  }
+
+  /** Yangi jadval: faolmi, imtihon oynasi, keyingi va oxirgi "exam"/"daily" reset'lar. */
+  @Get("schedule")
+  schedule() {
+    return this.reset.scheduleState();
+  }
+
+  /**
+   * Yangi jadval profilini qo'lda bajarish: kind = exam | daily. dryRun — faqat sanaydi
+   * (har qanday admin). Haqiqiy bajarish — faqat OWNER, tasdiq iborasi bilan
+   * ("IMTIHONNI NOLLASH" / "KUNLIKNI NOLLASH") va faqat jadval faol bo'lganda.
+   */
+  @Post("scheduled")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async scheduledRun(@Body() body: ScheduledResetDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    const dryRun = Boolean(body.dryRun);
+    if (body.confirm !== SCHEDULED_RESET_CONFIRM[body.kind]) {
+      throw new BadRequestException({ statusCode: 400, code: "CONFIRM_MISMATCH", message: `Tasdiqlash uchun ${SCHEDULED_RESET_CONFIRM[body.kind]} iborasini yozing` });
+    }
+    if (!dryRun && admin.role !== "OWNER") {
+      throw new ForbiddenException({ statusCode: 403, code: "OWNER_ONLY", message: "Qo'lda reset faqat sayt egasi (OWNER) uchun" });
+    }
+    const result = await this.reset.manualScheduled(body.kind, admin.id, dryRun);
+    if (!result.dryRun) await this.archive.logManual(admin, ip, result);
+    return result;
   }
 
   @Get(":weekKey/users")

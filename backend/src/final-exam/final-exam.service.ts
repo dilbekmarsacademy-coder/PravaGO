@@ -10,6 +10,8 @@ import { PASS_PERCENT, parseCourseSlug } from "../common/rules";
 import { LESSONS, lessonTopicSlug } from "../lessons/lessons.config";
 import { userSearch } from "../payments/payments.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { WeeklyResetService } from "../weekly-reset/weekly-reset.service";
+import { examWindow, type ExamWindow, type ScheduledKind } from "../weekly-reset/weekly-schedule";
 import { buildFailureNote, buildLetter, type WeakTopic } from "./letter";
 import { FINAL_EXAM_MAX_ATTEMPTS, FINAL_EXAM_MAX_MISTAKES, FINAL_EXAM_REQUIRES_COURSE, FINAL_EXAM_TYPES, averagePercent, certificateNumber, isPassed, scorePercent } from "./rules";
 import { selectExamQuestions, type PoolQuestion } from "./selection";
@@ -43,6 +45,10 @@ export type ExamOutcome = "in_progress" | "passed" | "failed";
 const COUNTED = { archivedAt: null } satisfies Prisma.FinalExamAttemptWhereInput;
 /** Faol sertifikat: to'liq nollashda arxivlanganlari kabinetda ko'rinmaydi va qayta berishga to'sqinlik qilmaydi. */
 const ACTIVE_CERT = { archivedAt: null } satisfies Prisma.CertificateWhereInput;
+
+function windowDto(w: ExamWindow) {
+  return { enforced: w.enforced, open: w.open, opensAt: w.opensAt?.toISOString() ?? null, closesAt: w.closesAt?.toISOString() ?? null };
+}
 
 function conflict(code: string, message: string, extra: Record<string, unknown> = {}): ConflictException {
   return new ConflictException({ statusCode: 409, code, message, ...extra });
@@ -92,7 +98,25 @@ export class FinalExamService {
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
     private readonly audit: AuditService,
-  ) {}
+    private readonly weekly: WeeklyResetService,
+  ) {
+    // Yangi jadval reset'idan oldin faol urinishlar baholanib yopiladi (WeeklyResetService → closeExams).
+    this.weekly.registerExamCloser((kind, cutoff, now) => this.closeForReset(kind, cutoff, now));
+  }
+
+  /**
+   * "exam" (shanba 01:00): chegaradan oldin boshlangan faol urinishlar (exempt'dan tashqari)
+   * baholanib EXPIRED bilan yopiladi — berilgan javoblar hisoblanadi, javobsizlar xato,
+   * sertifikat tekshiruvi ishlaydi; keyin reset ularni arxivlaydi.
+   * "daily" (dushanba 22:00): vaqti o'tgan (22:00 da tugagan) urinishlar yopiladi.
+   */
+  private async closeForReset(kind: ScheduledKind, cutoff: Date, now: Date): Promise<void> {
+    if (kind === "daily") return this.expireOverdue();
+    const active = await this.prisma.finalExamAttempt.findMany({
+      where: { status: "IN_PROGRESS", archivedAt: null, startedAt: { lt: cutoff }, user: { weeklyResetExempt: false } },
+    });
+    for (const a of active) await this.finalize(a, "EXPIRED", a.expiresAt.getTime() < now.getTime() ? a.expiresAt : now);
+  }
 
   // ── Qulf va savollar bazasi ──
 
@@ -292,6 +316,8 @@ export class FinalExamService {
   /** Kabinet: qulf holati va har tur bo'yicha urinishlar, o'rtacha, natija. */
   async overview(userId: string) {
     await this.access.assertCourseAccess(userId);
+    // Shanba 01:00 / dushanba 22:00 reset'i kechikkan bo'lsa — shu yerda (xato so'rovni buzmaydi).
+    await this.weekly.safeCatchUp();
     await this.expireOverdue(userId);
     const [lock, poolSize, q20, q50] = await Promise.all([
       this.examLock(userId),
@@ -299,11 +325,22 @@ export class FinalExamService {
       this.typeOverview(userId, "Q20"),
       this.typeOverview(userId, "Q50"),
     ]);
-    return { ...lock, poolSize, passAverage: 98, types: [q20, q50] };
+    return { ...lock, poolSize, passAverage: 98, types: [q20, q50], serverNow: new Date().toISOString(), window: windowDto(examWindow(new Date())) };
   }
 
   async start(userId: string, type: FinalExamType) {
     await this.access.assertCourseAccess(userId);
+    await this.weekly.safeCatchUp();
+    // Imtihon oynasi (WEEKLY_SCHEDULE_START dan keyin): shanba 01:00 — dushanba 22:00. Faqat server soati.
+    const window = examWindow(new Date());
+    if (!window.open) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: "FINAL_EXAM_CLOSED",
+        opensAt: window.opensAt?.toISOString() ?? null,
+        message: "Imtihon yopiq — shanba 01:00 da ochiladi",
+      });
+    }
     await this.assertUnlocked(userId);
     await this.expireOverdue(userId);
     const attempts = await this.counted(userId, type);
@@ -332,13 +369,16 @@ export class FinalExamService {
     });
 
     const now = new Date();
+    // Oyna dushanba 22:00 da yopiladi: urinish ham shu vaqtdan oshmaydi (keyin avtomatik yakunlanadi).
+    const fullEnd = now.getTime() + minutes * 60_000;
+    const closesAt = examWindow(now).closesAt?.getTime() ?? Infinity;
     try {
       const attempt = await this.prisma.finalExamAttempt.create({
         data: {
           userId,
           type,
           startedAt: now,
-          expiresAt: new Date(now.getTime() + minutes * 60_000),
+          expiresAt: new Date(Math.min(fullEnd, closesAt)),
           totalQuestions: items.length,
           questions: items as unknown as Prisma.InputJsonValue,
         },

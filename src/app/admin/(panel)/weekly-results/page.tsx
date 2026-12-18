@@ -11,6 +11,7 @@ import { Button } from "@/components/shared/Button";
 import { Modal } from "@/components/shared/Modal";
 import { showToast } from "@/components/shared/Toast";
 import { weekLabel, type WeekSummary } from "@/components/admin/WeeklyResults";
+import { WeeklySchedulePanel, type ScheduleState } from "@/components/admin/WeeklySchedulePanel";
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Pagination, Panel, Select, StatCard, Table, Td, TextInput, Th } from "@/components/admin/ui";
 
 interface ResetItem {
@@ -69,12 +70,16 @@ export default function AdminWeeklyResultsPage() {
   const [page, setPage] = useState(1);
   const [users, setUsers] = useState<Paged<UserRow> | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleState | null>(null);
 
   const loadResets = useCallback(() => {
     setError(null);
     adminFetch<ResetsData>("weekly-resets")
       .then(setResets)
       .catch((err) => setError(err instanceof Error ? err.message : "Xatolik"));
+    adminFetch<ScheduleState>("weekly-resets/schedule")
+      .then(setSchedule)
+      .catch(() => setSchedule(null));
   }, []);
 
   useEffect(() => {
@@ -109,15 +114,23 @@ export default function AdminWeeklyResultsPage() {
     <>
       <PageHeader
         title="Haftalik natijalar"
-        subtitle="Har shanba 22:00 (Toshkent) da o'quvchilar test natijalari, video va kalit so'zlar progressi nolga tushadi; eskilari shu yerda arxivda saqlanadi."
+        subtitle={
+          schedule?.active
+            ? "Shanba 01:00 (Toshkent) da random test va yakuniy imtihon natijalari, dushanba 22:00 da kunlik testlar, video va kalit so'zlar progressi nolga tushadi; eskilari shu yerda arxivda saqlanadi."
+            : "Har shanba 22:00 (Toshkent) da o'quvchilar test natijalari, video va kalit so'zlar progressi nolga tushadi; eskilari shu yerda arxivda saqlanadi."
+        }
         actions={
-          <Button variant="danger" size="sm" onClick={() => setConfirmOpen(true)} data-testid="weekly-reset-now">
-            <RefreshCwIcon className="size-4" />
-            Hozir yangilash
-          </Button>
+          schedule?.active ? undefined : (
+            <Button variant="danger" size="sm" onClick={() => setConfirmOpen(true)} data-testid="weekly-reset-now">
+              <RefreshCwIcon className="size-4" />
+              Hozir yangilash
+            </Button>
+          )
         }
       />
       {error && <ErrorBlock message={error} onRetry={loadResets} />}
+
+      <WeeklySchedulePanel state={schedule} onChanged={loadResets} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Oxirgi yangilanish" value={resets ? (resets.lastResetAt ? formatDateTime(resets.lastResetAt) : "—") : "…"} />

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { STUDENT_QUESTION_WHERE } from "../common/question-content";
 import { PASS_PERCENT } from "../common/rules";
 import { PrismaService } from "../prisma/prisma.service";
@@ -55,12 +56,18 @@ export class TestAttemptsService {
    * Haftalik yangilanishdan oldin o'tilgan (>= PASS_PERCENT) mavzular — faqat
    * slug'lar, natijalarsiz. Kabinetda keyingi mavzular ochiq qolishi uchun:
    * natijalar nolga tushadi, lekin qulf qayta yopilmaydi.
-   * Bir martalik TO'LIQ nollash (WeeklyReset.triggeredBy = "full") esa ketma-ketlikni
+   * Bir martalik TO'LIQ nollash (triggeredBy = "full") va yangi jadvalning kunlik reset'i esa ketma-ketlikni
    * boshidan boshlaydi: undan oldin (yoki o'sha nollashda) arxivlanganlar hisoblanmaydi.
    */
   async passedBefore(userId: string): Promise<string[]> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { weeklyResetExempt: true } });
+    // Yangi jadvalning kunlik (dushanba 22:00) reset'i ham ketma-ketlikni boshidan boshlaydi —
+    // exempt akkauntdan tashqari (unga kunlik reset tegmaydi). Tarix o'chirilmaydi: arxivdagi
+    // urinishlar va WeeklyResultArchive joyida qoladi, faqat joriy hafta qulfi hisoblanadi.
+    const relocking: Prisma.WeeklyResetWhereInput[] = [{ triggeredBy: "full" }];
+    if (!user?.weeklyResetExempt) relocking.push({ weekKey: { startsWith: "daily-" } }, { weekKey: { startsWith: "manual-daily-" } });
     const lastFull = await this.prisma.weeklyReset.findFirst({
-      where: { triggeredBy: "full", status: "done", userId: null },
+      where: { status: "done", userId: null, OR: relocking },
       orderBy: { startedAt: "desc" },
       select: { startedAt: true },
     });

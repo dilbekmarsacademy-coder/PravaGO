@@ -6,6 +6,7 @@ import { OPTION_ORDER, STUDENT_QUESTION_WHERE, approvedExplanation, optionText, 
 import { parseCourseSlug } from "../common/rules";
 import { userSearch } from "../payments/payments.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { WeeklyResetService } from "../weekly-reset/weekly-reset.service";
 import { initialOrder, isOrderLocked } from "../common/option-order";
 import { selectQuestions } from "./selection";
 
@@ -122,6 +123,7 @@ export class RandomTestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
+    private readonly weekly: WeeklyResetService,
   ) {}
 
   /**
@@ -175,6 +177,8 @@ export class RandomTestsService {
   /** Kabinet: tugallanmagan test, oldingi natijalar va bazadagi savollar soni. */
   async overview(userId: string) {
     await this.access.assertCourseAccess(userId);
+    // Shanba 01:00 reset'i kechikkan bo'lsa — shu yerda (xato so'rovni buzmaydi).
+    await this.weekly.safeCatchUp();
     await this.expireOverdue(userId);
     const [rows, available] = await Promise.all([
       this.prisma.randomTestAttempt.findMany({ where: { userId, archivedAt: null }, orderBy: { startedAt: "desc" }, take: 50 }),
@@ -192,6 +196,7 @@ export class RandomTestsService {
 
   async start(userId: string, size: number, allowFewer: boolean): Promise<RandomTestStateDto> {
     await this.access.assertCourseAccess(userId);
+    await this.weekly.safeCatchUp();
     await this.expireOverdue(userId);
     const active = await this.prisma.randomTestAttempt.findFirst({ where: { userId, status: "in_progress" }, select: { id: true } });
     if (active) throw conflict("RANDOM_TEST_ACTIVE", "Tugallanmagan random test bor — avval uni davom ettiring yoki yakunlang", { attemptId: active.id });

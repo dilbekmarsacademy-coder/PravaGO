@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FlagIcon, TimerIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   EXAM_TYPE_LABEL,
   FINAL_EXAM_ACTIVE,
+  FINAL_EXAM_CLOSED,
   FINAL_EXAM_LOCKED,
   FINAL_EXAM_NO_ATTEMPTS,
   FINAL_EXAM_NOT_ENOUGH,
@@ -16,6 +17,7 @@ import {
   type FinalExamType,
 } from "@/lib/api/final-exam";
 import { ApiError } from "@/lib/api/session";
+import { cappedMinutes } from "@/lib/final-exam/window";
 import { Button } from "@/components/shared/Button";
 import { Modal } from "@/components/shared/Modal";
 
@@ -26,6 +28,14 @@ export function StartExamDialog({ open, onOpenChange, overview }: { open: boolea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const type = overview.types.find((t) => t.type === selected)!;
+  // Dushanba 22:00 gacha to'liq vaqt qolmagan bo'lsa — ogohlantirish (urinish shu vaqtda tugaydi).
+  // Faqat maslahat (mijoz soati): urinish muddatini server belgilaydi.
+  const [clientNow, setClientNow] = useState(() => Date.now());
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) setClientNow(Date.now());
+  }, [open]);
+  const capped = type.active ? null : cappedMinutes(overview.window?.closesAt, type.minutes, clientNow);
 
   async function start() {
     if (type.active) {
@@ -41,6 +51,8 @@ export function StartExamDialog({ open, onOpenChange, overview }: { open: boolea
       setBusy(false);
       if (err instanceof ApiError && err.code === FINAL_EXAM_ACTIVE && typeof err.details?.attemptId === "string") {
         router.push(`/test/imtihon/${err.details.attemptId}`);
+      } else if (err instanceof ApiError && err.code === FINAL_EXAM_CLOSED) {
+        setError("Imtihon hozir yopiq — shanba 01:00 da ochiladi.");
       } else if (err instanceof ApiError && err.code === FINAL_EXAM_NO_ATTEMPTS) {
         setError("Bu tur uchun 10 ta urinish tugagan.");
       } else if (err instanceof ApiError && err.code === FINAL_EXAM_LOCKED) {
@@ -105,6 +117,11 @@ export function StartExamDialog({ open, onOpenChange, overview }: { open: boolea
       <p className="mb-5 text-xs leading-relaxed text-muted-foreground">
         Boshlangan urinish to&apos;xtatilmaydi: vaqt serverda hisoblanadi, sahifa yopilsa ham davom etadi. Vaqt tugasa, javob berilmagan savollar xato hisoblanadi.
       </p>
+      {capped !== null && (
+        <p role="status" className="mb-4 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" data-testid="exam-capped">
+          Imtihon dushanba 22:00 da yopiladi: sizda {capped} daqiqa bo&apos;ladi ({type.minutes} daqiqa o&apos;rniga), keyin urinish avtomatik yakunlanadi.
+        </p>
+      )}
       {error && (
         <p role="alert" className="mb-4 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-foreground">
           {error}

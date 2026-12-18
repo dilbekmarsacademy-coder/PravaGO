@@ -17,6 +17,7 @@ export type ExamOutcome = "in_progress" | "passed" | "failed";
 export const FINAL_EXAM_LOCKED = "FINAL_EXAM_LOCKED";
 export const FINAL_EXAM_ACTIVE = "FINAL_EXAM_ACTIVE";
 export const FINAL_EXAM_NO_ATTEMPTS = "FINAL_EXAM_NO_ATTEMPTS";
+export const FINAL_EXAM_CLOSED = "FINAL_EXAM_CLOSED";
 export const FINAL_EXAM_NOT_ENOUGH = "FINAL_EXAM_NOT_ENOUGH";
 export const FINAL_EXAM_TIME_UP = "FINAL_EXAM_TIME_UP";
 export const FINAL_EXAM_FINISHED = "FINAL_EXAM_FINISHED";
@@ -59,6 +60,17 @@ export interface FinalExamOverview {
   poolSize: number;
   passAverage: number;
   types: TypeOverview[];
+  /** Server soati (ISO) — sanoq mijoz soatiga bog'lanmasligi uchun. */
+  serverNow?: string;
+  /** Imtihon oynasi (shanba 01:00 — dushanba 22:00); enforced=false — oynasiz (jadval kuchga kirmagan). */
+  window?: ExamWindowInfo;
+}
+
+export interface ExamWindowInfo {
+  enforced: boolean;
+  open: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
 }
 
 export interface AttemptState extends AttemptSummary {

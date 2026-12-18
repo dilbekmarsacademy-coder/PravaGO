@@ -6,6 +6,7 @@ import { userSearch } from "../payments/payments.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { LESSONS, lessonTopicSlug } from "../lessons/lessons.config";
 import { lastResetBoundary, nextResetAt } from "./schedule";
+import { isScheduleActive, lastBoundary, nextBoundary } from "./weekly-schedule";
 
 // Admin: natijalar arxivi (faqat o'qish). Foydalanuvchi API'lari bu yerga
 // murojaat qilmaydi — arxiv faqat /admin/... orqali.
@@ -308,8 +309,9 @@ export class WeeklyArchiveService {
     return {
       serverNow: now,
       lastResetAt: last?.finishedAt ?? null,
-      lastBoundary: lastResetBoundary(now),
-      nextResetAt: nextResetAt(now),
+      // Yangi jadval faol bo'lsa — eng yaqin "exam"/"daily" chegarasi.
+      lastBoundary: isScheduleActive(now) ? new Date(Math.max(lastBoundary("exam", now).getTime(), lastBoundary("daily", now).getTime())) : lastResetBoundary(now),
+      nextResetAt: isScheduleActive(now) ? new Date(Math.min(nextBoundary("exam", now).getTime(), nextBoundary("daily", now).getTime())) : nextResetAt(now),
       items: items.map((r) => ({
         weekKey: r.weekKey,
         status: r.status,

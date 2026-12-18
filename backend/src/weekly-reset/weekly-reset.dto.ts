@@ -23,6 +23,20 @@ export class FullResetDto {
   dryRun?: boolean;
 }
 
+/** Yangi jadval profilini qo'lda bajarish: tur va unga mos tasdiq iborasi. */
+export const SCHEDULED_RESET_CONFIRM = { exam: "IMTIHONNI NOLLASH", daily: "KUNLIKNI NOLLASH" } as const;
+export class ScheduledResetDto {
+  @IsIn(["exam", "daily"])
+  kind: "exam" | "daily";
+
+  @IsIn(Object.values(SCHEDULED_RESET_CONFIRM), { message: "Tasdiqlash uchun IMTIHONNI NOLLASH yoki KUNLIKNI NOLLASH iborasini yozing" })
+  confirm: string;
+
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
+}
+
 /** "Progressni to'liq nolga tushirish": admin "NOLLASH" so'zini yozishi shart. */
 export class ProgressResetDto {
   @IsIn(["NOLLASH"], { message: "Tasdiqlash uchun NOLLASH so'zini yozing" })

@@ -10,6 +10,7 @@ import { AppHeader } from "@/components/shared/AppHeader";
 import { Badge } from "@/components/shared/Badge";
 import { Button, buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
+import { ExamClosedNotice } from "@/components/final-exam/ExamClosedNotice";
 import { StartExamDialog } from "@/components/final-exam/StartExamDialog";
 
 /** Yakuniy ichki imtihon: ikki tur (20/50), urinishlar, o'rtacha va natija. */
@@ -60,11 +61,20 @@ export default function FinalExamHubPage() {
                 Savollar 1–6-kun mavzu testlaridan ({data.poolSize} ta) tanlanadi. Har bir tur uchun 10 ta urinish beriladi. 10 ta urinishning o&apos;rtachasi kamida{" "}
                 {data.passAverage}% bo&apos;lsa — ichki imtihondan o&apos;tasiz va sertifikat olasiz.
               </p>
-              {data.unlocked ? (
-                <Button size="lg" className="mt-5 w-full sm:w-auto" onClick={() => setDialogOpen(true)} data-testid="hub-start">
-                  <FlagIcon className="size-4" />
-                  Imtihonni boshlash
-                </Button>
+              {data.unlocked && data.window?.enforced && !data.window.open ? (
+                <ExamClosedNotice opensAt={data.window.opensAt} serverNow={data.serverNow} onOpen={load} />
+              ) : data.unlocked ? (
+                <>
+                  <Button size="lg" className="mt-5 w-full sm:w-auto" onClick={() => setDialogOpen(true)} data-testid="hub-start">
+                    <FlagIcon className="size-4" />
+                    Imtihonni boshlash
+                  </Button>
+                  {data.window?.enforced && data.window.closesAt && (
+                    <p className="mt-3 text-xs leading-relaxed text-muted-foreground" data-testid="exam-closes-at">
+                      Imtihon dushanba 22:00 da yopiladi ({formatDateTime(data.window.closesAt)}). Shu vaqtda tugallanmagan urinish avtomatik yakunlanadi.
+                    </p>
+                  )}
+                </>
               ) : (
                 <p className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-background/50 px-3 py-2.5 text-sm text-foreground/80">
                   <LockIcon className="size-4 shrink-0 text-brand" />

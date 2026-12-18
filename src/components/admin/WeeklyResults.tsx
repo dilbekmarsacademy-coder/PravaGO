@@ -54,6 +54,10 @@ export function weekLabel(weekKey: string): string {
   if (weekKey.startsWith("week-")) return `Haftalik · ${formatDate(`${weekKey.slice(5)}T12:00:00Z`)}`;
   if (weekKey.startsWith("full-")) return `To'liq nollash · ${weekKey.slice(5)}`;
   if (weekKey === "initial-launch") return "Birinchi yangilanish";
+  if (weekKey.startsWith("exam-")) return `Imtihon reset · ${formatDate(`${weekKey.slice(5)}T12:00:00Z`)}`;
+  if (weekKey.startsWith("daily-")) return `Kunlik reset · ${formatDate(`${weekKey.slice(6)}T12:00:00Z`)}`;
+  if (weekKey.startsWith("manual-exam-")) return `Qo'lda imtihon reset · ${formatDateTime(`${weekKey.slice(12)}Z`)}`;
+  if (weekKey.startsWith("manual-daily-")) return `Qo'lda kunlik reset · ${formatDateTime(`${weekKey.slice(13)}Z`)}`;
   if (weekKey.startsWith("manual-")) return `Qo'lda · ${formatDateTime(`${weekKey.slice(7)}Z`)}`;
   if (weekKey === "tester-reset") return "Tester nollashi";
   if (weekKey.startsWith("user-")) return `Admin nollashi · ${formatDateTime(weekKey.slice(5))}`;
