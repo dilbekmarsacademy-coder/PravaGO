@@ -3,7 +3,8 @@ import { extractFile, unzip } from "../src/ai-import/parse";
 import { parseStructure } from "../src/ai-import/parse/structure";
 import { plainLine, F_BOLD } from "../src/ai-import/parse/types";
 import { containsNormalized, detectScript, findPhraseRange, normalizeForMatch, textSimilarity } from "../src/ai-import/normalize";
-import { makeDocx, makeFixtureSet, makePdf, makeZip } from "./helpers/import-fixtures";
+import { documentImageRefs, screensDecision } from "../src/ai-import/parse/screens";
+import { makeDocx, makeFixtureSet, makePdf, makeZip, ticketDocx } from "./helpers/import-fixtures";
 
 describe("normallashtirish va transliteratsiya", () => {
   it("kirill va lotin bir xil ko'rinishga keladi", () => {
@@ -141,5 +142,91 @@ describe("boshqa formatlar", () => {
     const { files: inner, assets } = await unzip(zip);
     expect(inner.map((f) => f.name).sort()).toEqual(["b.txt", "papka/a.docx"]);
     expect([...assets.keys()]).toEqual(["rasm.png"]);
+  });
+});
+
+describe("harfli variantlar: kichik/katta harf, kirill, ketma-ketlik", () => {
+  it("20 savollik bilet (a) b) c) ✓ va 'To‘g‘ri javob:'), 12 rasm — hammasi topiladi, ekran rasmi emas", async () => {
+    const { qs, docx } = await ticketDocx(20);
+    const r = await extractFile("Haydovchilik_biletlari.docx", docx);
+    const questions = r.structure.questions;
+    expect(questions).toHaveLength(20);
+    questions.forEach((q, i) => {
+      expect(q.number).toBe(i + 1);
+      expect(q.options).toEqual(qs[i].options);
+      expect(q.correctIndex).toBe(qs[i].correct);
+      expect(q.imageRefs).toHaveLength(qs[i].image ? 1 : 0);
+    });
+    const refs = documentImageRefs(r.read.lines);
+    expect(refs).toHaveLength(12);
+    expect(screensDecision(r.structure, refs.length, r.read.lines)).toBe("text");
+  });
+
+  it("kirill harfli variantlar (а) б) в) va А. Б. В.)", () => {
+    const s = parseStructure(["1. Бу белги нимани билдиради?", "а) Хавфли бурилиш", "б) Йўл ишлари ✓", "в) Тор йўл", "2. Тўхташ мумкинми?", "А. Мумкин", "Б. Мумкин эмас ✓"].map((t) => plainLine(t)));
+    expect(s.questions.map((q) => [q.options, q.correctIndex])).toEqual([
+      [["Хавфли бурилиш", "Йўл ишлари", "Тор йўл"], 1],
+      [["Мумкин", "Мумкин эмас"], 1],
+    ]);
+  });
+
+  it("katta harfli eski format o'zgarmagan (regressiya yo'q)", () => {
+    const s = parseStructure(["1. Savol bir?", "A) Bir", "B) Ikki ✓", "C) Uch", "2. Savol ikki?", "A. To'g'ri", "B. Noto'g'ri", "To'g'ri javob: A"].map((t) => plainLine(t)));
+    expect(s.questions.map((q) => [q.options, q.correctIndex])).toEqual([
+      [["Bir", "Ikki", "Uch"], 1],
+      [["To'g'ri", "Noto'g'ri"], 0],
+    ]);
+  });
+
+  it("yolg'iz 'e) ...' qatori variant emas; ketma-ketlik a/А dan boshlanadi", () => {
+    const s = parseStructure(
+      [
+        "1. Quyidagi holatni o'qing:",
+        "e) bandida aytilganidek, haydovchi to'xtaydi.",
+        "a) Ha ✓",
+        "b) Yo'q",
+        "e) eslatma: bu qator variant emas",
+        "2. Boshqa savol?",
+        "b) Birinchi qator b) bilan boshlansa — variant emas",
+        "a) Bir",
+        "b) Ikki ✓",
+      ].map((t) => plainLine(t)),
+    );
+    expect(s.questions).toHaveLength(2);
+    expect(s.questions[0].text).toContain("e) bandida aytilganidek");
+    expect(s.questions[0].options).toHaveLength(2);
+    expect(s.questions[0].options[1]).toContain("e) eslatma");
+    expect(s.questions[0].correctIndex).toBe(0);
+    expect(s.questions[1].text).toContain("b) Birinchi qator");
+    expect(s.questions[1].options).toEqual(["Bir", "Ikki"]);
+    expect(s.questions[1].correctIndex).toBe(1);
+  });
+});
+
+describe("0 savol: ekran rasmi deb belgilanmaydi", () => {
+  const imgLines = (n: number) => Array.from({ length: n }, (_, i) => ({ text: "", flags: [], images: [{ pos: 0, ref: `img${i}` }] }));
+
+  it("matnda ✓ va 'To‘g‘ri javob:' bor, variantlar tanilmagan — no_questions (AI ekran tahlili yo'q)", () => {
+    const lines = [plainLine("1-bilet"), ...imgLines(12)];
+    for (let n = 1; n <= 20; n++) lines.push(plainLine(`${n}. Savol ${n}?`), plainLine("• Birinchi javob  ✓"), plainLine("• Ikkinchi javob"), plainLine("To‘g‘ri javob: Birinchi javob"));
+    const s = parseStructure(lines);
+    expect(s.questions).toHaveLength(0);
+    expect(screensDecision(s, 12, lines)).toBe("no_questions");
+    // Rasmsiz fayl ham — xuddi shunday.
+    expect(screensDecision(s, 0, lines)).toBe("no_questions");
+  });
+
+  it("ko'p matn, belgilarsiz va 0 savol — no_questions; haqiqiy ekran fayli (qisqa javoblar) — screens", () => {
+    const long = [plainLine("4-bilet"), ...imgLines(12), ...Array.from({ length: 40 }, (_, i) => plainLine(`Bu uzun izoh matni ${i}: yo'l harakati qoidalari bo'yicha batafsil tushuntirish, savollar formati tanilmagan holat.`))];
+    expect(screensDecision(parseStructure(long), 12, long)).toBe("no_questions");
+    const screens = [plainLine("4. билет"), ...imgLines(3), plainLine("1.тротуарда ёки йўл ёқасида 2.А ва Б 3.усули")];
+    expect(screensDecision(parseStructure(screens), 3, screens)).toBe("screens");
+  });
+
+  it("javob kaliti fayli (savolsiz) — 'savol topilmadi' emas", () => {
+    const lines = ["To'g'ri javoblar", "1-A 2-B 3-C", "4-A 5-B"].map((t) => plainLine(t));
+    const s = parseStructure(lines);
+    expect(s.answerKeys.length).toBeGreaterThan(0);
+    expect(screensDecision(s, 0, lines)).toBe("text");
   });
 });

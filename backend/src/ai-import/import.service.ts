@@ -15,7 +15,7 @@ import { cleanWatermarks, locateKnown } from "./watermark/clean";
 import { applyEntry, findDuplicates, findExisting, matchQuestion, optionByText, prepareSite, type KeySource, type MatchResult, type RawQuestion } from "./matching";
 import { detectScript, findPhraseRange, textSimilarity } from "./normalize";
 import { extractFile, fileType, SUPPORTED_EXTENSIONS, unzip } from "./parse";
-import { documentImageRefs, looksLikeScreens, numberedAnswers, ticketNumber } from "./parse/screens";
+import { documentImageRefs, NO_QUESTIONS_MESSAGE, numberedAnswers, screensDecision, ticketNumber } from "./parse/screens";
 import type { ExtractedQuestion } from "./parse/structure";
 import type { BatchStats, ExtractedJson, FileClassification, QDraft, ScreenItem, Texts } from "./types";
 
@@ -239,9 +239,13 @@ export class ImportService {
         return this.stageClassify(batch);
       case "screens":
         return this.stageScreens(batch);
-      case "group":
+      case "group": {
         await this.buildDrafts(batch);
+        // Hech qanday savol chiqmadi — jimgina "review"ga o'tmaydi: aniq holat va xabar.
+        const questions = await this.prisma.importQuestion.count({ where: { batchId: batch.id } });
+        if (questions === 0) return this.setStage(batch.id, "done", { status: "no_questions", error: NO_QUESTIONS_MESSAGE });
         return this.setStage(batch.id, "match");
+      }
       case "match":
         return this.stageMatch(batch);
       case "analyze":
@@ -265,7 +269,13 @@ export class ImportService {
       if (waiting > 0) return; // hali yuklanmoqda
       const ok = await this.prisma.importFile.count({ where: { batchId: batch.id, status: "extracted" } });
       const estimate = await this.estimate(batch.id, batch.removeWatermarks);
-      await this.setStage(batch.id, "ready", { status: ok > 0 ? "ready" : "failed", error: ok > 0 ? null : "Hech bir fayldan ma'lumot olinmadi" });
+      if (ok > 0) {
+        await this.setStage(batch.id, "ready", { status: "ready", error: null });
+      } else {
+        // Hech bir fayl ochilmadi: sabab "savol topilmadi" bo'lsa — alohida holat va aniq xabar.
+        const noQuestions = await this.prisma.importFile.count({ where: { batchId: batch.id, status: "error", error: NO_QUESTIONS_MESSAGE } });
+        await this.setStage(batch.id, "ready", noQuestions > 0 ? { status: "no_questions", error: NO_QUESTIONS_MESSAGE } : { status: "failed", error: "Hech bir fayldan ma'lumot olinmadi" });
+      }
       await this.mergeStats(batch.id, { estimate });
       return;
     }
@@ -294,7 +304,13 @@ export class ImportService {
       });
       const images: Record<string, string> = {};
       const docRefs = documentImageRefs(result.read.lines);
-      if (looksLikeScreens(result.structure, docRefs.length)) {
+      const decision = screensDecision(result.structure, docRefs.length, result.read.lines);
+      if (decision === "no_questions") {
+        // Matnda savol bor, lekin format tanilmadi — pullik AI ekran tahlili boshlanmaydi.
+        await this.prisma.importFile.update({ where: { id: file.id }, data: { status: "error", error: NO_QUESTIONS_MESSAGE, attempts: { increment: 1 } } });
+        return;
+      }
+      if (decision === "screens") {
         await this.saveScreens(batch, file, result, docRefs);
         return;
       }
@@ -418,7 +434,10 @@ export class ImportService {
     const answers = Object.fromEntries([...numberedAnswers(result.read.lines)].map(([n, a]) => [String(n), a]));
     const ticket = ticketNumber(result.read.lines.map((l) => l.text).join("\n")) ?? ticketNumber(file.name);
     // Matndagi qisqa javoblar savol bilan ekranlardan keyin bog'lanadi — umumiy kalit/javob ro'yxati sifatida ishlatilmaydi.
-    const structure = { ...result.structure, questions: [], answerKeys: [], keywords: [] };
+    // Parser matnda savol topgan bo'lsa — ular o'chirilmaydi (ekranlardan o'qilganlar bilan birga, rasmsiz;
+    // bir xil savol ikkala joyda bo'lsa, dublikat sifatida birlashadi va rasm ekrandagidan olinadi).
+    const textQuestions = result.structure.questions.map((q) => ({ ...q, imageRefs: [] }));
+    const structure = { ...result.structure, questions: textQuestions, answerKeys: [], keywords: [] };
     const extracted: ExtractedJson = { structure, preview: result.preview, script: result.script, title: ticket ? `${ticket}-bilet` : result.title, images: {}, screens, screenAnswers: answers, ticket };
     await this.prisma.importFile.update({
       where: { id: file.id },
@@ -467,7 +486,8 @@ export class ImportService {
     // Hammasi o'qildi (yoki AI yo'q) — savollar tuziladi.
     const questions = screensToQuestions(ex, screens, this.ai.configured());
     const images = Object.fromEntries(screens.flatMap((s, i) => (s.imageId ? [[`screen:${i}`, s.imageId]] : [])));
-    await this.saveExtracted(file.id, { ...ex, screens, images, structure: { ...ex.structure, questions }, screensBuilt: true });
+    // Matndan topilgan savollar (saveScreens saqlagan) + ekranlardan o'qilganlar.
+    await this.saveExtracted(file.id, { ...ex, screens, images, structure: { ...ex.structure, questions: [...ex.structure.questions, ...questions] }, screensBuilt: true });
   }
 
   private async saveExtracted(fileId: string, ex: ExtractedJson): Promise<void> {

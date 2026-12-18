@@ -191,3 +191,45 @@ export async function makeFixtureSet() {
     images: { img1, img2, img3, img4 },
   };
 }
+
+// ── Bilet formati: "1-bilet", "1. Savol?", bo'sh qator (yoki rasm), "a) ...", to'g'ri variantda "  ✓",
+// keyin "To‘g‘ri javob: b) ...". Sun'iy savollar — haqiqiy test ma'lumotlari repoda saqlanmaydi.
+const TICKET_LETTERS = ["a", "b", "c", "d", "e"];
+const TICKET_TOPICS = [
+  "tunda shahar tashqarisida", "temir yo‘l kesishmasida", "ko‘prik ustida", "tunnel ichida", "piyodalar o‘tish joyida",
+  "aylanma harakatli chorrahada", "avtomagistralda", "tog‘li yo‘lda", "turar joy dahasida", "qishloq yo‘lida",
+  "yomg‘irli havoda", "tumanli sharoitda", "muzlagan yo‘lda", "maktab yonida", "bekat yaqinida",
+  "yoqilg‘i quyish shoxobchasida", "to‘xtash joyida", "qayrilish joyida", "yo‘l ta’mirlanayotgan joyda", "chorrahadan keyin",
+];
+const TICKET_ACTIONS = ["tezlikni kamaytirish", "chap bo‘lakka o‘tish", "ovozli ishora berish", "to‘xtash", "quvib o‘tish", "orqaga harakatlanish", "uzoqni yorituvchi chiroqni yoqish"];
+
+export function ticketQuestions(count = 20) {
+  return Array.from({ length: count }, (_, i) => {
+    const n = i + 1;
+    const where = TICKET_TOPICS[i % TICKET_TOPICS.length];
+    const optionCount = 2 + (i % 4); // 2..5 variant
+    const options = Array.from({ length: optionCount }, (_, k) => {
+      const action = TICKET_ACTIONS[(i + k) % TICKET_ACTIONS.length];
+      if (k === 1) return `Faqat « А » va « Г » holatlarida ${action} (${where})`;
+      return `${action[0].toUpperCase()}${action.slice(1)} ${where}, “${n * 10 + k} metr” oralig‘ida. Davomi bor`;
+    });
+    return { n, text: `Haydovchi ${where} qanday harakat qilishi kerak?`, options, correct: (i * 3) % optionCount, image: i < 12 };
+  });
+}
+
+export async function ticketDocx(count = 20) {
+  const qs = ticketQuestions(count);
+  const images: Record<string, Buffer> = {};
+  const paras: ParaSpec[] = ["1-bilet"];
+  for (const q of qs) {
+    paras.push(`${q.n}. ${q.text}`);
+    if (q.image) {
+      const name = `image${q.n}.png`;
+      images[name] = await makeImage({ width: 400, height: 240, seed: q.n });
+      paras.push({ image: name });
+    } else paras.push("");
+    q.options.forEach((o, k) => paras.push(`${TICKET_LETTERS[k]}) ${o}${k === q.correct ? "  ✓" : ""}`));
+    paras.push(`To‘g‘ri javob: ${TICKET_LETTERS[q.correct]}) ${q.options[q.correct]}`);
+  }
+  return { qs, docx: await makeDocx(paras, images) };
+}
