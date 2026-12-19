@@ -3,7 +3,7 @@
 // ziddiyatlar, saytda allaqachon bor savollar. Matnlar avval yagona yozuvga
 // keltiriladi (normalizeForMatch) — kirill savol lotin kalitga solishtiriladi.
 
-import { diceSimilarity, normalizeForMatch } from "./normalize";
+import { diceSimilarity, normalizeForMatch, textSimilarity } from "./normalize";
 import type { AnswerKeyEntry, CorrectBy, ExtractedQuestion, KeywordEntry } from "./parse/structure";
 import type { MatchStatus } from "./types";
 
@@ -179,17 +179,68 @@ export interface DuplicateCluster {
   conflict: { fileName: string; answer: string }[] | null;
 }
 
-/** Bir xil savollar (matn + variantlar) — eng to'liq varianti qoladi; javoblar farq qilsa — ziddiyat. */
-export function findDuplicates(items: { text: string; options: string[]; correctIndex: number | null; hasImage: boolean; hasKeys: boolean; fileName: string }[]): DuplicateCluster[] {
+export interface DuplicateItem {
+  text: string;
+  options: string[];
+  correctIndex: number | null;
+  hasImage: boolean;
+  hasKeys: boolean;
+  fileName: string;
+  /** Rasm(lar) kaliti (ImportImage id — sha256 bo'yicha yagona). Ikkalasida rasm bo'lib, umumiysi yo'q — boshqa savol. */
+  imageIds?: string[];
+  fileId?: string;
+}
+
+export interface DuplicateOptions {
+  /**
+   * Qat'iy rejim ("Biletlar" guruhi): faqat bitta fayl ichida birlashtiriladi (har bilet o'z
+   * savollarini to'liq saqlaydi); rasmi bor/yo'qligi yoki to'g'ri javobi farq qilsa — dublikat emas.
+   */
+  strict?: boolean;
+}
+
+/** Ikki savolning rasmlari farq qiladimi (ikkalasida rasm bor, lekin umumiy rasm yo'q). */
+function imagesDiffer(a: DuplicateItem, b: DuplicateItem): boolean {
+  if (!a.imageIds?.length || !b.imageIds?.length) return false;
+  return !a.imageIds.some((id) => b.imageIds!.includes(id));
+}
+
+function answerText(it: { options: string[]; correctIndex: number | null }): string | null {
+  return it.correctIndex === null ? null : (it.options[it.correctIndex] ?? null);
+}
+
+/** Ikkala javob ma'lum va matni farq qiladi. */
+export function answersDiffer(a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return false;
+  return normalizeForMatch(a) !== normalizeForMatch(b) && textSimilarity(a, b) < 0.9;
+}
+
+/**
+ * Bir xil savollar (matn + variantlar) — eng to'liq varianti qoladi; javoblar farq qilsa — ziddiyat.
+ * Rasmlari har xil savollar (masalan, "Chorrahani ikkinchi bo'lib kim kesib o'tadi?" — har biletda
+ * boshqa rasm) dublikat emas.
+ */
+export function findDuplicates(items: DuplicateItem[], opts: DuplicateOptions = {}): DuplicateCluster[] {
   const norms = items.map((it) => ({ text: normalizeForMatch(it.text), opts: optionsKey(it.options) }));
   const taken = new Array<boolean>(items.length).fill(false);
   const clusters: DuplicateCluster[] = [];
+  const same = (i: number, j: number): boolean => {
+    const a = items[i];
+    const b = items[j];
+    if (imagesDiffer(a, b)) return false;
+    if (opts.strict) {
+      if ((a.fileId ?? a.fileName) !== (b.fileId ?? b.fileName)) return false;
+      if (a.hasImage !== b.hasImage) return false;
+      if (answersDiffer(answerText(a), answerText(b))) return false;
+    }
+    return diceSimilarity(norms[i].text, norms[j].text) >= DUPLICATE_THRESHOLD && setSimilarity(norms[i].opts, norms[j].opts) >= 0.75;
+  };
   for (let i = 0; i < items.length; i++) {
     if (taken[i]) continue;
     const members = [i];
     for (let j = i + 1; j < items.length; j++) {
       if (taken[j]) continue;
-      if (diceSimilarity(norms[i].text, norms[j].text) >= DUPLICATE_THRESHOLD && setSimilarity(norms[i].opts, norms[j].opts) >= 0.75) members.push(j);
+      if (same(i, j)) members.push(j);
     }
     if (members.length < 2) continue;
     members.forEach((m) => (taken[m] = true));
@@ -209,18 +260,26 @@ export interface SiteQuestion {
   topicSlug: string;
   text: string;
   options: string[];
+  /** Saytdagi savolda rasm bormi (berilmasa — tekshirilmaydi). */
+  hasImage?: boolean;
+  /** Saytdagi to'g'ri javob matni (berilmasa — tekshirilmaydi). */
+  correct?: string | null;
 }
 
 export interface PreparedSite {
-  rows: { id: string; topicSlug: string; norm: string; opts: Set<string> }[];
+  rows: { id: string; topicSlug: string; norm: string; opts: Set<string>; hasImage?: boolean; correct?: string | null }[];
 }
 
 export function prepareSite(site: SiteQuestion[]): PreparedSite {
-  return { rows: site.map((s) => ({ id: s.id, topicSlug: s.topicSlug, norm: normalizeForMatch(s.text), opts: optionsKey(s.options) })) };
+  return { rows: site.map((s) => ({ id: s.id, topicSlug: s.topicSlug, norm: normalizeForMatch(s.text), opts: optionsKey(s.options), hasImage: s.hasImage, correct: s.correct })) };
 }
 
-/** Saytda allaqachon bor savol (matn ≥ 0.92 va variantlar mos). */
-export function findExisting(site: PreparedSite, text: string, options: string[]): { questionId: string; topicSlug: string; score: number } | null {
+/**
+ * Saytda allaqachon bor savol (matn ≥ 0.92 va variantlar mos). `extra` berilsa: rasmi bor/yo'qligi
+ * yoki to'g'ri javobi farq qiladigan savol "saytda bor" hisoblanmaydi (masalan, bir xil matnli,
+ * lekin boshqa rasmli chorraha savoli).
+ */
+export function findExisting(site: PreparedSite, text: string, options: string[], extra: { hasImage?: boolean; correct?: string | null } = {}): { questionId: string; topicSlug: string; score: number } | null {
   const norm = normalizeForMatch(text);
   if (norm.length < 8) return null;
   const opts = optionsKey(options);
@@ -228,6 +287,8 @@ export function findExisting(site: PreparedSite, text: string, options: string[]
   for (const row of site.rows) {
     const ratio = row.norm.length / norm.length;
     if (ratio < 0.7 || ratio > 1.4) continue;
+    if (extra.hasImage !== undefined && row.hasImage !== undefined && extra.hasImage !== row.hasImage) continue;
+    if (answersDiffer(extra.correct ?? null, row.correct ?? null)) continue;
     const s = diceSimilarity(norm, row.norm);
     if (s >= EXISTING_THRESHOLD && setSimilarity(opts, row.opts) >= 0.6 && (!best || s > best.score)) best = { questionId: row.id, topicSlug: row.topicSlug, score: s };
   }

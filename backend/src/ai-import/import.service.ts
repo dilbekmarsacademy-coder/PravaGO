@@ -36,6 +36,11 @@ const MAX_ATTEMPTS = 2;
 export const WATERMARK_SAMPLE_KEY = "import.watermark_sample";
 
 /** Saytda bor bo'lgani uchun chetga olingan (dublikat emas) savollar. */
+/** "Biletlar" to'plami (nomida bilet/билет): biletlar o'z savollarini to'liq saqlaydi. */
+export function isTicketGroup(name: string | null | undefined): boolean {
+  return Boolean(name && /bilet|билет/iu.test(name));
+}
+
 const EXISTING_HIDDEN = { deleted: true, existingQuestionId: { not: null }, duplicateOfId: null } satisfies Prisma.ImportQuestionWhereInput;
 
 export type Stage = "extract" | "ready" | "classify" | "screens" | "group" | "match" | "analyze" | "images" | "done";
@@ -511,10 +516,33 @@ export class ImportService {
 
   // 3. Guruhlash, moslashtirish, dublikat va mavjudlar (AI'siz)
   async buildDrafts(batch: ImportBatch): Promise<void> {
-    // Idempotent: oldingi urinish qoldiqlari o'chiriladi.
-    await this.prisma.importQuestion.deleteMany({ where: { batchId: batch.id } });
-    await this.prisma.importTest.deleteMany({ where: { batchId: batch.id } });
-    const files = await this.prisma.importFile.findMany({ where: { batchId: batch.id, status: "classified" }, orderBy: { createdAt: "asc" } });
+    const group = batch.groupId ? await this.prisma.testGroup.findUnique({ where: { id: batch.groupId }, select: { name: true } }) : null;
+    // "Biletlar": bilet faqat o'z faylidagi dublikatlarni birlashtiradi, "Saytda bor" savollar ham biletda qoladi.
+    const ticketGroup = isTicketGroup(group?.name);
+    const allFiles = await this.prisma.importFile.findMany({ where: { batchId: batch.id, status: "classified" }, orderBy: { createdAt: "asc" } });
+    const approvedTests = await this.prisma.importTest.findMany({ where: { batchId: batch.id, status: "approved" }, select: { id: true } });
+    let files = allFiles;
+    let sort = 0;
+    const built = new Set<string>();
+    if (approvedTests.length) {
+      // Chiqarilgan testi bor import ("Qayta" bilan xato fayl qayta ochilgan): mavjud testlar
+      // (chiqarilgan va qoralama), savollari va saytdagi bog'lanishi saqlanadi — faqat hali
+      // qurilmagan fayllar qo'shiladi.
+      for (const id of (batch.stats as BatchStats).builtFileIds ?? []) built.add(id);
+      const used = await this.prisma.importQuestion.findMany({ where: { batchId: batch.id, sourceFileId: { not: null } }, distinct: ["sourceFileId"], select: { sourceFileId: true } });
+      if (!built.size) for (const u of used) built.add(u.sourceFileId!);
+      for (const q of await this.prisma.importQuestion.findMany({ where: { testId: { in: approvedTests.map((t) => t.id) }, sourceFileId: { not: null } }, distinct: ["sourceFileId"], select: { sourceFileId: true } })) built.add(q.sourceFileId!);
+      files = allFiles.filter((f) => !built.has(f.id));
+      const newIds = files.map((f) => f.id);
+      // Idempotent: shu fayllarning oldingi (yarim qolgan) urinish qoldiqlari.
+      await this.prisma.importQuestion.deleteMany({ where: { batchId: batch.id, sourceFileId: { in: newIds } } });
+      await this.prisma.importTest.deleteMany({ where: { batchId: batch.id, status: { not: "approved" }, questions: { none: {} } } });
+      sort = ((await this.prisma.importTest.aggregate({ where: { batchId: batch.id }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
+    } else {
+      // Idempotent: oldingi urinish qoldiqlari o'chiriladi.
+      await this.prisma.importQuestion.deleteMany({ where: { batchId: batch.id } });
+      await this.prisma.importTest.deleteMany({ where: { batchId: batch.id } });
+    }
     const hint = batch.hintTopicSlug ? parseCourseSlug(batch.hintTopicSlug) : null;
 
     const raws: RawQuestion[] = [];
@@ -545,7 +573,19 @@ export class ImportService {
     }
 
     const matches: MatchResult[] = raws.map((r) => matchQuestion(r, sources));
-    const clusters = findDuplicates(raws.map((r, i) => ({ text: r.q.text, options: r.q.options, correctIndex: matches[i].correctIndex, hasImage: r.imageIds.length > 0, hasKeys: Boolean(matches[i].questionKey || matches[i].answerKey), fileName: r.fileName })));
+    const clusters = findDuplicates(
+      raws.map((r, i) => ({
+        text: r.q.text,
+        options: r.q.options,
+        correctIndex: matches[i].correctIndex,
+        hasImage: r.imageIds.length > 0,
+        hasKeys: Boolean(matches[i].questionKey || matches[i].answerKey),
+        fileName: r.fileName,
+        fileId: r.fileId,
+        imageIds: r.imageIds,
+      })),
+      { strict: ticketGroup },
+    );
     const duplicateOf = new Map<number, number>();
     const conflicts = new Map<number, { fileName: string; answer: string }[]>();
     for (const c of clusters) {
@@ -570,9 +610,16 @@ export class ImportService {
       (
         await this.prisma.question.findMany({
           where: { deletedAt: null, topic: { deletedAt: null } },
-          select: { id: true, text: true, topic: { select: { slug: true } }, options: { select: { text: true } } },
+          select: { id: true, text: true, imageUrl: true, imageAssetId: true, topic: { select: { slug: true } }, options: { select: { text: true, isCorrect: true } } },
         })
-      ).map((q) => ({ id: q.id, topicSlug: q.topic.slug, text: q.text, options: q.options.map((o) => o.text) })),
+      ).map((q) => ({
+        id: q.id,
+        topicSlug: q.topic.slug,
+        text: q.text,
+        options: q.options.map((o) => o.text),
+        hasImage: Boolean(q.imageUrl || q.imageAssetId),
+        correct: q.options.find((o) => o.isCorrect)?.text ?? null,
+      })),
     );
 
     // Testlar (kun + mavzu guruhlari)
@@ -585,7 +632,6 @@ export class ImportService {
       groups.set(k, [...(groups.get(k) ?? []), r]);
     });
     const testIds = new Map<string, string>();
-    let sort = 0;
     const sortedKeys = [...groups.keys()].sort((a, b) => {
       const [da, ta] = a.split("|").map(Number);
       const [db, tb] = b.split("|").map(Number);
@@ -631,7 +677,8 @@ export class ImportService {
       const r = raws[i];
       const m = matches[i];
       const t = bothScripts(r.q.text);
-      const existsOnSite = duplicateOf.has(i) ? null : findExisting(site, r.q.text, r.q.options);
+      const correctText = m.correctIndex === null ? null : (r.q.options[m.correctIndex] ?? null);
+      const existsOnSite = duplicateOf.has(i) ? null : findExisting(site, r.q.text, r.q.options, { hasImage: r.imageIds.length > 0, correct: correctText });
       const sourcesList: QDraft["sources"] = [{ fileId: r.fileId, fileName: r.fileName, part: "question" }];
       if (m.answerFrom && m.answerFrom.fileId !== r.fileId) sourcesList.push({ ...m.answerFrom, part: "answer" });
       if (m.keysFrom && m.keysFrom.fileId !== r.fileId) sourcesList.push({ ...m.keysFrom, part: "keywords" });
@@ -689,8 +736,8 @@ export class ImportService {
           matchStatus: m.matchStatus,
           conflict: conflicts.has(i) ? (conflicts.get(i) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           existingQuestionId: existsOnSite?.questionId ?? null,
-          // Saytda allaqachon bor — standart holatda qo'shilmaydi.
-          deleted: Boolean(existsOnSite),
+          // Saytda allaqachon bor — standart holatda qo'shilmaydi ("Biletlar"da — bilet to'liq bo'lishi uchun qo'shiladi).
+          deleted: Boolean(existsOnSite) && !ticketGroup,
           imageId: r.imageIds[0] ?? null,
         },
       });
@@ -715,6 +762,8 @@ export class ImportService {
         },
       });
     }
+    for (const f of files) built.add(f.id);
+    await this.mergeStats(batch.id, { builtFileIds: [...built] });
   }
 
   // 4. Shubhali juftliklar — AI tasdiqlaydi

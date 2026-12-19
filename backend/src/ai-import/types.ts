@@ -96,4 +96,6 @@ export interface BatchStats {
   tests?: number;
   estimate?: { usd: number; questions: number; images: number; files: number };
   message?: string;
+  /** Savollari qurilgan fayllar (buildDrafts) — "Qayta"da qayta qurilmaydi. */
+  builtFileIds?: string[];
 }
