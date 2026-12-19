@@ -142,7 +142,7 @@ describe("Bilet formati (a) b) c) ✓) va 'savol topilmadi' holati", () => {
     const paras: Parameters<typeof makeDocx>[0] = ["1-bilet"];
     for (let n = 1; n <= 12; n++) {
       images[`image${n}.png`] = await makeImage({ width: 400, height: 240, seed: n + 40 });
-      paras.push(`${n}. Savol ${n} matni?`, { image: `image${n}.png` }, "• Birinchi javob  ✓", "• Ikkinchi javob", "To‘g‘ri javob: Birinchi javob");
+      paras.push(`${n}. Savol ${n} matni?`, { image: `image${n}.png` }, "~ Birinchi javob  ✓", "~ Ikkinchi javob", "To‘g‘ri javob: Birinchi javob");
     }
     const batchId = await upload("noma'lum-format.docx", await makeDocx(paras, images));
     const res = await stepUntil(batchId, (s) => s !== "uploading");

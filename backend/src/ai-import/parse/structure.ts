@@ -85,6 +85,22 @@ const OPTION_MARKER = /(?:^|\s)F\s*(\d)\s*[—–\-.:)]?\s+|(?:^|\s)F\s*(\d)\s*[
 // tartibda (birinchisi a/А) variant hisoblanadi — splitOptions'ga `nextIndex` beriladi.
 const LETTER_OPTION = /^\s*([A-FА-Е])\s*[).]\s+/iu;
 
+// Belgili variant: "• Ha", "● Yo'q", Word'dan Symbol shrifti bilan ko'chgan "" (U+F0B7) va h.k.
+// Faqat faylda harfli (a/А) yoki F1 variantlar umuman bo'lmasa ishlatiladi — eski formatlarda
+// savol matni ichidagi belgili ro'yxat variant bo'lib qolmasligi uchun.
+const BULLET_OPTION = /^\s*[•●▪◦‣∙○■□◆◇►▸➢\uF0A7\uF0B7\uF0D8]\s*/u;
+const FIRST_LETTER_OPTION = /^\s*[AaАа]\s*[).]\s+/u;
+
+/** Faylda harfli yoki F1 variantlar bo'lmasa va belgili qatorlar bo'lsa — belgilar variant. */
+export function usesBulletOptions(lines: Line[]): boolean {
+  let bullets = false;
+  for (const l of lines) {
+    if (FIRST_LETTER_OPTION.test(l.text) || /(?:^|\s)F\s*1\s*[—–\-.:)]?\s/u.test(l.text)) return false;
+    if (BULLET_OPTION.test(l.text) && l.text.replace(BULLET_OPTION, "").trim()) bullets = true;
+  }
+  return bullets;
+}
+
 const LETTER_INDEX: Record<string, number> = { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5, А: 0, Б: 1, В: 2, Г: 3, Д: 4, Е: 5 };
 
 function optionIndexFromToken(token: string): number | null {
@@ -120,7 +136,7 @@ function ratio(s: Segment, flag: number): number {
  * Harfli variant faqat `nextIndex` indeksda (savolning navbatdagi varianti) qabul qilinadi:
  * birinchisi a/А, keyin b/Б ... Matn ichidagi yolg'iz "e) ..." qatori variant emas.
  */
-function splitOptions(line: Line, nextIndex: number): { index: number; segment: Segment }[] | null {
+function splitOptions(line: Line, nextIndex: number, bullets = false): { index: number; segment: Segment }[] | null {
   const markers: { start: number; end: number; index: number }[] = [];
   let expected: number | null = null;
   for (const m of line.text.matchAll(OPTION_MARKER)) {
@@ -137,6 +153,10 @@ function splitOptions(line: Line, nextIndex: number): { index: number; segment: 
   if (letter) {
     const index = LETTER_INDEX[letter[1].toUpperCase()];
     if (index === nextIndex) return [{ index, segment: seg(line, letter[0].length) }];
+  }
+  if (bullets) {
+    const bullet = BULLET_OPTION.exec(line.text);
+    if (bullet && line.text.slice(bullet[0].length).trim()) return [{ index: nextIndex, segment: seg(line, bullet[0].length) }];
   }
   return null;
 }
@@ -223,6 +243,7 @@ export function parseStructure(lines: Line[], defaults: { day?: number | null; t
   const keywords: KeywordEntry[] = [];
   const useSavol = lines.some((l) => SAVOL_HEADER.test(l.text));
   const header = useSavol ? SAVOL_HEADER : DOT_HEADER;
+  const bullets = usesBulletOptions(lines);
 
   let heading: Heading = { day: defaults.day ?? null, topicNumber: defaults.topicNumber ?? null, title: defaults.title ?? null, raw: "" };
   let q: Draft | null = null;
@@ -340,13 +361,13 @@ export function parseStructure(lines: Line[], defaults: { day?: number | null; t
     }
 
     const arrow = !answersSection && trimmed.length < 170 ? ARROW.exec(trimmed) : null;
-    if (arrow && target && !splitOptions(line, target.options.length)) {
+    if (arrow && target && !splitOptions(line, target.options.length, bullets)) {
       target.questionKey = cleanText(arrow[1].replace(header, ""));
       target.answerKey = cleanText(arrow[2]);
       continue;
     }
 
-    const opts = splitOptions(line, target?.options.length ?? 0);
+    const opts = splitOptions(line, target?.options.length ?? 0, bullets);
     if (opts && target) {
       for (const o of opts) {
         const { marked } = stripSymbol(o.segment.text);
@@ -383,7 +404,7 @@ export function parseStructure(lines: Line[], defaults: { day?: number | null; t
 
     // Raqamsiz savol: keyingi qator variant bo'lsa — yangi savol boshlanadi.
     const next = lines[i + 1];
-    if (next && splitOptions(next, 0)) {
+    if (next && splitOptions(next, 0, bullets)) {
       start(null, seg(line), images);
       continue;
     }

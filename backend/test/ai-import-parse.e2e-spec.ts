@@ -1,3 +1,5 @@
+import { readFileSync } from "fs";
+import { join } from "path";
 import { describe, expect, it } from "vitest";
 import { extractFile, unzip } from "../src/ai-import/parse";
 import { parseStructure } from "../src/ai-import/parse/structure";
@@ -208,7 +210,8 @@ describe("0 savol: ekran rasmi deb belgilanmaydi", () => {
 
   it("matnda ✓ va 'To‘g‘ri javob:' bor, variantlar tanilmagan — no_questions (AI ekran tahlili yo'q)", () => {
     const lines = [plainLine("1-bilet"), ...imgLines(12)];
-    for (let n = 1; n <= 20; n++) lines.push(plainLine(`${n}. Savol ${n}?`), plainLine("• Birinchi javob  ✓"), plainLine("• Ikkinchi javob"), plainLine("To‘g‘ri javob: Birinchi javob"));
+    // Tanilmaydigan belgi ("~") — variantlar savol matniga qo'shilib ketadi.
+    for (let n = 1; n <= 20; n++) lines.push(plainLine(`${n}. Savol ${n}?`), plainLine("~ Birinchi javob  ✓"), plainLine("~ Ikkinchi javob"), plainLine("To‘g‘ri javob: Birinchi javob"));
     const s = parseStructure(lines);
     expect(s.questions).toHaveLength(0);
     expect(screensDecision(s, 12, lines)).toBe("no_questions");
@@ -228,5 +231,50 @@ describe("0 savol: ekran rasmi deb belgilanmaydi", () => {
     const s = parseStructure(lines);
     expect(s.answerKeys.length).toBeGreaterThan(0);
     expect(screensDecision(s, 0, lines)).toBe("text");
+  });
+});
+
+describe("belgili variantlar (• ...) — 36–49-bilet formati", () => {
+  it("36-bilet nusxasi: 20 savol, ✓ bo'yicha javob, ekran rasmi emas", async () => {
+    const data = readFileSync(join(__dirname, "fixtures", "36-bilet-bullets.docx"));
+    const r = await extractFile("36-bilet.docx", data);
+    const questions = r.structure.questions;
+    expect(questions).toHaveLength(20);
+    expect(questions.map((q) => q.number)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(questions[0]).toMatchObject({ text: "Ushbu ko'rsatilgan holatda mototsikl haydovchisi sizga yo'l berishi kerakmi?", options: ["Yo'q", "Ha"], correctIndex: 1, correctBy: "symbol" });
+    expect(questions[3]).toMatchObject({ options: ["Faqat tog'li yo'llarda", "Yo'l yaxmalak, sirpanchiq bo'lgan hollarda", "Kunning qorong'i vaqtida va etarli ko'rinmaslik sharoitida", "Barcha sanab o'tilgan hollarda"], correctIndex: 1 });
+    expect(questions[19]).toMatchObject({ options: ["Faqat «А»", "Faqat «Б»", "«Б» va «Г»", "«Б» yoki «В»"], correctIndex: 1 });
+    // Har savolda javob bor, variantlarda "•" yoki "✓" qolmagan.
+    for (const q of questions) {
+      expect(q.correctIndex).not.toBeNull();
+      expect(q.options.length).toBeGreaterThanOrEqual(2);
+      for (const o of q.options) expect(o).not.toMatch(/[•✓]/u);
+    }
+    const refs = documentImageRefs(r.read.lines);
+    expect(refs.length).toBeGreaterThan(0);
+    expect(questions.reduce((n, q) => n + q.imageRefs.length, 0)).toBe(refs.length);
+    expect(screensDecision(r.structure, refs.length, r.read.lines)).toBe("text");
+  });
+
+  it("✓ yo'q bo'lsa — 'To'g'ri javob: <matn>' qatori bo'yicha; boshqa belgilar ham (●, Symbol shrifti )", () => {
+    const s = parseStructure(["1. Svetofor nimani bildiradi?", "● Nosozlikni", "● Harakatga ruxsat beradi", "To'g'ri javob: Harakatga ruxsat beradi", "2. Belgi qayerda o'rnatiladi?", "\uF0B7 Chorrahada ✓", "\uF0B7 Ko'prikda"].map((t) => plainLine(t)));
+    expect(s.questions.map((q) => [q.options, q.correctIndex, q.correctBy])).toEqual([
+      [["Nosozlikni", "Harakatga ruxsat beradi"], 1, "line"],
+      [["Chorrahada", "Ko'prikda"], 0, "symbol"],
+    ]);
+  });
+
+  it("harfli variantli faylda savol ichidagi • ro'yxati variant emas (eski format o'zgarmaydi)", () => {
+    const s = parseStructure(["1. Qaysi hollarda to'xtash taqiqlanadi:", "• ko'priklarda", "• tunnellarda", "a) Faqat birinchisida", "b) Ikkalasida ✓", "To'g'ri javob: b) Ikkalasida"].map((t) => plainLine(t)));
+    expect(s.questions).toHaveLength(1);
+    expect(s.questions[0].text).toContain("• ko'priklarda");
+    expect(s.questions[0].options).toEqual(["Faqat birinchisida", "Ikkalasida"]);
+    expect(s.questions[0].correctIndex).toBe(1);
+  });
+
+  it("22–35-bilet formati (a) b) c) ✓ + 'To‘g‘ri javob: c) ...') o'zgarmagan", async () => {
+    const { qs, docx } = await ticketDocx(20);
+    const r = await extractFile("22-bilet.docx", docx);
+    expect(r.structure.questions.map((q) => [q.options, q.correctIndex])).toEqual(qs.map((q) => [q.options, q.correct]));
   });
 });
