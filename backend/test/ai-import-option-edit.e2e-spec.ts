@@ -6,7 +6,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module";
 import { AuthService } from "../src/auth/auth.service";
-import { applyAnalysis, ImportService, needsReview } from "../src/ai-import/import.service";
+import { applyAnalysis, draftExplanation, ImportService, needsReview } from "../src/ai-import/import.service";
 import { applyOptionEdit } from "../src/ai-import/option-edit";
 import type { QDraft, Texts } from "../src/ai-import/types";
 import { latinToCyrillic } from "../src/common/translit";
@@ -395,5 +395,69 @@ describe("AI import: variantlar va to'g'ri javob ustidan admin nazorati", () => 
     expect(qc.explanationApproved).toBe(true);
     const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_import.test_published", entityId: pub.body.topicId } });
     expect(log.after).toMatchObject({ adminAnswers: 2, optionsEditedByAdmin: 1, staleExplanationsHidden: 1 });
+  });
+});
+
+// Regressiya: fayldan olingan izoh qoralamaga `script` maydoni bilan tushgan edi ("O'xshash savollar"
+// importi). Kartadagi "Saqlash" izohni qaytarib yuborganda DTO "explanation.property script should not
+// exist" bilan rad etardi. DTO qat'iy qoladi (whitelist), qoralama esa uch til maydonlari bilan.
+describe("Izoh `script` maydoni bilan (fayldan olingan izoh) — regressiya", () => {
+  /** Production'dagi eski qoralama shakli: izohda ortiqcha `script`. */
+  const withScript = (latn: string) => ({ ...T(latn), script: "latn" }) as unknown as Texts;
+
+  it("yangi qoralama izohi faqat cyrl/latn/ru (script yo'q)", () => {
+    expect(draftExplanation("Tramvay ustun turadi.")).toEqual({ latn: "Tramvay ustun turadi.", cyrl: latinToCyrillic("Tramvay ustun turadi."), ru: "" });
+    expect(Object.keys(draftExplanation("Трамвай устун туради.")!).sort()).toEqual(["cyrl", "latn", "ru"]);
+    expect(draftExplanation(null)).toBeNull();
+  });
+
+  it("eski qoralama: variantlar, javob, 'Izoh to'g'ri', izoh bilan saqlash (uch til), tasdiqlash va chiqarish ishlaydi", async () => {
+    const t = await prisma.importTest.create({ data: { batchId, groupId, title: "E2E izoh script regressiyasi" } });
+    const mk = (order: number) =>
+      prisma.importQuestion.create({
+        data: { batchId, testId: t.id, order, data: draft({ text: T(`Izoh script sinovi ${order}: kim birinchi o'tadi?`), explanation: withScript("Fayldagi izoh: tramvay ustun."), explanationSource: "file" }) as unknown as Prisma.InputJsonValue, matchStatus: "same_file", analyzed: true },
+      });
+    const a = await mk(1);
+    const b = await mk(2);
+    expect((await dataOf(a.id)).explanation).toHaveProperty("script");
+
+    // DTO qat'iy: ortiqcha maydon baribir rad etiladi (whitelist o'chirilmagan).
+    const bad = await http().patch(`/admin/ai-imports/questions/${a.id}`).set(admin).send({ explanation: withScript("x") }).expect(400);
+    expect(JSON.stringify(bad.body)).toContain("explanation.property script should not exist");
+
+    // Variantlar: o'chirish + qo'shish + javobni almashtirish — izoh yuborilmaydi, 200.
+    const da = await dataOf(a.id);
+    await http()
+      .put(`/admin/ai-imports/questions/${a.id}/options`)
+      .set(admin)
+      .send({ options: [keep(da, 1), keep(da, 0), { from: null, text: { latn: "Mototsikl", cyrl: "", ru: "Мотоцикл" }, lang: "latn" }], correctIndex: 2 })
+      .expect(200);
+    expect((await dataOf(a.id)).explanationStale).toBe(true);
+    // "Izoh to'g'ri".
+    await http().patch(`/admin/ai-imports/questions/${a.id}`).set(admin).send({ confirmExplanation: true }).expect(200);
+    expect((await dataOf(a.id)).explanationStale).toBe(false);
+    // "Saqlash": frontend endi faqat cyrl/latn/ru yuboradi — izoh uch tilda saqlanadi, `script` yo'qoladi.
+    const explanation = { latn: "Mototsikl o'ngdan keladi.", cyrl: latinToCyrillic("Mototsikl o'ngdan keladi."), ru: "Мотоцикл приближается справа." };
+    await http()
+      .patch(`/admin/ai-imports/questions/${a.id}`)
+      .set(admin)
+      .send({ text: { ...T("Izoh script sinovi 1: kim birinchi o'tadi?"), ru: "Кто первым?" }, keywords: { question: null, answer: null }, explanation })
+      .expect(200);
+    const after = await dataOf(a.id);
+    expect(after.explanation).toEqual(explanation);
+    expect(after.explanationStale).toBe(false);
+
+    // "Fayldagi javoblarni tasdiqlash" (b — admin tegmagan, fayl javobi) va "Tasdiqlash" (a).
+    await http().post(`/admin/ai-imports/${batchId}/tests/${t.id}/approve-file-answers`).set(admin).expect(200);
+    expect((await prisma.importQuestion.findUniqueOrThrow({ where: { id: b.id } })).approved).toBe(true);
+    await http().post(`/admin/ai-imports/questions/${a.id}/approve`).set(admin).send({ approved: true }).expect(204);
+
+    // "Tasdiqlash va chiqarish": izoh uch tilda saytga tushadi; eski `script`li izoh ham muammosiz.
+    const pub = await http().post(`/admin/ai-imports/${batchId}/tests/${t.id}/publish`).set(admin).expect(200);
+    const [qa, qb] = await prisma.question.findMany({ where: { topicId: pub.body.topicId }, orderBy: { order: "asc" }, include: { options: { orderBy: { order: "asc" } } } });
+    expect(qa).toMatchObject({ explanationLatn: explanation.latn, explanation: explanation.cyrl, explanationRu: explanation.ru, explanationApproved: true });
+    expect(qa.options.map((o) => o.textLatn)).toEqual(["Yengil avtomobil", "Tramvay", "Mototsikl"]);
+    expect(qa.options[2].isCorrect).toBe(true);
+    expect(qb).toMatchObject({ explanationLatn: "Fayldagi izoh: tramvay ustun.", explanation: latinToCyrillic("Fayldagi izoh: tramvay ustun.") });
   });
 });

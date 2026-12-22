@@ -34,6 +34,11 @@ const MATCH_LABEL: Record<string, string> = {
   unmatched: "javob fayli topilmadi",
 };
 
+/** Faqat uch til maydonlari — bazadagi JSON'da ortiqcha kalit bo'lsa ham so'rovga tushmaydi. */
+function pickTexts(t: Partial<Texts> | null | undefined): Texts {
+  return { cyrl: t?.cyrl ?? "", latn: t?.latn ?? "", ru: t?.ru ?? "" };
+}
+
 function letter(i: number) {
   return `F${i + 1}`;
 }
@@ -57,9 +62,9 @@ export default function ImportQuestionCard({
 }) {
   const d = q.data;
   const [lang, setLang] = useState<Lang>(d.script === "cyrl" ? "cyrl" : "latn");
-  const [text, setText] = useState<Texts>(d.text);
+  const [text, setText] = useState<Texts>(pickTexts(d.text));
   const [optionsDirty, setOptionsDirty] = useState(false);
-  const [explanation, setExplanation] = useState<Texts>(d.explanation ?? { cyrl: "", latn: "", ru: "" });
+  const [explanation, setExplanation] = useState<Texts>(pickTexts(d.explanation));
   const [keyQ, setKeyQ] = useState(d.keywords.question ?? "");
   const [keyA, setKeyA] = useState(d.keywords.answer ?? "");
   const [dirty, setDirty] = useState(false);
@@ -113,7 +118,8 @@ export default function ImportQuestionCard({
 
   function save() {
     const hasExplanation = explanation.latn.trim() || explanation.cyrl.trim() || explanation.ru.trim();
-    patch({ text, keywords: { question: keyQ.trim() || null, answer: keyA.trim() || null }, ...(hasExplanation ? { explanation } : { clearExplanation: true }) }, "Saqlandi");
+    // Faqat cyrl/latn/ru: eski qoralamalarda izohda ortiqcha `script` maydoni bor (backend DTO uni rad etadi).
+    patch({ text: pickTexts(text), keywords: { question: keyQ.trim() || null, answer: keyA.trim() || null }, ...(hasExplanation ? { explanation: pickTexts(explanation) } : { clearExplanation: true }) }, "Saqlandi");
   }
 
   const adminAnswer = d.correctSource === "admin" && d.correctIndex !== null;

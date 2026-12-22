@@ -56,6 +56,16 @@ export function bothScripts(text: string): { cyrl: string; latn: string; script:
   return script === "cyrl" ? { cyrl: text, latn: cyrillicToLatin(text), script } : { cyrl: latinToCyrillic(text), latn: text, script };
 }
 
+/**
+ * Fayldagi izoh → qoralama izohi: faqat cyrl/latn/ru. bothScripts() qaytargan `script` izohga
+ * tushmasin — admin "Saqlash"da izohni qaytarib yuboradi va DTO (forbidNonWhitelisted) uni rad etadi.
+ */
+export function draftExplanation(text: string | null | undefined): Texts | null {
+  if (!text) return null;
+  const { cyrl, latn } = bothScripts(text);
+  return { cyrl, latn, ru: "" };
+}
+
 function zipAssetKey(batchId: string, parentId: string, path: string): string {
   return `imports/${batchId}/zip/${parentId}/${path.replace(/[^A-Za-z0-9._/-]/g, "_").replace(/\.\.+/g, "_")}`;
 }
@@ -700,7 +710,7 @@ export class ImportService {
         aiDoubt: r.q.doubt ?? null,
         aiReason: null,
         keywords: { question: m.questionKey, answer: m.answerKey, source: m.keySource },
-        explanation: r.q.explanation ? { ...bothScripts(r.q.explanation), ru: "" } : null,
+        explanation: draftExplanation(r.q.explanation),
         explanationSource: r.q.explanation ? "file" : null,
         confidence: null,
         problems: [...r.q.notes],
