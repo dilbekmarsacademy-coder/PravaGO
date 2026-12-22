@@ -1,13 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import type { Response } from "express";
 import { AdminGuard, CurrentAdmin, RequestIp, RequirePermission } from "../admin/admin.guard";
 import type { AdminUser } from "../admin/admin-request";
 import { MAX_IMPORT_FILE_BYTES } from "../storage/storage";
 import { ImportService } from "./import.service";
+import { MAX_OPTIONS, MIN_OPTIONS, OPTION_MAX_LENGTH } from "./option-edit";
 import { ImageReprocessService } from "./reprocess.service";
 import { ReviewService } from "./review.service";
 
@@ -131,6 +132,57 @@ class QuestionPatchDto {
   @IsOptional()
   @IsBoolean()
   resolveConflict?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  confirmExplanation?: boolean;
+}
+
+class OptionTextsDto {
+  @IsString()
+  @MaxLength(OPTION_MAX_LENGTH)
+  cyrl: string;
+
+  @IsString()
+  @MaxLength(OPTION_MAX_LENGTH)
+  latn: string;
+
+  @IsString()
+  @MaxLength(OPTION_MAX_LENGTH)
+  ru: string;
+}
+
+class OptionItemDto {
+  /** Eski tartibdagi indeks; yangi variant — null. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_OPTIONS - 1)
+  from?: number | null;
+
+  @ValidateNested()
+  @Type(() => OptionTextsDto)
+  text: OptionTextsDto;
+
+  @IsOptional()
+  @IsIn(["latn", "cyrl", "ru"])
+  lang?: "latn" | "cyrl" | "ru";
+}
+
+class OptionsEditDto {
+  @IsArray()
+  @ArrayMinSize(MIN_OPTIONS)
+  @ArrayMaxSize(MAX_OPTIONS)
+  @ValidateNested({ each: true })
+  @Type(() => OptionItemDto)
+  options: OptionItemDto[];
+
+  /** Yangi tartibdagi to'g'ri javob (admin tanlovi). Berilmasa — eski javob qayta topiladi. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_OPTIONS - 1)
+  correctIndex?: number;
 }
 
 class ApproveDto {
@@ -271,6 +323,19 @@ export class AiImportController {
       ...(correctIndex !== undefined ? { correctIndex: correctIndex < 0 ? null : correctIndex } : {}),
       ...(clearExplanation ? { explanation: null } : {}),
     });
+  }
+
+  /** Variantlar va to'g'ri javob ustidan to'liq nazorat (faqat tekshiruv bosqichida). */
+  @Put("questions/:qid/options")
+  async editOptions(@Param("qid", ParseUUIDPipe) qid: string, @Body() body: OptionsEditDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    const { question, summary } = await this.review.editOptions(
+      admin,
+      ip,
+      qid,
+      body.options.map((o) => ({ from: o.from ?? null, text: o.text, lang: o.lang })),
+      body.correctIndex,
+    );
+    return { id: question.id, data: question.data, approved: question.approved, summary };
   }
 
   @Post("questions/:qid/approve")

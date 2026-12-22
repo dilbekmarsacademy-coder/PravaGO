@@ -26,8 +26,8 @@ export interface QDraft {
   /** Manba yozuvi (asl matn shu yozuvda). */
   script: "cyrl" | "latn";
   correctIndex: number | null;
-  /** file — fayldan; ai — hech bir faylda topilmadi, AI taxmini. */
-  correctSource: "file" | "ai" | null;
+  /** file — fayldan; ai — hech bir faylda topilmadi, AI taxmini; admin — admin o'zi belgiladi (ustun). */
+  correctSource: "file" | "ai" | "admin" | null;
   correctBy: CorrectBy | "matched" | null;
   /** Fayldagi javob AI fikriga zid — javob fayldagidek, ogohlantirish bilan. */
   aiDoubt: string | null;
@@ -48,6 +48,21 @@ export interface QDraft {
   analysisAttempts: number;
   /** Admin tahrirlaganmi (audit uchun). */
   edited: boolean;
+  /** Admin variantlarni o'zgartirdi (o'chirdi/qo'shdi/tahrirladi/tartibladi) — AI va qayta qurish ularni qayta yozmaydi. */
+  optionsEdited?: boolean;
+  /** Variant/javob o'zgargach izoh eskirgan bo'lishi mumkin — admin tasdiqlaguncha o'quvchiga ko'rinmaydi. */
+  explanationStale?: boolean;
+  /** Birinchi admin aralashuvidan oldingi fayl/AI qiymatlari (ma'lumot uchun: "fayldagi javob: X"). */
+  original?: {
+    text: Texts;
+    options: Texts[];
+    correctIndex: number | null;
+    correctSource: "file" | "ai" | null;
+    correctBy: string | null;
+    aiDoubt: string | null;
+    aiReason: string | null;
+    confidence: Confidence | null;
+  };
 }
 
 /** ImportFile.extracted */
@@ -98,4 +113,6 @@ export interface BatchStats {
   message?: string;
   /** Savollari qurilgan fayllar (buildDrafts) — "Qayta"da qayta qurilmaydi. */
   builtFileIds?: string[];
+  /** Oxirgi qayta qurishda tiklangan / mos kelmay yo'qolgan admin tahrirlari. */
+  adminEdits?: { restored: number; lost: number };
 }

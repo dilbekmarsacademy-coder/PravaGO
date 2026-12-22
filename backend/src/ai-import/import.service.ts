@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { Prisma, type ImportBatch, type ImportFile, type ImportImage } from "@prisma/client";
+import { Prisma, type ImportBatch, type ImportFile, type ImportImage, type ImportQuestion } from "@prisma/client";
 import { AiService, type UsageMeta } from "../ai/ai.service";
 import type { AdminUser } from "../admin/admin-request";
 import { AuditService } from "../admin/audit.service";
@@ -14,6 +14,7 @@ import { aiJpeg, cropRgb, decodeRgb, edgeCrop, rgbToPng, sha256, templateMatch, 
 import { cleanWatermarks, locateKnown } from "./watermark/clean";
 import { applyEntry, findDuplicates, findExisting, matchQuestion, optionByText, prepareSite, type KeySource, type MatchResult, type RawQuestion } from "./matching";
 import { detectScript, findPhraseRange, textSimilarity } from "./normalize";
+import { hasAdminOverride, rebuildKey } from "./option-edit";
 import { extractFile, fileType, SUPPORTED_EXTENSIONS, unzip } from "./parse";
 import { documentImageRefs, NO_QUESTIONS_MESSAGE, numberedAnswers, screensDecision, ticketNumber } from "./parse/screens";
 import type { ExtractedQuestion } from "./parse/structure";
@@ -524,6 +525,8 @@ export class ImportService {
     let files = allFiles;
     let sort = 0;
     const built = new Set<string>();
+    const adminEdits = new Map<string, ImportQuestion>();
+    let restored = 0;
     if (approvedTests.length) {
       // Chiqarilgan testi bor import ("Qayta" bilan xato fayl qayta ochilgan): mavjud testlar
       // (chiqarilgan va qoralama), savollari va saytdagi bog'lanishi saqlanadi — faqat hali
@@ -539,6 +542,11 @@ export class ImportService {
       await this.prisma.importTest.deleteMany({ where: { batchId: batch.id, status: { not: "approved" }, questions: { none: {} } } });
       sort = ((await this.prisma.importTest.aggregate({ where: { batchId: batch.id }, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
     } else {
+      // Admin tahrirlari (variantlar, javob, matn, kalit, izoh) qayta qurishdan keyin fayl + asl savol matni bo'yicha tiklanadi.
+      for (const r of await this.prisma.importQuestion.findMany({ where: { batchId: batch.id, duplicateOfId: null } })) {
+        const d = r.data as unknown as QDraft;
+        if (d.edited) adminEdits.set(rebuildKey(r.sourceFileId, d), r);
+      }
       // Idempotent: oldingi urinish qoldiqlari o'chiriladi.
       await this.prisma.importQuestion.deleteMany({ where: { batchId: batch.id } });
       await this.prisma.importTest.deleteMany({ where: { batchId: batch.id } });
@@ -723,6 +731,12 @@ export class ImportService {
       const testId = testIds.get(groupKey(r))!;
       const o = (order.get(testId) ?? 0) + 1;
       order.set(testId, o);
+      const prev = adminEdits.get(rebuildKey(r.fileId, data));
+      if (prev) {
+        adminEdits.delete(rebuildKey(r.fileId, data));
+        restored++;
+      }
+      const prevData = prev ? (prev.data as unknown as QDraft) : null;
       const row = await this.prisma.importQuestion.create({
         data: {
           batchId: batch.id,
@@ -732,13 +746,15 @@ export class ImportService {
           number: r.q.number,
           day: r.day,
           topicNumber: r.topicNumber,
-          data: data as unknown as Prisma.InputJsonValue,
+          data: (prevData ?? data) as unknown as Prisma.InputJsonValue,
           matchStatus: m.matchStatus,
-          conflict: conflicts.has(i) ? (conflicts.get(i) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+          conflict: conflicts.has(i) && !(prevData && prevData.correctSource === "admin") ? (conflicts.get(i) as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           existingQuestionId: existsOnSite?.questionId ?? null,
           // Saytda allaqachon bor — standart holatda qo'shilmaydi ("Biletlar"da — bilet to'liq bo'lishi uchun qo'shiladi).
-          deleted: Boolean(existsOnSite) && !ticketGroup,
-          imageId: r.imageIds[0] ?? null,
+          deleted: prev ? prev.deleted : Boolean(existsOnSite) && !ticketGroup,
+          imageId: prev ? prev.imageId : (r.imageIds[0] ?? null),
+          // Tiklangan admin tahriri allaqachon tahlil qilingan — AI qayta chaqirilmaydi.
+          ...(prev ? { analyzed: prev.analyzed } : {}),
         },
       });
       createdId.set(i, row.id);
@@ -763,7 +779,7 @@ export class ImportService {
       });
     }
     for (const f of files) built.add(f.id);
-    await this.mergeStats(batch.id, { builtFileIds: [...built] });
+    await this.mergeStats(batch.id, { builtFileIds: [...built], ...(restored || adminEdits.size ? { adminEdits: { restored, lost: adminEdits.size } } : {}) });
   }
 
   // 4. Shubhali juftliklar — AI tasdiqlaydi
@@ -786,7 +802,9 @@ export class ImportService {
       const d = r.data as unknown as QDraft;
       const cand = d.matchCandidate!;
       let status = r.matchStatus;
-      if (decisions.get(r.id)) {
+      if (hasAdminOverride(d)) {
+        // Admin variant/javobni o'zi belgilagan — nomzod fayl javobi qo'llanmaydi.
+      } else if (decisions.get(r.id)) {
         const res: MatchResult = {
           correctIndex: d.correctIndex,
           correctBy: d.correctBy as MatchResult["correctBy"],
@@ -1043,8 +1061,12 @@ export class ImportService {
     const existing = await this.prisma.importQuestion.groupBy({ by: ["testId"], where: { batchId, ...EXISTING_HIDDEN }, _count: { _all: true } });
     const imageReview = new Set((await this.prisma.importImage.findMany({ where: { batchId, OR: [{ needsReview: true }, { status: "error" }] }, select: { id: true } })).map((i) => i.id));
     const budget = await this.ai.budget();
+    // "Qayta"dan oldin ogohlantirish: qoralama testlardagi admin tahrirlari (qayta qurishda savol matni bo'yicha tiklanadi).
+    const draftTestIds = new Set(batch.tests.filter((t) => t.status !== "approved").map((t) => t.id));
+    const adminEditedCount = counts.filter((c) => c.testId && draftTestIds.has(c.testId) && (c.data as unknown as QDraft).edited).length;
     return {
       ...batch,
+      adminEditedCount,
       tests: batch.tests.map((t) => {
         const qs = counts.filter((c) => c.testId === t.id);
         return {
@@ -1139,7 +1161,10 @@ export function rulesClassification(s: ExtractedJson["structure"], script: strin
 /** AI tahlilini qoralamaga qo'llash: fayldagi javob o'zgarmaydi (shubha bo'lsa — ogohlantirish). */
 export function applyAnalysis(d: QDraft, a: { correctIndex: number; doubt: string | null; guessReason: string | null; questionKey: string | null; answerKey: string | null; explanation: string; ru: { text: string; options: string[]; explanation: string }; confidence: "high" | "medium" | "low"; problems: string[] }): void {
   const optCount = d.options.length;
-  if (d.correctIndex !== null) {
+  const adminAnswer = d.correctSource === "admin";
+  if (adminAnswer) {
+    // Admin qarori ustun: AI javobi va shubhasi qo'llanmaydi.
+  } else if (d.correctIndex !== null) {
     if (a.correctIndex !== d.correctIndex || a.doubt) d.aiDoubt = a.doubt ?? `AI boshqa variantni to'g'ri deb hisobladi: F${a.correctIndex + 1}`;
   } else if (a.correctIndex >= 0 && a.correctIndex < optCount) {
     d.correctIndex = a.correctIndex;
@@ -1163,15 +1188,18 @@ export function applyAnalysis(d: QDraft, a: { correctIndex: number; doubt: strin
   } else if (d.explanation && !d.explanation.ru) d.explanation.ru = a.ru.explanation.trim();
   if (a.ru.options.length === optCount) {
     d.text.ru = a.ru.text.trim();
-    d.options = d.options.map((o, i) => ({ ...o, ru: a.ru.options[i].trim() }));
+    // Admin tahrirlagan variantlar: faqat bo'sh ruschalar to'ldiriladi.
+    d.options = d.options.map((o, i) => (d.optionsEdited && o.ru.trim() ? o : { ...o, ru: a.ru.options[i].trim() }));
     d.ruNeedsReview = true;
   } else d.problems.push("Ruscha tarjimada variantlar soni mos emas — tarjima qo'shilmadi");
-  d.confidence = a.confidence;
+  if (!adminAnswer) d.confidence = a.confidence;
   d.problems = [...new Set([...d.problems, ...a.problems])];
 }
 
 /** "Tekshirish kerak": AI javobi, AI shubhasi, ziddiyat, AI juftligi/moslashmagan, past ishonch. */
 export function needsReview(d: QDraft, matchStatus: string, conflict: boolean): boolean {
+  // Admin javobni o'zi belgilagan — AI/fayl ogohlantirishlari yopiq.
+  if (d.correctSource === "admin" && d.correctIndex !== null && !conflict) return false;
   return (
     d.correctIndex === null ||
     d.correctSource === "ai" ||

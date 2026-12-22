@@ -21,6 +21,8 @@ export interface BatchStats {
   tests?: number;
   estimate?: { usd: number; questions: number; images: number; files: number };
   message?: string;
+  /** Oxirgi qayta qurishda tiklangan / mos kelmay yo'qolgan admin tahrirlari. */
+  adminEdits?: { restored: number; lost: number };
 }
 
 /** uploading | ready | processing | paused | review | partial_error | done */
@@ -90,6 +92,8 @@ export interface ImportDetail {
   budget: BudgetState;
   aiConfigured: boolean;
   storage: { driver: string; maxUploadBytes: number };
+  /** Qoralama testlarda admin tahrirlagan savollar ("Qayta"dan oldin ogohlantirish). */
+  adminEditedCount: number;
 }
 
 export interface ImageBox {
@@ -104,7 +108,8 @@ export interface QDraft {
   options: Texts[];
   script: "cyrl" | "latn";
   correctIndex: number | null;
-  correctSource: "file" | "ai" | null;
+  /** admin — admin o'zi belgilagan (fayl/AI qiymatlaridan ustun). */
+  correctSource: "file" | "ai" | "admin" | null;
   correctBy: string | null;
   aiDoubt: string | null;
   aiReason: string | null;
@@ -119,7 +124,15 @@ export interface QDraft {
   matchCandidate: { fileName: string; questionText: string | null; answerText: string | null } | null;
   existsOnSite: { questionId: string; topicSlug: string; score: number } | null;
   edited: boolean;
+  /** Admin variantlarni o'zgartirgan (o'chirgan/qo'shgan/tahrirlagan/tartiblagan). */
+  optionsEdited?: boolean;
+  /** Variant/javob o'zgargach izoh tekshirilmagan — admin tasdiqlaguncha o'quvchiga ko'rinmaydi. */
+  explanationStale?: boolean;
 }
+
+/** Variantlar soni chegarasi (backend bilan bir xil). */
+export const MIN_OPTIONS = 2;
+export const MAX_OPTIONS = 6;
 
 export type ImageVariant = "original" | "cleaned" | "crop";
 
@@ -135,6 +148,12 @@ export interface ReviewQuestion {
   review: boolean;
   imageProblem: boolean;
   bulkApprovable: boolean;
+  /** Admin variant yoki javobni o'zgartirgan. */
+  adminOverride: boolean;
+  /** Fayldagi javob (birinchi admin tahriridan oldingi holat) — ma'lumot uchun. */
+  fileAnswer: { index: number | null; text: Texts | null; found: boolean };
+  /** Ruscha variantlardan biri bo'sh. */
+  ruMissing: boolean;
   image: {
     id: string;
     status: string;

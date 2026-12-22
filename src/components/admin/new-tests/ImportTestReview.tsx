@@ -198,7 +198,7 @@ export default function ImportTestReview({ batchId, test, tests, onChanged }: { 
       </div>
       {!locked && (
         <p className="mb-4 text-xs text-muted-foreground">
-          &ldquo;Fayldagi javoblarni tasdiqlash&rdquo; faqat javobi fayldan aniq olingan, ziddiyatsiz va rasmi muammosiz savollarni tasdiqlaydi. Sariq — AI javobi yoki shubha; qizil — rasm muammosi. Ular qo&apos;lda tekshiriladi.
+          &ldquo;Fayldagi javoblarni tasdiqlash&rdquo; faqat javobi fayldan aniq olingan, ziddiyatsiz va rasmi muammosiz savollarni tasdiqlaydi; siz variant yoki javobini o&apos;zgartirgan savollarga tegmaydi. Sariq — AI javobi yoki shubha; qizil — rasm muammosi. Ular qo&apos;lda tekshiriladi.
         </p>
       )}
 

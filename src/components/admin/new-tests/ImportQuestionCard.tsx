@@ -1,10 +1,11 @@
 "use client";
 
-// Import savoli kartochkasi: matn (3 til), variantlar (to'g'ri javobni tanlash), kalitlar, izoh,
-// manbalar, rasm (asl / tozalangan / kesilgan), ko'chirish, o'chirish va tasdiqlash.
+// Import savoli kartochkasi: matn (3 til), variantlar (admin to'liq boshqaradi: to'g'ri javob,
+// o'chirish, qo'shish, tahrirlash, tartib), kalitlar, izoh, manbalar, rasm (asl / tozalangan /
+// kesilgan), ko'chirish, o'chirish va tasdiqlash. Admin qarori fayl va AI qiymatlaridan ustun.
 
 import { useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EraserIcon, ImageOffIcon, ImageUpIcon, Trash2Icon, UndoIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EraserIcon, EyeIcon, ImageOffIcon, ImageUpIcon, Trash2Icon, UndoIcon } from "lucide-react";
 import { adminFetch } from "@/lib/admin/api";
 import { CORRECT_BY_LABEL, imageUrl, type ImageVariant, type ImportTestRow, type ReviewQuestion, type Texts } from "@/lib/admin/ai-import";
 import { Badge } from "@/components/shared/Badge";
@@ -12,6 +13,7 @@ import { Button } from "@/components/shared/Button";
 import { showToast } from "@/components/shared/Toast";
 import { Field, Select, Spinner, TextArea, TextInput } from "@/components/admin/ui";
 import ImageBeforeAfter from "./ImageBeforeAfter";
+import ImportOptionsEditor, { type OptionEditPayload } from "./ImportOptionsEditor";
 import WatermarkBoxEditor from "./WatermarkBoxEditor";
 
 type Lang = keyof Texts;
@@ -56,7 +58,7 @@ export default function ImportQuestionCard({
   const d = q.data;
   const [lang, setLang] = useState<Lang>(d.script === "cyrl" ? "cyrl" : "latn");
   const [text, setText] = useState<Texts>(d.text);
-  const [options, setOptions] = useState<Texts[]>(d.options);
+  const [optionsDirty, setOptionsDirty] = useState(false);
   const [explanation, setExplanation] = useState<Texts>(d.explanation ?? { cyrl: "", latn: "", ru: "" });
   const [keyQ, setKeyQ] = useState(d.keywords.question ?? "");
   const [keyA, setKeyA] = useState(d.keywords.answer ?? "");
@@ -79,6 +81,23 @@ export default function ImportQuestionCard({
     }
   }
 
+  /** Variantlar (o'chirish/qo'shish/tahrir/tartib) va ixtiyoriy to'g'ri javob — bitta so'rovda. */
+  async function saveOptions(payload: OptionEditPayload): Promise<boolean> {
+    setBusy(true);
+    try {
+      const res = await adminFetch<{ summary: { correctRemoved: boolean } }>(`ai-imports/questions/${q.id}/options`, { method: "PUT", json: payload });
+      showToast({ message: res.summary.correctRemoved ? "Saqlandi. To'g'ri javob o'chirildi — yangisini tanlang" : "Variantlar saqlandi", tone: res.summary.correctRemoved ? "info" : "success" });
+      setOptionsDirty(false);
+      onChanged();
+      return true;
+    } catch (err) {
+      showToast({ message: err instanceof Error ? err.message : "Xatolik", tone: "danger" });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function post(path: string, body?: unknown) {
     setBusy(true);
     try {
@@ -94,10 +113,14 @@ export default function ImportQuestionCard({
 
   function save() {
     const hasExplanation = explanation.latn.trim() || explanation.cyrl.trim() || explanation.ru.trim();
-    patch({ text, options, keywords: { question: keyQ.trim() || null, answer: keyA.trim() || null }, ...(hasExplanation ? { explanation } : { clearExplanation: true }) }, "Saqlandi");
+    patch({ text, keywords: { question: keyQ.trim() || null, answer: keyA.trim() || null }, ...(hasExplanation ? { explanation } : { clearExplanation: true }) }, "Saqlandi");
   }
 
-  const aiAnswer = d.correctSource === "ai" || d.correctIndex === null;
+  const adminAnswer = d.correctSource === "admin" && d.correctIndex !== null;
+  const aiAnswer = !adminAnswer && (d.correctSource === "ai" || d.correctIndex === null);
+  const fa = q.fileAnswer;
+  const fileAnswerDiffers = fa.found && fa.text !== null && (d.correctIndex === null || d.options[d.correctIndex]?.latn !== fa.text.latn);
+  const answerKeyMissing = Boolean(d.keywords.answer && d.correctIndex !== null && !(d.options[d.correctIndex]?.[d.script] ?? "").toLowerCase().includes(d.keywords.answer.toLowerCase()));
   const tone = q.imageProblem ? "border-danger/50" : q.review ? "border-warning/50" : q.approved ? "border-success/40" : "border-border";
   const img = q.image;
 
@@ -108,17 +131,21 @@ export default function ImportQuestionCard({
         {q.approved && <Badge tone="success">Tasdiqlangan</Badge>}
         {d.correctIndex === null ? (
           <Badge tone="warning">Javob yo&apos;q</Badge>
+        ) : adminAnswer ? (
+          <Badge tone="success">Javob: admin</Badge>
         ) : aiAnswer ? (
           <Badge tone="warning">Javob AI taxmini</Badge>
         ) : (
           <Badge tone="muted">Javob fayldan: {d.correctBy ? CORRECT_BY_LABEL[d.correctBy] ?? d.correctBy : "—"}</Badge>
         )}
-        {d.aiDoubt && <Badge tone="warning">AI shubha qildi</Badge>}
+        {d.optionsEdited && <Badge tone="muted">Variantlar: admin tahriri</Badge>}
+        {!adminAnswer && d.aiDoubt && <Badge tone="warning">AI shubha qildi</Badge>}
         {q.conflict && <Badge tone="warning">Fayllarda turli javob</Badge>}
-        {(q.matchStatus === "ai_matched" || q.matchStatus === "unmatched") && <Badge tone="warning">{MATCH_LABEL[q.matchStatus]}</Badge>}
+        {!adminAnswer && (q.matchStatus === "ai_matched" || q.matchStatus === "unmatched") && <Badge tone="warning">{MATCH_LABEL[q.matchStatus]}</Badge>}
         {q.imageProblem && <Badge tone="danger">Rasm muammosi</Badge>}
-        {d.ruNeedsReview && <Badge tone="muted">Ruscha — AI tarjima</Badge>}
-        {d.confidence === "low" && <Badge tone="warning">Ishonch past</Badge>}
+        {q.ruMissing ? <Badge tone="warning">Ruscha yo&apos;q</Badge> : d.ruNeedsReview && <Badge tone="muted">Ruscha — AI tarjima</Badge>}
+        {!adminAnswer && d.confidence === "low" && <Badge tone="warning">Ishonch past</Badge>}
+        {d.explanationStale && <Badge tone="warning">Izoh tekshirilmagan</Badge>}
         <div className="ml-auto flex gap-1">
           {LANGS.map((l) => (
             <button key={l.value} type="button" onClick={() => setLang(l.value)} className={`rounded-full px-2.5 py-0.5 text-xs ${lang === l.value ? "bg-brand/15 font-semibold text-brand" : "text-muted-foreground hover:text-foreground"}`}>
@@ -143,40 +170,37 @@ export default function ImportQuestionCard({
               }}
             />
           )}
-          <ul className="mb-3 flex flex-col gap-2">
-            {options.map((o, i) => {
-              const correct = d.correctIndex === i;
-              return (
-                <li key={i} className={`flex items-start gap-2 rounded-xl border p-2 ${correct ? (aiAnswer ? "border-warning/60 bg-warning/10" : "border-success/50 bg-success/10") : "border-border"}`}>
-                  <button
-                    type="button"
-                    disabled={locked || busy}
-                    onClick={() => patch({ correctIndex: i, ...(q.conflict ? { resolveConflict: true } : {}) })}
-                    aria-label={`${letter(i)} — to'g'ri javob`}
-                    className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border ${correct ? "border-success bg-success text-white" : "border-border-strong hover:border-success"}`}
-                    data-testid="ai-option-correct"
-                  >
-                    {correct && <CheckIcon className="size-3" />}
-                  </button>
-                  <span className="mt-0.5 text-xs font-bold text-muted-foreground">{letter(i)}</span>
-                  {locked ? (
-                    <span className="text-sm">{o[lang]}</span>
-                  ) : (
-                    <TextInput
-                      value={o[lang]}
-                      className="h-8 flex-1 text-sm"
-                      onChange={(e) => {
-                        setOptions(options.map((x, k) => (k === i ? { ...x, [lang]: e.target.value } : x)));
-                        setDirty(true);
-                      }}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <ImportOptionsEditor
+            key={`${JSON.stringify(d.options)}|${d.correctIndex}|${d.correctSource}`}
+            options={d.options}
+            correctIndex={d.correctIndex}
+            correctTone={aiAnswer ? "warning" : "success"}
+            lang={lang}
+            locked={locked}
+            busy={busy}
+            onPickCorrect={(i) => patch({ correctIndex: i }, "To'g'ri javob belgilandi (admin)")}
+            onSave={saveOptions}
+            onDirtyChange={setOptionsDirty}
+          />
 
-          {d.aiDoubt && <p className="mb-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">AI: {d.aiDoubt}</p>}
+          <p className={`mb-2 rounded-lg p-2 text-xs ${fileAnswerDiffers ? "bg-warning/10 text-warning" : "bg-surface text-muted-foreground"}`} data-testid="ai-file-answer">
+            Fayldagi javob:{" "}
+            {fa.found && fa.text ? (
+              <>
+                <b>
+                  {fa.index !== null ? `${letter(fa.index)} — ` : ""}
+                  {fa.text[lang] || fa.text.latn}
+                </b>
+                {fileAnswerDiffers && (d.correctIndex === null ? " (o'chirilgan)" : " — admin boshqa javob tanladi")}
+              </>
+            ) : (
+              <b>topilmadi</b>
+            )}
+            {adminAnswer && " · Saytga admin belgilagan javob chiqadi."}
+          </p>
+          {answerKeyMissing && <p className="mb-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">Javob kaliti (&ldquo;{d.keywords.answer}&rdquo;) yangi to&apos;g&apos;ri javob matnida topilmadi — kalitni yangilang.</p>}
+
+          {!adminAnswer && d.aiDoubt && <p className="mb-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">AI: {d.aiDoubt}</p>}
           {aiAnswer && d.aiReason && <p className="mb-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">AI asosi: {d.aiReason}</p>}
           {q.conflict && (
             <div className="mb-2 rounded-lg bg-warning/10 p-2 text-xs text-warning">
@@ -223,6 +247,16 @@ export default function ImportQuestionCard({
               }}
             />
           </Field>
+          {d.explanationStale && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-warning/10 p-2 text-xs text-warning" data-testid="ai-explanation-stale">
+              <span className="min-w-0 flex-1 basis-56">Variant yoki javob o&apos;zgardi — izoh eskirgan bo&apos;lishi mumkin. Ko&apos;rib tasdiqlamaguningizcha (yoki tahrirlamaguningizcha) o&apos;quvchiga ko&apos;rinmaydi.</span>
+              {!locked && (
+                <Button size="sm" variant="secondary" disabled={busy || dirty} onClick={() => patch({ confirmExplanation: true }, "Izoh tasdiqlandi")} data-testid="ai-explanation-confirm">
+                  <EyeIcon className="size-4" /> Izoh to&apos;g&apos;ri
+                </Button>
+              )}
+            </div>
+          )}
           {d.problems.length > 0 && <p className="mb-2 text-xs text-muted-foreground">Muammolar: {d.problems.join("; ")}</p>}
           <p className="text-xs text-muted-foreground">Manba: {d.sources.map((s) => `${s.fileName} (${s.part === "question" ? "savol" : s.part === "answer" ? "javob" : "kalit"})`).join(", ") || "—"}</p>
         </div>
@@ -343,7 +377,13 @@ export default function ImportQuestionCard({
                 <UndoIcon className="size-4" /> Tasdiqni bekor qilish
               </Button>
             ) : (
-              <Button size="sm" disabled={busy || dirty || d.correctIndex === null} onClick={() => post(`ai-imports/questions/${q.id}/approve`, { approved: true })} title={dirty ? "Avval saqlang" : undefined} data-testid="ai-question-approve">
+              <Button
+                size="sm"
+                disabled={busy || dirty || optionsDirty || d.correctIndex === null}
+                onClick={() => post(`ai-imports/questions/${q.id}/approve`, { approved: true })}
+                title={dirty || optionsDirty ? "Avval saqlang" : d.correctIndex === null ? "Avval to'g'ri javobni tanlang" : undefined}
+                data-testid="ai-question-approve"
+              >
                 <CheckIcon className="size-4" /> Tasdiqlash
               </Button>
             )}

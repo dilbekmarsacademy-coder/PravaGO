@@ -9,6 +9,7 @@ import { adminFetch } from "@/lib/admin/api";
 import { FILE_KIND_LABEL, formatBytes, STAGE_LABEL, STATUS_LABEL, type ImportDetail, type StepResult } from "@/lib/admin/ai-import";
 import { Badge } from "@/components/shared/Badge";
 import { Button } from "@/components/shared/Button";
+import { Modal } from "@/components/shared/Modal";
 import { showToast } from "@/components/shared/Toast";
 import { ErrorBlock, LoadingBlock, PageHeader, Panel, Spinner, StatCard, Table, Td, Th } from "@/components/admin/ui";
 import { statusTone } from "./AiImportPanel";
@@ -41,6 +42,8 @@ export default function ImportBatchView({ batchId }: { batchId: string }) {
   const [busy, setBusy] = useState(false);
   const [testId, setTestId] = useState<string | null>(null);
   const [looping, setLooping] = useState(false);
+  /** "Qayta"dan oldin: admin tahrirlari bor bo'lsa ogohlantirish (fayl ID). */
+  const [retryConfirm, setRetryConfirm] = useState<string | null>(null);
   const running = useRef(false);
   const alive = useRef(true);
 
@@ -172,6 +175,11 @@ export default function ImportBatchView({ batchId }: { batchId: string }) {
           </Button>
         </div>
       )}
+      {s.adminEdits && s.adminEdits.lost > 0 && (
+        <div className="mb-4 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning" data-testid="ai-admin-edits-lost">
+          Qayta qurishda {s.adminEdits.restored} ta admin tahriri tiklandi, {s.adminEdits.lost} tasi savol matni mos kelmagani uchun tiklanmadi — o&apos;sha savollarni qayta tekshiring.
+        </div>
+      )}
       {(detail.status === "no_questions" || detail.status === "failed") && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger" data-testid="ai-no-questions">
           <AlertTriangleIcon className="size-4" />
@@ -292,7 +300,11 @@ export default function ImportBatchView({ batchId }: { batchId: string }) {
                 </Td>
                 <Td>
                   {f.status === "error" && (
-                    <Button size="sm" variant="ghost" onClick={() => action(`files/${f.id}/retry`, "Qayta urinilmoqda")}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => (detail.adminEditedCount > 0 ? setRetryConfirm(f.id) : action(`files/${f.id}/retry`, "Qayta urinilmoqda"))}
+                    >
                       <RotateCcwIcon className="size-4" /> Qayta
                     </Button>
                   )}
@@ -307,6 +319,30 @@ export default function ImportBatchView({ batchId }: { batchId: string }) {
           </tbody>
         </Table>
       </Panel>
+
+      <Modal
+        open={retryConfirm !== null}
+        onOpenChange={(open) => !open && setRetryConfirm(null)}
+        title="Faylni qayta ishlash"
+        description={`Qoralama testlarda ${detail.adminEditedCount} ta savolni siz tahrirlagansiz (variantlar, javob, matn yoki izoh). Qayta qurishda ular savol matni bo'yicha tiklanadi; matni o'zgargan savollarning tahriri tiklanmasligi mumkin. Savollarning tasdig'i saqlanmaydi.`}
+      >
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setRetryConfirm(null)}>
+            Bekor qilish
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const id = retryConfirm;
+              setRetryConfirm(null);
+              if (id) action(`files/${id}/retry`, "Qayta urinilmoqda");
+            }}
+            data-testid="ai-retry-confirm"
+          >
+            <RotateCcwIcon className="size-4" /> Davom etish
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

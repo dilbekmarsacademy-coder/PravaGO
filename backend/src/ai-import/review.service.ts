@@ -12,6 +12,7 @@ import { StorageService } from "../storage/storage.service";
 import { decodeRgb, makeMaster, makeVariants, sha256, type Box } from "./image-ops";
 import { ImportService, WATERMARK_SAMPLE_KEY, imageMaskKey, needsReview } from "./import.service";
 import { findPhraseRange } from "./normalize";
+import { applyOptionEdit, fileAnswerOf, hasAdminOverride, ruMissing, setAdminAnswer, type OptionEditItem } from "./option-edit";
 import type { QDraft, Texts } from "./types";
 
 // Admin tekshiruvi: savol kartochkalari, tahrirlash, rasm variantlari, tasdiqlash va
@@ -28,12 +29,15 @@ export interface QuestionPatch {
   deleted?: boolean;
   /** Ziddiyat hal qilindi (admin to'g'ri variantni tanladi). */
   resolveConflict?: boolean;
+  /** Admin eskirgan izohni ko'rib tasdiqladi (o'quvchiga ko'rinadi). */
+  confirmExplanation?: boolean;
 }
 
 function isSafeToBulkApprove(d: QDraft, matchStatus: string, conflict: boolean, image: ImportImage | null): boolean {
   return (
     d.correctIndex !== null &&
     d.correctSource === "file" &&
+    !hasAdminOverride(d) &&
     !d.aiDoubt &&
     !conflict &&
     (matchStatus === "same_file" || matchStatus === "matched") &&
@@ -87,6 +91,9 @@ export class ReviewService {
         review,
         imageProblem,
         bulkApprovable: isSafeToBulkApprove(d, r.matchStatus, r.conflict !== null, img),
+        adminOverride: hasAdminOverride(d),
+        fileAnswer: fileAnswerOf(d),
+        ruMissing: ruMissing(d),
         image: img
           ? { id: img.id, status: img.status, needsReview: img.needsReview, selected: img.selected, hasCleaned: Boolean(img.cleanedKey), hasCrop: Boolean(img.cropKey), boxes: img.boxes, width: img.width, height: img.height, note: img.error }
           : null,
@@ -99,26 +106,31 @@ export class ReviewService {
     const q = await this.question(id);
     await this.assertDraft(q.testId);
     const d = q.data as unknown as QDraft;
+    const before = { options: d.options.map((o) => o.latn), correctIndex: d.correctIndex, correctSource: d.correctSource, explanationStale: Boolean(d.explanationStale) };
     if (patch.text) d.text = patch.text;
-    if (patch.options) {
-      if (patch.options.length < 2 || patch.options.length > 6) throw new BadRequestException("Variantlar 2 tadan 6 tagacha");
-      d.options = patch.options;
-      if (d.correctIndex !== null && d.correctIndex >= d.options.length) d.correctIndex = null;
-    }
+    // Variantlar (eski format — tartib o'zgarmagan ro'yxat): to'liq tahrir bilan bir xil qoidalar.
+    if (patch.options) applyOptionEdit(d, patch.options.map((text, i) => ({ from: i < d.options.length ? i : null, text })));
+    let resolveConflict = patch.resolveConflict;
     if (patch.correctIndex !== undefined) {
-      if (patch.correctIndex !== null && (patch.correctIndex < 0 || patch.correctIndex >= d.options.length)) throw new BadRequestException("To'g'ri javob variantlar orasida bo'lishi kerak");
-      if (patch.correctIndex !== d.correctIndex) {
-        d.correctIndex = patch.correctIndex;
-        // Admin tanladi — manba "fayl" emas, lekin admin tasdig'i bilan.
-        d.correctSource = d.correctSource ?? "ai";
-        d.aiDoubt = null;
+      if (patch.correctIndex === null || patch.correctIndex < 0) {
+        if (d.correctIndex !== null) throw new BadRequestException("To'g'ri javobni olib tashlab bo'lmaydi — boshqa variantni tanlang");
+      } else {
+        // Admin tanladi — manba "admin", fayl/AI ogohlantirishlari yopiladi, ziddiyat hal bo'ladi.
+        setAdminAnswer(d, patch.correctIndex);
+        resolveConflict = true;
       }
     }
     if (patch.keywords) d.keywords = { question: patch.keywords.question?.trim() || null, answer: patch.keywords.answer?.trim() || null, source: d.keywords.source ?? "file" };
     if (patch.explanation !== undefined) {
+      const prev = d.explanation;
+      const changed = !prev || !patch.explanation || prev.latn !== patch.explanation.latn || prev.cyrl !== patch.explanation.cyrl || prev.ru !== patch.explanation.ru;
       d.explanation = patch.explanation;
       d.explanationSource = patch.explanation ? (d.explanationSource ?? "ai") : null;
+      // Admin izohni o'zi yozdi/o'zgartirdi — endi tekshirilgan.
+      if (changed) d.explanationStale = false;
     }
+    if (patch.confirmExplanation) d.explanationStale = false;
+    if (!d.explanation) d.explanationStale = false;
     d.edited = true;
     let testId = q.testId;
     if (patch.testId && patch.testId !== q.testId) {
@@ -132,13 +144,45 @@ export class ReviewService {
       const last = await this.prisma.importQuestion.aggregate({ where: { testId }, _max: { order: true } });
       order = (last._max.order ?? 0) + 1;
     }
-    const conflict = patch.resolveConflict ? Prisma.DbNull : undefined;
+    const conflict = resolveConflict ? Prisma.DbNull : undefined;
     const updated = await this.prisma.importQuestion.update({
       where: { id },
       data: { data: d as unknown as Prisma.InputJsonValue, testId, order, approved: false, ...(patch.deleted !== undefined ? { deleted: patch.deleted } : {}), ...(conflict ? { conflict } : {}) },
     });
-    await this.audit.log(admin, ip, { action: "ai_import.question_edited", entityType: "ai_import_question", entityId: id, after: { fields: Object.keys(patch) } });
+    await this.audit.log(admin, ip, {
+      action: "ai_import.question_edited",
+      entityType: "ai_import_question",
+      entityId: id,
+      before,
+      after: { fields: Object.keys(patch), options: d.options.map((o) => o.latn), correctIndex: d.correctIndex, correctSource: d.correctSource, explanationStale: Boolean(d.explanationStale) },
+    });
     return updated;
+  }
+
+  /**
+   * Variantlar ustidan to'liq nazorat (faqat qoralama testda): o'chirish (bir nechtasi birdaniga),
+   * tahrirlash, qo'shish, tartib va to'g'ri javob — bitta amalda, uch til birga. Savol tasdig'i
+   * bekor bo'ladi; har bir o'zgarish audit jurnaliga yoziladi.
+   */
+  async editOptions(admin: AdminUser, ip: string, id: string, items: OptionEditItem[], correctIndex?: number) {
+    const q = await this.question(id);
+    if (q.deleted) throw new BadRequestException("Savol o'chirilgan");
+    await this.assertDraft(q.testId);
+    const d = q.data as unknown as QDraft;
+    const summary = applyOptionEdit(d, items, correctIndex);
+    if (!summary.optionsChanged && correctIndex === undefined) return { question: q, summary };
+    const updated = await this.prisma.importQuestion.update({
+      where: { id },
+      data: { data: d as unknown as Prisma.InputJsonValue, approved: false, ...(correctIndex !== undefined ? { conflict: Prisma.DbNull } : {}) },
+    });
+    await this.audit.log(admin, ip, {
+      action: "ai_import.options_edited",
+      entityType: "ai_import_question",
+      entityId: id,
+      before: summary.before,
+      after: { ...summary.after, removed: summary.removed, added: summary.added, correctRemoved: summary.correctRemoved, explanationStale: Boolean(d.explanationStale), testId: q.testId, batchId: q.batchId },
+    });
+    return { question: updated, summary };
   }
 
   /** Savollar tartibi (test ichida). */
@@ -151,7 +195,8 @@ export class ReviewService {
     const q = await this.question(id);
     await this.assertDraft(q.testId);
     const d = q.data as unknown as QDraft;
-    if (approved && d.correctIndex === null) throw new BadRequestException("Avval to'g'ri javobni belgilang");
+    if (approved && (d.correctIndex === null || d.correctIndex >= d.options.length)) throw new BadRequestException("Avval to'g'ri javobni belgilang");
+    if (approved && d.options.length < 2) throw new BadRequestException("Kamida 2 ta variant bo'lishi kerak");
     if (approved && q.conflict) throw new BadRequestException("Ziddiyat hal qilinmagan — to'g'ri variantni tanlang");
     await this.prisma.importQuestion.update({ where: { id }, data: { approved } });
     await this.audit.log(admin, ip, { action: approved ? "ai_import.question_approved" : "ai_import.question_unapproved", entityType: "ai_import_question", entityId: id });
@@ -348,7 +393,8 @@ export class ReviewService {
           const created = await tx.question.create({ data: { topicId: topic.id, order: ++order, text: d.text.cyrl, keyword: "", ruNeedsReview: d.ruNeedsReview } });
           await this.editor.write(tx, created.id, input, normalized, asset ? { imageSmallUrl: `/media/${asset.small}.webp` } : {});
           // Izoh admin tekshiruvidan o'tdi (savol tasdiqlangan) — o'quvchiga ko'rinadi.
-          await tx.question.update({ where: { id: created.id }, data: { explanationApproved: Boolean(d.explanation && (d.explanation.latn || d.explanation.cyrl)) } });
+          // Variant/javob o'zgargach admin ko'rmagan izoh — yashirin (tekshirilmagan) holatda chiqadi.
+          await tx.question.update({ where: { id: created.id }, data: { explanationApproved: Boolean(d.explanation && (d.explanation.latn || d.explanation.cyrl)) && !d.explanationStale } });
         }
         await tx.importTest.update({ where: { id: testId }, data: { status: "approved", publishedTopicId: topic.id, approvedById: admin.id, approvedAt: new Date() } });
         return topic;
@@ -368,7 +414,14 @@ export class ReviewService {
         groupId,
         questions: rows.length,
         editedByAdmin: rows.filter((r) => (r.data as unknown as QDraft).edited).length,
-        aiAnswers: rows.filter((r) => (r.data as unknown as QDraft).correctSource === "ai").length,
+        // Dastlab AI taxmini bo'lgan javoblar (admin keyin tasdiqlagan/almashtirgan bo'lsa ham).
+        aiAnswers: rows.filter((r) => {
+          const d = r.data as unknown as QDraft;
+          return (d.original?.correctSource ?? d.correctSource) === "ai";
+        }).length,
+        adminAnswers: rows.filter((r) => (r.data as unknown as QDraft).correctSource === "admin").length,
+        optionsEditedByAdmin: rows.filter((r) => (r.data as unknown as QDraft).optionsEdited).length,
+        staleExplanationsHidden: rows.filter((r) => (r.data as unknown as QDraft).explanationStale).length,
         images: assets.size,
       },
     });
