@@ -2,13 +2,13 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import type { Response } from "express";
 import { AdminGuard, CurrentAdmin, RequestIp, RequirePermission } from "../admin/admin.guard";
 import type { AdminUser } from "../admin/admin-request";
 import { MAX_IMPORT_FILE_BYTES } from "../storage/storage";
 import { ImportService } from "./import.service";
-import { MAX_OPTIONS, MIN_OPTIONS, OPTION_MAX_LENGTH } from "./option-edit";
+import { OptionsEditDto } from "../common/option-edit.dto";
 import { ImageReprocessService } from "./reprocess.service";
 import { ReviewService } from "./review.service";
 
@@ -138,52 +138,6 @@ class QuestionPatchDto {
   confirmExplanation?: boolean;
 }
 
-class OptionTextsDto {
-  @IsString()
-  @MaxLength(OPTION_MAX_LENGTH)
-  cyrl: string;
-
-  @IsString()
-  @MaxLength(OPTION_MAX_LENGTH)
-  latn: string;
-
-  @IsString()
-  @MaxLength(OPTION_MAX_LENGTH)
-  ru: string;
-}
-
-class OptionItemDto {
-  /** Eski tartibdagi indeks; yangi variant — null. */
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(MAX_OPTIONS - 1)
-  from?: number | null;
-
-  @ValidateNested()
-  @Type(() => OptionTextsDto)
-  text: OptionTextsDto;
-
-  @IsOptional()
-  @IsIn(["latn", "cyrl", "ru"])
-  lang?: "latn" | "cyrl" | "ru";
-}
-
-class OptionsEditDto {
-  @IsArray()
-  @ArrayMinSize(MIN_OPTIONS)
-  @ArrayMaxSize(MAX_OPTIONS)
-  @ValidateNested({ each: true })
-  @Type(() => OptionItemDto)
-  options: OptionItemDto[];
-
-  /** Yangi tartibdagi to'g'ri javob (admin tanlovi). Berilmasa — eski javob qayta topiladi. */
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(MAX_OPTIONS - 1)
-  correctIndex?: number;
-}
 
 class ApproveDto {
   @IsBoolean()

@@ -1,7 +1,8 @@
 "use client";
 
-// Import savoli variantlari ustidan admin nazorati (faqat tekshiruv bosqichida): to'g'ri javobni
-// belgilash, bir yoki bir nechta variantni o'chirish, tahrirlash, qo'shish va tartibini o'zgartirish.
+// Variantlar ustidan admin nazorati: to'g'ri javobni belgilash, bir yoki bir nechta variantni
+// o'chirish, tahrirlash, qo'shish va tartibini o'zgartirish. Ikki joyda ishlatiladi: AI import
+// tekshiruvi (ImportQuestionCard) va chiqarilgan biletlar (TicketQuestionCard, `requireCorrect`).
 // Lotin ↔ kirill avtomatik transliteratsiya; ruscha alohida (bo'sh bo'lsa — "ruscha yo'q").
 // Fayl va AI qiymatlari faqat boshlang'ich taxmin: admin qarori ustun.
 
@@ -46,6 +47,7 @@ export default function ImportOptionsEditor({
   onPickCorrect,
   onSave,
   onDirtyChange,
+  requireCorrect = false,
 }: {
   options: Texts[];
   correctIndex: number | null;
@@ -58,6 +60,8 @@ export default function ImportOptionsEditor({
   onPickCorrect: (index: number) => void;
   onSave: (payload: OptionEditPayload) => Promise<boolean>;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Chiqarilgan savol javobsiz qolmaydi: to'g'ri javob o'chirilsa, yangisi tanlanmaguncha saqlab bo'lmaydi. */
+  requireCorrect?: boolean;
 }) {
   const [items, setItems] = useState<Item[]>(() => initialItems(options));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -141,6 +145,7 @@ export default function ImportOptionsEditor({
   }
 
   const emptyText = items.some((it) => !it.text.latn.trim() || !it.text.cyrl.trim());
+  const blockedByCorrect = requireCorrect && correctRemoved;
   const otherLang: Lang | null = lang === "latn" ? "cyrl" : lang === "cyrl" ? "latn" : null;
 
   return (
@@ -259,7 +264,7 @@ export default function ImportOptionsEditor({
               <Button size="sm" variant="ghost" disabled={busy} onClick={reset}>
                 <UndoIcon className="size-4" /> Bekor qilish
               </Button>
-              <Button size="sm" variant="secondary" disabled={busy || emptyText} title={emptyText ? "Variant matni bo'sh" : undefined} onClick={save} data-testid="ai-options-save">
+              <Button size="sm" variant="secondary" disabled={busy || emptyText || blockedByCorrect} title={emptyText ? "Variant matni bo'sh" : blockedByCorrect ? "Avval to'g'ri javobni tanlang" : undefined} onClick={save} data-testid="ai-options-save">
                 {busy ? <Spinner className="size-4" /> : null} Variantlarni saqlash
               </Button>
             </div>
@@ -269,7 +274,7 @@ export default function ImportOptionsEditor({
       {!locked && selected.size > 0 && !canDelete(selected.size) && <p className="mt-1 text-xs text-danger">Kamida {MIN_OPTIONS} ta variant qolishi kerak.</p>}
       {!locked && correctRemoved && (
         <p className="mt-2 rounded-lg bg-danger/10 p-2 text-xs text-danger" data-testid="ai-correct-removed">
-          To&apos;g&apos;ri javob o&apos;chirildi — yangi to&apos;g&apos;ri javobni tanlang. Tanlanmaguncha savolni tasdiqlab bo&apos;lmaydi.
+          To&apos;g&apos;ri javob o&apos;chirildi — yangi to&apos;g&apos;ri javobni tanlang. Tanlanmaguncha {requireCorrect ? "saqlab" : "savolni tasdiqlab"} bo&apos;lmaydi.
         </p>
       )}
       {!locked && dirty && <p className="mt-1 text-xs text-muted-foreground">O&apos;zgarishlar hali saqlanmagan.</p>}

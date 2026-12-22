@@ -3,23 +3,12 @@
 // Sof funksiyalar (bazasiz): review.service va testlar ishlatadi.
 
 import { BadRequestException } from "@nestjs/common";
-import { cyrillicToLatin, latinToCyrillic } from "../common/translit";
+import { optionsRuMissing, planOptionEdit, type OptionEditItem } from "../common/option-plan";
 import type { QDraft, Texts } from "./types";
 
-/** Tizim ruxsat etgan variantlar soni (QuestionInputDto bilan bir xil). */
-export const MIN_OPTIONS = 2;
-export const MAX_OPTIONS = 6;
-export const OPTION_MAX_LENGTH = 4000;
-
-export type OptionLang = "latn" | "cyrl" | "ru";
-
-export interface OptionEditItem {
-  /** Eski tartibdagi indeks (mavjud variant) yoki null (yangi variant). */
-  from: number | null;
-  text: Texts;
-  /** Admin qaysi tilda yozdi: latn/cyrl — ikkinchi o'zbek yozuvi transliteratsiya qilinadi. */
-  lang?: OptionLang;
-}
+// Variantlar rejasi (validatsiya, uch til, javobni qayta topish) — umumiy: common/option-plan.ts
+// (chiqarilgan biletlar tahriri ham shuni ishlatadi).
+export { MAX_OPTIONS, MIN_OPTIONS, OPTION_MAX_LENGTH, resolveOptionText, type OptionEditItem, type OptionLang } from "../common/option-plan";
 
 export interface OptionEditSummary {
   optionsChanged: boolean;
@@ -31,9 +20,6 @@ export interface OptionEditSummary {
   before: { options: string[]; correctIndex: number | null; correctSource: string | null };
   after: { options: string[]; correctIndex: number | null; correctSource: string | null };
 }
-
-const clean = (s: string | undefined | null) => (s ?? "").replace(/\s+/g, " ").trim();
-const sameTexts = (a: Texts, b: Texts) => a.latn === b.latn && a.cyrl === b.cyrl && a.ru === b.ru;
 
 /** Birinchi admin aralashuvidan oldingi holat (fayl/AI qiymatlari) — kartada "fayldagi javob" uchun. */
 export function snapshotOriginal(d: QDraft): void {
@@ -48,26 +34,6 @@ export function snapshotOriginal(d: QDraft): void {
     aiReason: d.aiReason,
     confidence: d.confidence,
   };
-}
-
-/**
- * Bitta variant matni: admin yozgan tildan qolgan o'zbek yozuvi transliteratsiya qilinadi.
- * O'zbekcha matn o'zgarib, ruschasi o'zgarmagan bo'lsa — eski ruscha eskirgan, bo'sh qoladi ("ruscha yo'q").
- */
-export function resolveOptionText(item: OptionEditItem, base: Texts | null): Texts {
-  const lang = item.lang;
-  let latn = clean(item.text.latn);
-  let cyrl = clean(item.text.cyrl);
-  let ru = clean(item.text.ru);
-  if (lang === "latn") cyrl = latinToCyrillic(latn);
-  else if (lang === "cyrl") latn = cyrillicToLatin(cyrl);
-  else if (!lang) {
-    // Til ko'rsatilmagan: bitta o'zbek yozuvi bo'sh bo'lsa — ikkinchisidan.
-    if (latn && !cyrl) cyrl = latinToCyrillic(latn);
-    if (cyrl && !latn) latn = cyrillicToLatin(cyrl);
-  }
-  if (base && lang !== "ru" && (latn !== base.latn || cyrl !== base.cyrl) && ru === base.ru) ru = "";
-  return { latn, cyrl, ru };
 }
 
 /** Admin to'g'ri javobni tanladi: manba "admin", AI/fayl ogohlantirishlari yopiladi. */
@@ -97,7 +63,7 @@ export function hasAdminOverride(d: QDraft): boolean {
 
 /** Ruscha variantlardan biri bo'sh ("ruscha yo'q"). */
 export function ruMissing(d: Pick<QDraft, "options">): boolean {
-  return d.options.some((o) => !o.ru.trim());
+  return optionsRuMissing(d.options);
 }
 
 /**
@@ -107,73 +73,37 @@ export function ruMissing(d: Pick<QDraft, "options">): boolean {
  * javob yo'q (tasdiqlash bloklanadi).
  */
 export function applyOptionEdit(d: QDraft, items: OptionEditItem[], correctIndex?: number): OptionEditSummary {
-  if (items.length < MIN_OPTIONS) throw new BadRequestException(`Kamida ${MIN_OPTIONS} ta variant qolishi kerak`);
-  if (items.length > MAX_OPTIONS) throw new BadRequestException(`Ko'pi bilan ${MAX_OPTIONS} ta variant`);
-  const froms = items.flatMap((it) => (it.from === null || it.from === undefined ? [] : [it.from]));
-  if (froms.some((f) => !Number.isInteger(f) || f < 0 || f >= d.options.length)) throw new BadRequestException("Variant topilmadi — sahifani yangilab qayta urinib ko'ring");
-  if (new Set(froms).size !== froms.length) throw new BadRequestException("Variant takrorlangan");
-
-  const next = items.map((it, i) => {
-    const base = it.from === null || it.from === undefined ? null : d.options[it.from];
-    const t = resolveOptionText(it, base);
-    if (!t.latn || !t.cyrl) throw new BadRequestException(`${i + 1}-variant matni bo'sh bo'lmasligi kerak`);
-    if (t.latn.length > OPTION_MAX_LENGTH || t.cyrl.length > OPTION_MAX_LENGTH || t.ru.length > OPTION_MAX_LENGTH) throw new BadRequestException(`${i + 1}-variant matni juda uzun`);
-    return t;
-  });
-  const norm = next.map((t) => t.latn.toLowerCase());
-  if (new Set(norm).size !== norm.length) throw new BadRequestException("Ikki variant matni bir xil");
-
+  const plan = planOptionEdit(d.options, d.correctIndex, items, correctIndex);
   const before = { options: d.options.map((o) => o.latn), correctIndex: d.correctIndex, correctSource: d.correctSource };
-  const optionsChanged = next.length !== d.options.length || items.some((it, i) => it.from !== i || !sameTexts(next[i], d.options[i]));
-  const oldCorrect = d.correctIndex;
-  const oldCorrectText = oldCorrect !== null ? d.options[oldCorrect]?.latn ?? null : null;
-  const removed = d.options.map((_, i) => i).filter((i) => !froms.includes(i));
-  const added = items.filter((it) => it.from === null || it.from === undefined).length;
-
-  if (correctIndex !== undefined && (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= next.length)) {
-    throw new BadRequestException("To'g'ri javob variantlar orasida bo'lishi kerak");
-  }
-  if (!optionsChanged && correctIndex === undefined) {
-    return { optionsChanged: false, correctChanged: false, correctRemoved: false, removed: [], added: 0, before, after: before };
-  }
+  if (plan.noop) return { optionsChanged: false, correctChanged: false, correctRemoved: false, removed: [], added: 0, before, after: before };
 
   snapshotOriginal(d);
-  const ruChanged = next.some((t, i) => {
-    const f = items[i].from;
-    return f === null || f === undefined || d.options[f].ru !== t.ru;
-  });
-  d.options = next;
-  let correctRemoved = false;
+  d.options = plan.next;
   if (correctIndex !== undefined) {
     d.correctIndex = correctIndex;
     d.correctSource = "admin";
     d.correctBy = null;
     d.aiDoubt = null;
-  } else if (oldCorrect !== null) {
-    const idx = items.findIndex((it) => it.from === oldCorrect);
-    if (idx >= 0) d.correctIndex = idx;
-    else {
-      d.correctIndex = null;
-      d.correctSource = null;
-      d.correctBy = null;
-      d.aiDoubt = null;
-      correctRemoved = true;
-    }
+  } else if (plan.correctRemoved) {
+    d.correctIndex = null;
+    d.correctSource = null;
+    d.correctBy = null;
+    d.aiDoubt = null;
+  } else {
+    d.correctIndex = plan.correctIndex;
   }
-  if (optionsChanged) {
+  if (plan.optionsChanged) {
     d.optionsEdited = true;
-    if (ruChanged || ruMissing(d)) d.ruNeedsReview = true;
+    if (plan.ruChanged || ruMissing(d)) d.ruNeedsReview = true;
   }
-  const newCorrectText = d.correctIndex !== null ? d.options[d.correctIndex].latn : null;
-  const correctChanged = newCorrectText !== oldCorrectText;
-  if (optionsChanged || correctChanged) markExplanationStale(d);
+  if (plan.optionsChanged || plan.correctChanged) markExplanationStale(d);
   d.edited = true;
   return {
-    optionsChanged,
-    correctChanged,
-    correctRemoved,
-    removed,
-    added,
+    optionsChanged: plan.optionsChanged,
+    correctChanged: plan.correctChanged,
+    correctRemoved: plan.correctRemoved,
+    removed: plan.removed,
+    added: plan.added,
     before,
     after: { options: d.options.map((o) => o.latn), correctIndex: d.correctIndex, correctSource: d.correctSource },
   };

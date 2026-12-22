@@ -137,7 +137,8 @@ describe("WEEKLY_SCHEDULE_START dan oldin", () => {
     process.env.WEEKLY_SCHEDULE_START = START;
     at("2026-12-18T15:00:00"); // juma, boshlanishdan oldin
     const u = await newUser("Oldin");
-    await prisma.topicTestAttempt.create({ data: { userId: u.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100 } });
+    // createdAt aniq: Prisma @default(now()) soxtalashtirilgan vaqtni emas, haqiqiy soatni oladi.
+    await prisma.topicTestAttempt.create({ data: { userId: u.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100, createdAt: T("2026-12-18T14:00:00") } });
     await seedRandom(u.userId, T("2026-12-18T10:00:00"));
     await seedExam(u.userId, "FINISHED", T("2026-12-18T09:00:00"));
     const before = await live(u.userId);
@@ -175,7 +176,7 @@ describe("Shanba 01:00 — exam reset", () => {
     at("2026-12-18T20:00:00");
     u = await newUser("Imtihon");
     e = await newUser("Umar", true);
-    await prisma.topicTestAttempt.create({ data: { userId: u.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100 } });
+    await prisma.topicTestAttempt.create({ data: { userId: u.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100, createdAt: T("2026-12-18T19:30:00") } });
     await seedRandom(u.userId, T("2026-12-18T19:00:00"));
     await seedExam(u.userId, "FINISHED", T("2026-12-18T10:00:00"));
     await seedExam(u.userId, "FAILED", T("2026-12-18T11:00:00"));
@@ -243,7 +244,8 @@ describe("Dushanba 22:00 — daily reset va mavzular qulfi", () => {
       await prisma.topicTestAttempt.create({
         data: { userId: who.userId, topicId: topicIds["day1-topic2"], correct: 10, total: 10, percent: 100, archivedAt: T("2026-12-12T22:00:00"), archiveWeekKey: "week-2026-12-12" },
       });
-      await prisma.topicTestAttempt.create({ data: { userId: who.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100 } });
+      // createdAt aniq (soxtalashtirilgan vaqtga mos): aks holda haqiqiy "hozir" reset chegarasidan keyin qoladi.
+      await prisma.topicTestAttempt.create({ data: { userId: who.userId, topicId: topicIds["day1-topic1"], correct: 10, total: 10, percent: 100, createdAt: T("2026-12-20T11:00:00") } });
       await prisma.lessonProgress.create({
         data: { userId: who.userId, lessonId: "day1-topic1", maxPosition: 100, watchedSeconds: 100, lastPosition: 100, completedAt: T("2026-12-20T10:00:00"), firstCompletedAt: T("2026-12-10T10:00:00") },
       });

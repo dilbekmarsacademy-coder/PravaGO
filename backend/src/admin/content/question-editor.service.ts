@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { OPTION_ORDER } from "../../common/question-content";
+import { archiveOptions } from "../../common/option-archive";
 import { parseCourseSlug } from "../../common/rules";
 import type { AdminUser } from "../admin-request";
 import { AuditService } from "../audit.service";
@@ -239,7 +240,7 @@ export class QuestionEditorService {
   }
 
   /** Savol, variantlar va kalit so'zlarni bitta tranzaksiyada yozadi. */
-  async write(tx: Prisma.TransactionClient, questionId: string, input: QuestionInputDto, data: NormalizedQuestion, extra: Prisma.QuestionUpdateInput = {}): Promise<void> {
+  async write(tx: Prisma.TransactionClient, questionId: string, input: QuestionInputDto, data: NormalizedQuestion, extra: Prisma.QuestionUpdateInput = {}, adminId: string | null = null): Promise<void> {
     const image = await this.imageFields(input);
     const correct = data.options[data.correctIndex].text;
     const { question: qRanges, answer: aRanges, none } = data.keywords;
@@ -263,13 +264,14 @@ export class QuestionEditorService {
       },
     });
 
-    // Variantlar: mavjudlari id bo'yicha yangilanadi, yangilari qo'shiladi, qolganlari o'chiriladi.
+    // Variantlar: mavjudlari id bo'yicha yangilanadi, yangilari qo'shiladi, qolganlari ARXIVLANADI
+    // (yumshoq o'chirish — id eski urinishlarda va auditda qoladi; faqat faol variantlar ko'rinadi).
     const existing = await tx.option.findMany({ where: { questionId }, select: { id: true } });
     const keep = new Set(data.options.flatMap((o) => (o.id ? [o.id] : [])));
     for (const id of keep) {
       if (!existing.some((e) => e.id === id)) throw new BadRequestException("Variant bu savolga tegishli emas");
     }
-    await tx.option.deleteMany({ where: { questionId, id: { notIn: [...keep] } } });
+    await archiveOptions(tx, questionId, existing.map((e) => e.id).filter((id) => !keep.has(id)), adminId);
     // UNIQUE(questionId, order) — avval vaqtinchalik manfiy tartib.
     for (const [i, id] of [...keep].entries()) await tx.option.update({ where: { id }, data: { order: -1000 - i } });
     for (const [i, o] of data.options.entries()) {
@@ -335,7 +337,7 @@ export class QuestionEditorService {
     assertKeywordsPresent(data);
     const before = toEditable(current);
     await this.prisma.$transaction(async (tx) => {
-      await this.write(tx, id, input, data);
+      await this.write(tx, id, input, data, {}, admin.id);
     });
     const after = await this.get(id);
     await this.audit.log(admin, ip, { action: "question.updated", entityType: "question", entityId: id, before, after });

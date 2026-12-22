@@ -4,12 +4,12 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, FolderIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EyeIcon, FolderIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/admin/api";
 import type { Collection, TestGroup } from "@/lib/admin/collections";
 import { latinToCyrillic } from "@/lib/i18n/translit";
 import { Badge } from "@/components/shared/Badge";
-import { Button } from "@/components/shared/Button";
+import { Button, buttonClasses } from "@/components/shared/Button";
 import { showToast } from "@/components/shared/Toast";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { EmptyState, ErrorBlock, Field, LoadingBlock, Panel, Select, TextInput } from "@/components/admin/ui";
@@ -279,6 +279,9 @@ function GroupCard({
               </Link>
               <Badge>{c.questionCount} savol</Badge>
               {c.published ? <Badge tone="success">nashr qilingan</Badge> : <Badge tone="muted">qoralama</Badge>}
+              <Link href={`/admin/new-tests/${c.id}/review`} className={buttonClasses({ size: "sm", variant: "secondary" })} data-testid="ticket-review-link">
+                <EyeIcon className="size-4" /> Ko&apos;rib chiqish
+              </Link>
               {groups.length > 1 && (
                 <Select value={group.id} onChange={(e) => moveToGroup(c, e.target.value)} aria-label="Boshqa to'plamga ko'chirish" className="h-9 w-auto max-w-48 text-xs">
                   {groups.map((g) => (

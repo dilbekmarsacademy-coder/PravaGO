@@ -293,7 +293,8 @@ export class RandomTestsService {
     });
     if (!row) throw new NotFoundException({ statusCode: 404, code: "RANDOM_TEST_NOT_FOUND", message: "Savol topilmadi" });
     if (row.selectedOptionId !== null) throw conflict("RANDOM_TEST_ALREADY_ANSWERED", "Bu savolga javob berilgan");
-    const option = row.question.options.find((o) => o.id === optionId);
+    // Urinish boshlanganda ko'rsatilgan, keyin admin arxivlagan variant — 400 emas, "xato".
+    const option = row.question.options.find((o) => o.id === optionId) ?? (row.optionOrder.includes(optionId) ? { id: optionId, isCorrect: false } : null);
     if (!option) throw new BadRequestException("Variant ushbu savolga tegishli emas");
 
     const answeredAt = new Date();

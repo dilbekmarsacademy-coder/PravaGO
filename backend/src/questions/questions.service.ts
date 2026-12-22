@@ -33,7 +33,11 @@ export class QuestionsService {
     // Testga kirish huquqi bo'lmasa, javob ham tekshirilmaydi (video sharti va h.k.).
     await this.lessons.assertTopicUnlocked(question.topic.slug, userId, { allowEverCompleted: true });
 
-    const submittedOption = question.options.find((o) => o.id === optionId);
+    // Test ochiq turganda admin variantni arxivlagan bo'lishi mumkin: bunday javob 400 emas,
+    // "xato" deb tekshiriladi (arxivdagi variant hech qachon to'g'ri emas).
+    const submittedOption =
+      question.options.find((o) => o.id === optionId) ??
+      (await this.prisma.option.findFirst({ where: { id: optionId, questionId: question.id, archivedAt: { not: null } }, select: { id: true, isCorrect: true } }));
     if (!submittedOption) {
       throw new BadRequestException(`Variant ushbu savolga tegishli emas: ${optionId}`);
     }

@@ -99,6 +99,12 @@ model Option {
   textRu     String?
   isCorrect  Boolean  @default(false)
   createdAt  DateTime @default(now())
+  /// Yumshoq o'chirish (arxiv): o'quvchiga va admin ro'yxatlariga chiqmaydi — PrismaService'dagi
+  /// markaziy filtr (src/prisma/active-options.extension.ts). Id saqlanadi: eski urinishlardagi
+  /// optionOrder/selectedOptionId va audit tarixi buzilmaydi. Arxivda `order` manfiy (UNIQUE bo'shaydi).
+  archivedAt   DateTime? @db.Timestamptz(3)
+  /// Kim arxivlagan (Admin.id).
+  archivedById String?   @db.VarChar(64)
 
   @@unique([questionId, order])
 }
