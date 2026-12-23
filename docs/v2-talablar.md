@@ -157,6 +157,27 @@ Umumiy qoidalar:
     - **Obunasiz**: kabinet ochiladi (sevimlilar, biletlar ro'yxati, profil, obuna sahifasi); pullik bo'limlar qulf bilan,
       bosilsa "Bu bo'lim uchun obuna kerak" oynasi. `/tolov` ga majburan yuborilmaydi.
 
+## Qarorlar (4-bosqich, 2026-12-23)
+- **Trenirovka**: kalit so'zlar bosqichi yo'q — savol darhol ochiladi. 7 kunlik kursda kalit so'zlar bosqichi saqlanadi.
+- **`staging:copy-content --apply`**: staging bazasidagi kontentni almashtiradi va staging'dagi natijalarni
+  (urinishlar, saqlanganlar) o'chirishi mumkin. Production'ga tegmaydi.
+- **Staging cron'lari** qoladi. Haftalik reset o'z sozlamasi (jadval boshlanish sanasi) bo'lmasa hech narsa qilmaydi.
+- **Imtihon topshirish** (`/kabinet/imtihon-topshirish`):
+  - savollar faqat chiqarilgan biletlar guruhidan, matn/variant/rasm bo'yicha takrorsiz, tasodifiy;
+    boshlanganda savol, variantlar, izoh va to'g'ri javob nusxalanadi — keyingi tahrir natijani o'zgartirmaydi;
+  - admin sozlamasi (`/admin/mock-exam`): savollar soni (30), vaqt (30 daqiqa), bepul urinishlar (1), o'tish chegarasi (27);
+    o'zgarish faqat yangi urinishlarga qo'llanadi va tarixga yoziladi;
+  - obunasizga bepul urinish soni bo'yicha, keyin "obuna kerak" oynasi; obunachi va kirishi ochiq markaz o'quvchisi — cheksiz;
+  - bitta faol urinish (bazada qisman unique indeks) — ikki marta bosish yoki ikkinchi qurilma 409 oladi va o'sha urinishga o'tadi;
+  - vaqt serverda; muddat o'tgach urinish o'zi yakunlanadi, kechikkan javob 409 `MOCK_EXAM_TIME_UP`;
+  - imtihon davomida to'g'ri javob, izoh va kalit so'z API'dan qaytmaydi; tahlilda to'g'ri javob hammaga, izoh faqat obunachiga;
+  - "Testni yakunlash" — javobsizlar xato hisoblanadi;
+  - ekran: telefon va qisqa ID bilan xira suv belgisi, nusxalash/o'ng tugma/chop etish yopiq, sahifadan chiqilganda savol xiralashadi.
+    Skrinshotdan to'liq himoya va'da qilinmaydi.
+- **Mening natijalarim / Mening xato savollarim**: faqat yakunlangan imtihonlardan. Xato savollar — xato va javobsiz,
+  bir savol bir marta (eng oxirgi urinish). Haftalik, foydalanuvchi va to'liq reset bu jadvallarga tegmaydi.
+- **Bosh sahifa**: haqiqiy bo'lmagan namuna sharhlar olib tashlandi; sharhlar faqat haqiqiy o'quvchilardan qo'shiladi.
+
 ## Ish tartibi (mijoz shartlari)
 - Hozircha faqat tahlil va hujjat; kod yozish tasdiqdan keyin.
 - Deploy, push, migratsiya, production bazaga yozish — faqat alohida yozma tasdiq bilan.

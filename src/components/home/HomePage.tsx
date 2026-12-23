@@ -9,7 +9,6 @@ import CategorySection from "@/components/home/CategorySection";
 import HowItWorks from "@/components/home/HowItWorks";
 import ProductPreview from "@/components/home/ProductPreview";
 import Pricing from "@/components/home/Pricing";
-import Testimonials from "@/components/home/Testimonials";
 import FinalCta from "@/components/home/FinalCta";
 import AuthModal, { type AuthMode } from "@/components/auth/AuthModal";
 import { hasSessionToken, takeKickReason, type KickReason } from "@/lib/api/session";
@@ -18,7 +17,6 @@ import { showToast } from "@/components/shared/Toast";
 import { TRANSFER_FAILED_KEY } from "@/components/transfer/TransferView";
 import { useLocale } from "@/lib/i18n/useLocale";
 import type { ExamStatus } from "@/components/home/types";
-import { SHOW_TESTIMONIALS } from "@/config/features";
 
 /** `footer` — server komponent (SiteFooter: rekvizitlar serverda tekshiriladi). */
 export default function HomePage({ footer }: { footer: ReactNode }) {
@@ -105,8 +103,6 @@ export default function HomePage({ footer }: { footer: ReactNode }) {
         <HowItWorks />
         <ProductPreview onStart={start} />
         <Pricing onStart={start} />
-        {/* Namuna fikrlar yopiq — haqiqiy sharhlar kelganda NEXT_PUBLIC_SHOW_TESTIMONIALS=true. */}
-        {SHOW_TESTIMONIALS && <Testimonials />}
         <FinalCta onStart={start} />
       </main>
       {footer}

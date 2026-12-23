@@ -34,16 +34,16 @@ export const uzLatn: Dictionary = {
     badge: "Revolyutsion haydovchilik platformasi",
     badgeShort: "Haydovchilik platformasi",
     titlePre: "Prava imtihonini ",
-    // U+2011 — bo'linmaydigan defis: "1‑urinishdayoq" bir qatorda qoladi.
-    titleHighlight: "1\u2011urinishdayoq",
-    titlePost: " topshiring!",
+    // U+2011 — bo'linmaydigan defis: "1‑urinishda" bir qatorda qoladi.
+    titleHighlight: "1\u2011urinishda",
+    titlePost: " topshirishga tayyorlaning!",
     subtitle: (c: ContentCounts | null) =>
       c
         ? `${num(c.tickets)} ta bilet, ${num(c.totalQuestions)} ta interaktiv savol va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.`
         : "Imtihon biletlari, interaktiv savollar va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.",
     ctaPrimary: "Tayyorlanishni boshlash",
     ctaSecondary: "Qanday ishlashini ko'rish",
-    note: "Ro'yxatdan o'tish 1 daqiqadan kam vaqt oladi",
+    note: "Ro'yxatdan o'tish oson va tez",
   },
 
   trustStats: {
@@ -107,7 +107,7 @@ export const uzLatn: Dictionary = {
     kun: "kun",
     bugungiVazifa: "Bugungi vazifa",
     vazifaTitle: "5-mavzu: Chorrahalarda harakatlanish",
-    vazifaDesc: "Video dars + 20 savollik test",
+    vazifaDesc: "Video dars + mavzu testi",
     bilet: "Bilet",
     oxirgiNatija: "Oxirgi natija",
     namuna: "namuna",
@@ -128,27 +128,6 @@ export const uzLatn: Dictionary = {
     plans: TARIFFS.map((t) => ({ name: t.name, desc: t.summary, inherits: inheritsLabel(t), features: t.features })),
   },
 
-  testimonials: {
-    eyebrow: "Fikrlar",
-    heading: "Bizning o'quvchilarimiz nima deydi",
-    reviews: [
-      {
-        name: "Jasur Rahimov",
-        role: "1-urinishda topshirdi",
-        text: "Barcha biletlarni tizimli o'rganib, imtihonni birinchi urinishdayoq muvaffaqiyatli topshirdim. Xatolar ustida ishlash bo'limi juda yordam berdi.",
-      },
-      {
-        name: "Madina Yusupova",
-        role: "Premium tarif",
-        text: "Video darslar tufayli chorrahalardagi qoidalarni oxiri tushunib yetdim. 7 kunlik dastur juda qulay tuzilgan.",
-      },
-      {
-        name: "Aziz Karimov",
-        role: "Standart tarif",
-        text: "Avvalgi urinishda yiqilgan edim, bu safar mavzular bo'yicha testlarni qayta-qayta ishlab, ishonch bilan topshirdim.",
-      },
-    ],
-  },
 
   finalCta: {
     heading: "Bugundan boshlab, tizimli tayyorlaning",

@@ -111,12 +111,6 @@ export interface Dictionary {
     }[];
   };
 
-  testimonials: {
-    eyebrow: string;
-    heading: string;
-    reviews: { name: string; role: string; text: string }[];
-  };
-
   finalCta: {
     heading: string;
     desc: (counts: ContentCounts | null) => string;
