@@ -110,7 +110,7 @@ export const uzLatn: Dictionary = {
   pricing: {
     eyebrow: "Tariflar",
     heading: "O'zingizga mos rejani tanlang",
-    desc: "Standart — testlar bilan mustaqil tayyorgarlik; Premium va Mentor — videodarslar, kurator va ustoz bilan imtihondan o'tguncha.",
+    desc: "Standart — testlar bilan mustaqil tayyorgarlik; Premium — videodarslar bilan to'liq kurs, Mentor — qo'shimcha ustoz bilan jonli dars; imtihondan o'tguncha.",
     somLabel: "so'm",
     ommabop: "Mashhur",
     tanlash: "Tanlash",

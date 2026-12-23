@@ -62,12 +62,12 @@ const LIST: Tariff[] = [
     id: "premium",
     order: 2,
     name: "Premium",
-    summary: "Videodarslar va shaxsiy kurator bilan to'liq kurs",
+    summary: "Videodarslar bilan to'liq kurs",
     // TODO(admin): imtihondan o'tgach administrator akkauntni yopadi — backend amali keyingi bosqichda.
     accessMode: "until_passed",
     options: [{ price: 300_000, durationDays: null, label: UNTIL_PASSED_LABEL }],
     inherits: ["standart"],
-    features: ["Barcha testlar", "Videodarslar", "Qoidalarni oson tushuntirish", "Testlarning videotahlili", "Shaxsiy kurator"],
+    features: ["Barcha testlar", "Videodarslar", "Qoidalarni oson tushuntirish"],
     popular: true,
   },
   {

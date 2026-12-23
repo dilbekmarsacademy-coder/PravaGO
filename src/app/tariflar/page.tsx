@@ -46,7 +46,7 @@ export default function TariffsPage() {
     <PublicPage
       eyebrow="Tariflar"
       title={TITLE}
-      lead="Standart — testlar bilan mustaqil tayyorgarlik. Premium va Mentor — videodarslar, shaxsiy kurator va ustoz bilan, haydovchilik imtihonidan oʻtguningizcha."
+      lead="Standart — testlar bilan mustaqil tayyorgarlik. Premium — videodarslar bilan toʻliq kurs, Mentor — qoʻshimcha ustoz bilan jonli dars; ikkalasi haydovchilik imtihonidan oʻtguningizcha."
       jsonLd={jsonLd}
     >
       <div>
