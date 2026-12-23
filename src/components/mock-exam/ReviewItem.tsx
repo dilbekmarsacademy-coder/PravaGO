@@ -62,12 +62,12 @@ export function ReviewItem({ item, meta }: { item: MockExamReviewItem; meta?: st
           <p className="text-xs font-semibold text-muted-foreground">{L.explanation}</p>
           <p className="mt-0.5 whitespace-pre-line">{localize(item.explanation, locale)}</p>
         </div>
-      ) : (
+      ) : item.explanationLocked ? (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="review-explanation-locked">
           <LockIcon className="size-3.5" aria-hidden />
           {L.explanationLocked}
         </p>
-      )}
+      ) : null}
     </article>
   );
 }

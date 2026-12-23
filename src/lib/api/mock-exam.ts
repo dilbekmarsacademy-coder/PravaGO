@@ -69,6 +69,8 @@ export interface MockExamReviewItem {
   result: "correct" | "wrong" | "unanswered";
   /** Faqat obunachilarga. */
   explanation: LocalizedText | null;
+  /** Izoh bor, lekin obunasiz — yopiq. */
+  explanationLocked: boolean;
 }
 
 export interface MockExamResults {

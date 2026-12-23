@@ -221,6 +221,7 @@ describe("imtihon topshirish", () => {
     expect((await http().post("/mock-exam").set(auth.free).expect(403)).body.code).toBe("MOCK_EXAM_SUBSCRIPTION_REQUIRED");
     const review = (await http().get(`/mock-exam/${s.id}/review`).set(auth.free).expect(200)).body as { items: { explanation: unknown; correctOptionId: string }[] };
     expect(review.items.every((i) => i.explanation === null && i.correctOptionId)).toBe(true);
+    expect(review.items.every((i) => (i as unknown as { explanationLocked: boolean }).explanationLocked)).toBe(true);
     // Admin bepul urinishlarni oshirsa — yana boshlay oladi.
     await setSettings(N, 30, 2);
     const s2 = (await http().post("/mock-exam").set(auth.free).expect(201)).body as State;

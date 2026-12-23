@@ -128,7 +128,7 @@ describe("saqlash va o'chirish", () => {
     expect(first.body).toMatchObject({ questionId: questionsA[0].id, topicSlug: TOPIC_A, sourceMode: "practice" });
 
     const count = await request(app.getHttpServer()).get("/saved/count").set(auth).expect(200);
-    expect(count.body).toEqual({ total: 1, limit: SAVED_LIMIT, byTopic: [{ topicSlug: TOPIC_A, count: 1 }] });
+    expect(count.body).toEqual({ total: 1, limit: SAVED_LIMIT, byTopic: [{ topicSlug: TOPIC_A, title: { uz: TOPIC_A }, count: 1 }] });
   });
 
   it("parallel ikki so'rov — bitta yozuv", async () => {
@@ -289,8 +289,8 @@ describe("ro'yxat: pagination, filtr, qidiruv", () => {
 
     const count = await request(server).get("/saved/count").set(auth);
     expect(count.body.byTopic).toEqual([
-      { topicSlug: TOPIC_A, count: 2 },
-      { topicSlug: TOPIC_B, count: 1 },
+      { topicSlug: TOPIC_A, title: { uz: TOPIC_A }, count: 2 },
+      { topicSlug: TOPIC_B, title: { uz: TOPIC_B }, count: 1 },
     ]);
   });
 });

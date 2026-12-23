@@ -75,6 +75,8 @@ export interface MockExamReviewItemDto {
   result: "correct" | "wrong" | "unanswered";
   /** Faqat obunachilarga (obunasizda null). */
   explanation: LocalizedTextDto | null;
+  /** Izoh bor, lekin obunasiz — yopiq ("obuna bilan ochiladi"). */
+  explanationLocked: boolean;
 }
 
 function conflict(code: string, message: string, extra: Record<string, unknown> = {}): ConflictException {
@@ -333,6 +335,7 @@ export class MockExamService {
       correctOptionId: r.correctOptionId,
       result: r.selectedOptionId === null ? "unanswered" : r.correct ? "correct" : "wrong",
       explanation: unlimited ? explanation : null,
+      explanationLocked: !unlimited && explanation !== null,
     };
   }
 
