@@ -1,3 +1,4 @@
+import type { ContentCounts } from "@/lib/content-stats";
 import type { ExamStatus } from "@/components/home/types";
 
 export type Locale = "uz-latn" | "uz-cyrl" | "ru";
@@ -34,16 +35,23 @@ export interface Dictionary {
 
   hero: {
     badge: string;
+    /** Telefonda (tor ekran) — bir qatorga sig'adigan qisqa yorliq. */
+    badgeShort: string;
     titlePre: string;
     titleHighlight: string;
     titlePost: string;
-    subtitle: string;
+    /** Sonlar — haqiqiy chiqarilgan biletlar/savollar; null — sonsiz matn. */
+    subtitle: (counts: ContentCounts | null) => string;
     ctaPrimary: string;
     ctaSecondary: string;
     note: string;
   };
 
   trustStats: {
+    /** Haqiqiy sonlar bilan (son olinmasa bu ikki karta ko'rsatilmaydi). */
+    tickets: { unit: string; desc: string };
+    questions: { unit: string; desc: string };
+    /** Songa bog'liq bo'lmagan kartalar. */
     items: { value: string; unit: string; desc: string }[];
   };
 
@@ -64,7 +72,7 @@ export interface Dictionary {
     eyebrow: string;
     heading: string;
     desc: string;
-    checklist: string[];
+    checklist: (counts: ContentCounts | null) => string[];
     cta: string;
     shaxsiyKabinet: string;
     online: string;
@@ -111,7 +119,7 @@ export interface Dictionary {
 
   finalCta: {
     heading: string;
-    desc: string;
+    desc: (counts: ContentCounts | null) => string;
     cta: string;
   };
 
@@ -632,6 +640,58 @@ export interface Dictionary {
   };
 
   /** Telefon + parol bilan kirish oynasi (v2): kirish, ro'yxatdan o'tish, parolni tiklash. */
+  /** v2 kabinet: qobiq (menyu), bosh ekran, biletlar, trenirovka, obuna, profil. */
+  kv2: {
+    nav: {
+      home: string; course: string; training: string; random: string; tickets: string; saved: string;
+      finalExam: string; certificates: string; subscription: string; profile: string;
+      groupLearn: string; groupAccount: string;
+      menu: string; closeMenu: string; soon: string;
+      upcoming: { exam: string; results: string; mistakes: string; rules: string; examQuestions: string; referral: string; battle: string };
+    };
+    bottom: { language: string; theme: string; light: string; dark: string; logout: string };
+    tier: { none: string; standart: string; premium: string; mentor: string; center: string };
+    home: {
+      hello: (name: string) => string;
+      subtitle: string;
+      qaGroup: string; qaGroupDesc: string;
+      buy: string; buyDesc: string;
+      apps: string; appsDesc: string; notLaunched: string;
+      counters: { saved: string; mistakes: string; total: string };
+      testSection: string;
+      training: string; trainingDesc: string;
+      random: string; randomDesc: string;
+      tickets: string; ticketsDesc: string;
+      saved: string; savedDesc: string;
+      locked: string;
+      course: string; courseDesc: string; courseOpen: string;
+    };
+    gate: { title: string; desc: string; premiumTitle: string; premiumDesc: string; toTariffs: string; close: string };
+    tickets: { title: string; desc: string; empty: string; questions: (n: number) => string; passed: string; best: (p: number) => string; open: string; loadError: string; retry: string };
+    training: { title: string; desc: string; day: (n: number) => string; needsVideo: string; toLesson: string; start: string; empty: string; videoFree: string };
+    subscription: {
+      title: string; desc: string; tariffs: string; current: string; expires: (date: string) => string; unlimited: string;
+      history: string; historyEmpty: string; historyError: string;
+      cols: { date: string; method: string; amount: string; status: string };
+      methods: { payme: string; click: string; manual: string };
+      statuses: { paid: string; pending: string; cancelled: string };
+      sum: (amount: string) => string;
+      support: string; supportDesc: string; supportCta: string;
+      qa: string; qaDesc: string; qaCta: string;
+    };
+    profile: {
+      title: string; desc: string; readOnly: string;
+      firstName: string; lastName: string; phone: string; examStatus: string; subscription: string; expires: string;
+      unlimited: string; none: string;
+      statuses: { active: string; expired: string; none: string; center: string };
+      sessions: string; sessionsDesc: string; thisDevice: string; lastSeen: (date: string) => string; revoke: string; revoked: string; revokeError: string;
+      password: string; passwordDesc: string; current: string; next: string; confirm: string; save: string; saving: string;
+      changed: (n: number) => string; noPassword: string;
+      errors: { currentInvalid: string; mismatch: string; weak: string; same: string; rateLimited: string; generic: string; required: string };
+      loadError: string;
+    };
+  };
+
   auth: {
     login: string;
     start: string;
@@ -678,6 +738,8 @@ export interface Dictionary {
     botRegister: string;
     forgotTitle: string;
     forgotDesc: string;
+    /** Bot o'chiq bo'lsa — faqat admin. */
+    forgotDescAdminOnly: string;
     forgotBotDesc: string;
     contactAdmin: string;
     telegramReset: string;
@@ -690,6 +752,10 @@ export interface Dictionary {
     kickedInactive: string;
     errPhoneIncomplete: string;
     errPasswordRequired: string;
+    /** Bo'sh maydon. */
+    errFirstNameEmpty: string;
+    errLastNameEmpty: string;
+    /** Noto'g'ri belgi yozilganda. */
     errFirstName: string;
     errLastName: string;
     errPasswordWeak: string;

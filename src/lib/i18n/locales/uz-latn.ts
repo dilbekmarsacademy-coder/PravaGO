@@ -1,5 +1,6 @@
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
+import type { ContentCounts } from "@/lib/content-stats";
 import { TARIFFS, UNTIL_PASSED_LABEL, inheritsLabel } from "@/config/tariffs";
 
 const num = (value: number) => formatNumber(value, "uz-latn");
@@ -31,20 +32,24 @@ export const uzLatn: Dictionary = {
 
   hero: {
     badge: "Revolyutsion haydovchilik platformasi",
+    badgeShort: "Haydovchilik platformasi",
     titlePre: "Prava imtihonini ",
-    titleHighlight: "1-urinishdayoq",
+    // U+2011 — bo'linmaydigan defis: "1‑urinishdayoq" bir qatorda qoladi.
+    titleHighlight: "1\u2011urinishdayoq",
     titlePost: " topshiring!",
-    subtitle:
-      "63 ta bilet, 1 260 ta interaktiv savol va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.",
+    subtitle: (c: ContentCounts | null) =>
+      c
+        ? `${num(c.tickets)} ta bilet, ${num(c.ticketQuestions)} ta interaktiv savol va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.`
+        : "Imtihon biletlari, interaktiv savollar va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.",
     ctaPrimary: "Tayyorlanishni boshlash",
     ctaSecondary: "Qanday ishlashini ko'rish",
     note: "Ro'yxatdan o'tish 1 daqiqadan kam vaqt oladi",
   },
 
   trustStats: {
+    tickets: { unit: "BILET", desc: "Saytdagi chiqarilgan biletlar" },
+    questions: { unit: "SAVOL", desc: "YHXBB imtihon savollari asosida" },
     items: [
-      { value: "63", unit: "BILET", desc: "To'liq yangilangan bazasi" },
-      { value: "1 260", unit: "SAVOL", desc: "YHXBB imtihon savollari asosida" },
       { value: "6+1", unit: "KUN", desc: "Bosqichma-bosqich tezlashtirilgan tizim" },
       { value: "98%", unit: "O'TISH TALABI", desc: "Keyingi bosqichga o'tish uchun kerakli natija" },
     ],
@@ -58,7 +63,7 @@ export const uzLatn: Dictionary = {
     },
     {
       value: "failed-before",
-      title: "Oldin imtihondan yiqilganman",
+      title: "Oldin imtihon topshirganman",
       desc: "Qayta tayyorlanmoqchiman.",
     },
     {
@@ -89,9 +94,9 @@ export const uzLatn: Dictionary = {
     eyebrow: "Platforma",
     heading: "Hamma narsa bir joyda",
     desc: "Video darsdan tortib yakuniy ichki imtihongacha — butun tayyorgarlik jarayoni bitta shaxsiy kabinetda, aniq bosqichlar bilan boshqariladi.",
-    checklist: [
+    checklist: (c: ContentCounts | null) => [
       "Mavzuli video darslar",
-      "YHXBB savollari asosida 1 260 ta savol",
+      c ? `YHXBB savollari asosida ${num(c.ticketQuestions)} ta savol` : "YHXBB savollari asosidagi savollar",
       "Avtomatik natija nazorati",
       "Qayta ishlash imkoniyati",
       "Yakuniy ichki imtihon",
@@ -130,7 +135,7 @@ export const uzLatn: Dictionary = {
       {
         name: "Jasur Rahimov",
         role: "1-urinishda topshirdi",
-        text: "63 ta biletni tizimli o'rganib, imtihonni birinchi urinishdayoq muvaffaqiyatli topshirdim. Xatolar ustida ishlash bo'limi juda yordam berdi.",
+        text: "Barcha biletlarni tizimli o'rganib, imtihonni birinchi urinishdayoq muvaffaqiyatli topshirdim. Xatolar ustida ishlash bo'limi juda yordam berdi.",
       },
       {
         name: "Madina Yusupova",
@@ -147,7 +152,8 @@ export const uzLatn: Dictionary = {
 
   finalCta: {
     heading: "Bugundan boshlab, tizimli tayyorlaning",
-    desc: "63 ta bilet, 1 260 ta savol va 7 kunlik nazorat dasturi — hoziroq ro'yxatdan o'ting va tayyorgarlikni bugun boshlang.",
+    desc: (c: ContentCounts | null) =>
+      `${c ? `${num(c.tickets)} ta bilet, ${num(c.ticketQuestions)} ta savol` : "Imtihon biletlari, savollar"} va 7 kunlik nazorat dasturi — hoziroq ro'yxatdan o'ting va tayyorgarlikni bugun boshlang.`,
     cta: "Tayyorlanishni boshlash",
   },
 
@@ -244,7 +250,7 @@ export const uzLatn: Dictionary = {
       menu: "Menyu",
       category: {
         "first-time": "Birinchi marta",
-        "failed-before": "Ilgari yiqilgan",
+        "failed-before": "Ilgari topshirgan",
         "license-revoked": "Pravasi bekor qilingan",
       },
     },
@@ -659,6 +665,63 @@ export const uzLatn: Dictionary = {
     },
   },
   /** Telefon + parol bilan kirish oynasi (v2): kirish, ro'yxatdan o'tish, parolni tiklash. */
+  kv2: {
+    nav: {
+      home: "Bosh sahifa", course: "7 kunlik kurs", training: "Mavzu bo'yicha trenirovka", random: "Random test", tickets: "Biletlar", saved: "Sevimli savollar",
+      finalExam: "Yakuniy imtihon", certificates: "Sertifikatlar", subscription: "Obuna sotib olish", profile: "Profil",
+      groupLearn: "O'qish", groupAccount: "Hisob",
+      menu: "Menyu", closeMenu: "Menyuni yopish", soon: "Tez orada",
+      upcoming: { exam: "Imtihon", results: "Natijalar", mistakes: "Xatolar", rules: "Qoidalar", examQuestions: "Imtihonda tushgan savol", referral: "Do'stni taklif qilish", battle: "Bilimlar jangi" },
+    },
+    bottom: { language: "Til", theme: "Rejim", light: "Kun", dark: "Tun", logout: "Chiqish" },
+    tier: { none: "Obunasiz", standart: "Standart", premium: "Premium", mentor: "Mentor", center: "Markaz o'quvchisi" },
+    home: {
+      hello: (name) => `Salom, ${name}!`,
+      subtitle: "Bugun nimadan boshlaymiz?",
+      qaGroup: "Savol-javob guruhi", qaGroupDesc: "Savollaringizni yozing — mutaxassis va o'quvchilar javob beradi",
+      buy: "Obuna sotib olish", buyDesc: "Tariflar: testlar, biletlar va videodarslar",
+      apps: "Ilovalar", appsDesc: "Telefon va kompyuter uchun", notLaunched: "Hozircha ishga tushmagan",
+      counters: { saved: "Sevimli savollar", mistakes: "Xato savollar", total: "Saytdagi savollar" },
+      testSection: "Mavzu bo'yicha bilimimni sinash",
+      training: "Mavzu bo'yicha trenirovka", trainingDesc: "Har bir mavzu testi alohida",
+      random: "Random test", randomDesc: "Barcha mavzulardan aralash savollar",
+      tickets: "Biletlar", ticketsDesc: "Imtihon biletlari bo'yicha mashq",
+      saved: "Sevimli savollar", savedDesc: "Saqlab qo'ygan savollaringiz",
+      locked: "Obuna kerak",
+      course: "7 kunlik kurs", courseDesc: "Video darslar, kalit so'zlar, testlar va yakuniy imtihon", courseOpen: "Kursni ochish",
+    },
+    gate: {
+      title: "Bu bo'lim uchun obuna kerak",
+      desc: "Testlar, biletlar va random test obuna bilan ochiladi. Tarifni tanlang — to'lovdan keyin darhol ishlaydi.",
+      premiumTitle: "Bu bo'lim Premium tarifida",
+      premiumDesc: "Videodarslar Premium va Mentor tariflarida. Standart tarifda testlar va biletlar ochiq.",
+      toTariffs: "Tariflarga o'tish", close: "Yopish",
+    },
+    tickets: { title: "Biletlar", desc: "Imtihon biletlari — har birida haqiqiy imtihon savollari.", empty: "Hozircha chiqarilgan bilet yo'q.", questions: (n) => `${n} ta savol`, passed: "O'tilgan", best: (p) => `Eng yaxshi: ${p}%`, open: "Boshlash", loadError: "Biletlarni yuklab bo'lmadi.", retry: "Qayta urinish" },
+    training: { title: "Mavzu bo'yicha trenirovka", desc: "Istalgan mavzu testini alohida ishlang — kun tartibi kutilmaydi.", day: (n) => `${n}-kun`, needsVideo: "Avval videodarsni ko'ring", toLesson: "Darsga o'tish", start: "Testni boshlash", empty: "Hozircha test yo'q.", videoFree: "Tarifingizda testlar video shartisiz ochiq." },
+    subscription: {
+      title: "Obuna sotib olish", desc: "Tarifni tanlang, to'lovlaringizni kuzating va biz bilan bog'laning.", tariffs: "Tariflar", current: "Joriy holat", expires: (d) => `${d} gacha`, unlimited: "Muddatsiz",
+      history: "To'lov tarixi", historyEmpty: "Hozircha to'lov yo'q.", historyError: "To'lov tarixini yuklab bo'lmadi.",
+      cols: { date: "Sana", method: "Usul", amount: "Summa", status: "Holat" },
+      methods: { payme: "Payme", click: "Click", manual: "Administrator orqali" },
+      statuses: { paid: "To'langan", pending: "Kutilmoqda", cancelled: "Bekor qilingan" },
+      sum: (a) => `${a} so'm`,
+      support: "Taklif va murojaat", supportDesc: "Taklif, shikoyat yoki to'lov bo'yicha savol — adminga Telegram'da yozing.", supportCta: "Adminga yozish",
+      qa: "Savol-javob guruhi", qaDesc: "Qoidalar va testlar bo'yicha savollar uchun umumiy guruh.", qaCta: "Guruhga qo'shilish",
+    },
+    profile: {
+      title: "Profil", desc: "Shaxsiy ma'lumotlar va xavfsizlik.", readOnly: "Ma'lumotlarni o'zgartirish uchun adminga murojaat qiling.",
+      firstName: "Ism", lastName: "Familiya", phone: "Telefon", examStatus: "Imtihon holati", subscription: "Obuna", expires: "Tugash sanasi",
+      unlimited: "Muddatsiz", none: "—",
+      statuses: { active: "Faol", expired: "Muddati tugagan", none: "Obuna yo'q", center: "O'quv markazi orqali" },
+      sessions: "Faol seanslar", sessionsDesc: "Akkauntingizga kirilgan qurilmalar.", thisDevice: "Shu qurilma", lastSeen: (d) => `Oxirgi faollik: ${d}`, revoke: "Seansni yopish", revoked: "Seans yopildi", revokeError: "Seansni yopib bo'lmadi",
+      password: "Parolni almashtirish", passwordDesc: "Yangi parol saqlangach, boshqa qurilmalardagi seanslar yopiladi.", current: "Joriy parol", next: "Yangi parol", confirm: "Yangi parolni takrorlang", save: "Parolni saqlash", saving: "Saqlanmoqda…",
+      changed: (n) => (n > 0 ? `Parol almashtirildi. Boshqa ${n} ta seans yopildi.` : "Parol almashtirildi."), noPassword: "Akkauntingizda parol yo'q. Vaqtinchalik parol uchun adminga murojaat qiling.",
+      errors: { currentInvalid: "Joriy parol noto'g'ri", mismatch: "Parollar mos kelmadi", weak: "Yangi parol talablarga javob bermaydi", same: "Yangi parol eskisidan farq qilishi kerak", rateLimited: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.", generic: "Parolni saqlab bo'lmadi. Qayta urinib ko'ring.", required: "Maydonni to'ldiring" },
+      loadError: "Profilni yuklab bo'lmadi.",
+    },
+  },
+
   auth: {
     login: "Kirish",
     start: "Boshlash",
@@ -704,8 +767,9 @@ export const uzLatn: Dictionary = {
     toLogin: "Kirish",
     botRegister: "Telegram bot orqali oson ro'yxatdan o'ting",
     forgotTitle: "Parolni tiklash",
-    forgotDesc: "Parolni sayt orqali tiklab bo'lmaydi. Admin bilan bog'laning — u shaxsingizni tekshirib, vaqtinchalik parol beradi.",
-    forgotBotDesc: "Yoki Telegram bot orqali o'zingiz tiklang.",
+    forgotDesc: "Parolni qayta tiklash uchun quyidagi usullardan birini tanlang.",
+    forgotDescAdminOnly: "Parolni qayta tiklash uchun admin bilan bog'laning — u shaxsingizni tekshirib, vaqtinchalik parol beradi.",
+    forgotBotDesc: "Yoki admin shaxsingizni tekshirib, vaqtinchalik parol beradi.",
     contactAdmin: "Adminga bog'lanish",
     telegramReset: "Telegram orqali tiklash",
     backToLogin: "Kirish oynasiga qaytish",
@@ -717,6 +781,8 @@ export const uzLatn: Dictionary = {
     kickedInactive: "Akkaunt faol emas, administratorga murojaat qiling.",
     errPhoneIncomplete: "Telefon raqamini to'liq kiriting",
     errPasswordRequired: "Parolni kiriting",
+    errFirstNameEmpty: "Ismingizni kiriting",
+    errLastNameEmpty: "Familiyangizni kiriting",
     errFirstName: "Ismni harflar bilan kiriting",
     errLastName: "Familiyani harflar bilan kiriting",
     errPasswordWeak: "Parol talablarining hammasi bajarilmagan",

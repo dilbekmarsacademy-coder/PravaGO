@@ -71,7 +71,7 @@ export default function MavzuPage({ params }: MavzuPageProps) {
           </Link>
         )}
         <Link
-          href="/kabinet"
+          href="/kabinet/kurs"
           className={buttonClasses({ variant: "secondary", size: "md", className: "relative" })}
         >
           <ArrowLeftIcon className="size-4" />

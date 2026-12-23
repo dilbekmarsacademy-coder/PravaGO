@@ -155,7 +155,8 @@ export function TestSession({ source, onlyQuestionIds, onRestart, onRetryWrong, 
           // Mavzu raqami — faqat kun ichidagi tartib (rasmiy test raqami ko'rsatilmaydi).
           testLabel: topic ? t.kabinet.topicPage.dayTopic(topicDayNumber(topic), topic.order) : null,
           title: topicTitle,
-          backHref: "/kabinet",
+          // Bilet (to'plam) — biletlar ro'yxatiga; kurs mavzusi — kursga.
+          backHref: sourceSlug?.startsWith("new-") ? "/kabinet/biletlar" : "/kabinet/kurs",
         }
       : { testLabel: t.saved.title, title: topicTitle ?? t.saved.page.practiceTitle, backHref: SAVED_PAGE_HREF };
 
@@ -184,13 +185,13 @@ export function TestSession({ source, onlyQuestionIds, onRestart, onRetryWrong, 
         // dars sahifasiga qaytaramiz; skeleton qoladi.
         if (err instanceof ApiError && err.status === 403 && err.code === LESSON_LOCKED_CODE) {
           const lockedTopic = sourceSlug ? topicBySlug(sourceSlug) : undefined;
-          router.replace(lockedTopic ? topicPageHref(lockedTopic) : "/kabinet");
+          router.replace(lockedTopic ? topicPageHref(lockedTopic) : "/kabinet/kurs");
           return;
         }
         // Savollar bilan hali tanishilmagan — "Kalit so'zlar" bo'limiga.
         if (err instanceof ApiError && err.status === 403 && err.code === KEYWORDS_LOCKED_CODE) {
           const lockedTopic = sourceSlug ? topicBySlug(sourceSlug) : undefined;
-          router.replace(lockedTopic ? keywordsHref(lockedTopic) : "/kabinet");
+          router.replace(lockedTopic ? keywordsHref(lockedTopic) : "/kabinet/kurs");
           return;
         }
         setError("loadError");

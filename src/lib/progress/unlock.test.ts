@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCourseState,
+  kabinetAccess,
+  trainingTopicState,
   getTopicBestPercent,
   getTopicStage,
   isDayUnlocked,
@@ -413,5 +415,29 @@ describe("buildCourseState (admin hamma narsani ochgan)", () => {
     const a = buildCourseState(COURSE_DAYS, TOPICS_WITH_CONTENT, [], MOCK_EXAM_PROGRESS, { videosUnlocked: true, withoutVideo: true });
     const b = buildCourseState(COURSE_DAYS, TOPICS_WITH_CONTENT, [], MOCK_EXAM_PROGRESS, { withoutVideo: true });
     expect(a.days.map((d) => [d.unlocked, d.topics.map((t) => t.unlocked)])).toEqual(b.days.map((d) => [d.unlocked, d.topics.map((t) => t.unlocked)]));
+  });
+});
+
+describe("v2: tarif bo'yicha huquqlar", () => {
+  it("obunasiz / Standart / Premium / Mentor / markaz", () => {
+    expect(kabinetAccess(null)).toEqual({ tier: "none", tests: false, videos: false });
+    expect(kabinetAccess({ access: false })).toEqual({ tier: "none", tests: false, videos: false });
+    expect(kabinetAccess({ access: true, videoAccess: false, subscription: { tariff: "STANDART_7", expiresAt: "2030-01-01" } })).toEqual({ tier: "standart", tests: true, videos: false });
+    expect(kabinetAccess({ access: true, videoAccess: true, subscription: { tariff: "PREMIUM", expiresAt: null } }).tier).toBe("premium");
+    expect(kabinetAccess({ access: true, videoAccess: true, subscription: { tariff: "MENTOR", expiresAt: null } }).tier).toBe("mentor");
+    expect(kabinetAccess({ access: true, videoAccess: true, subscription: null }).tier).toBe("premium");
+    expect(kabinetAccess({ access: true, type: "CENTER" })).toEqual({ tier: "center", tests: true, videos: true });
+  });
+
+  it("trenirovka: Standart videosiz kiradi, Premium video ko'rgandan keyin", () => {
+    const topic = { id: "day1-topic1", dayId: "day1", lessonId: "day1-topic1", testSlug: "day1-topic1" } as unknown as Parameters<typeof trainingTopicState>[0];
+    const standart = kabinetAccess({ access: true, videoAccess: false });
+    const premium = kabinetAccess({ access: true, videoAccess: true });
+    const none = kabinetAccess({ access: false });
+    expect(trainingTopicState(topic, undefined, none)).toBe("locked");
+    expect(trainingTopicState(topic, undefined, standart)).toBe("open");
+    expect(trainingTopicState(topic, undefined, premium)).toBe("needsVideo");
+    expect(trainingTopicState(topic, { videoWatched: true } as never, premium)).toBe("open");
+    expect(trainingTopicState(topic, undefined, premium, true)).toBe("open");
   });
 });

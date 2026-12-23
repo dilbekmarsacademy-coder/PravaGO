@@ -31,7 +31,7 @@ interface TestHeaderProps {
 export function TestHeader({
   testLabel,
   title,
-  backHref = "/kabinet",
+  backHref = "/kabinet/kurs",
   remainingSec,
   limitSec,
   urgency,

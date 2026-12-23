@@ -3,6 +3,7 @@
 import { FlagIcon, RocketIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useContentCounts } from "@/components/shared/ContentCounts";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
 
@@ -19,6 +20,7 @@ const CHECKER_PATTERN = {
 export default function FinalCta({ onStart }: FinalCtaProps) {
   const { ref, visible } = useReveal<HTMLDivElement>();
   const { t } = useLocale();
+  const counts = useContentCounts();
 
   return (
     <section className="px-5 py-20 sm:px-8">
@@ -51,7 +53,7 @@ export default function FinalCta({ onStart }: FinalCtaProps) {
           {t.finalCta.heading}
         </h2>
         <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {t.finalCta.desc}
+          {t.finalCta.desc(counts)}
         </p>
         <Button
           onClick={onStart}

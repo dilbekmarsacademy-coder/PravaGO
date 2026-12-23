@@ -18,3 +18,10 @@ export const SMS_VERIFICATION_ENABLED = process.env.NEXT_PUBLIC_SMS_VERIFICATION
  * tushguncha yopiq.
  */
 export const TELEGRAM_BOT_ENABLED = process.env.NEXT_PUBLIC_TELEGRAM_BOT_ENABLED === "true";
+
+/**
+ * v2 kabinet: hali tayyor bo'lmagan bo'limlar (imtihon simulyatsiyasi, natijalar,
+ * xatolar, qoidalar, imtihonda tushgan savollar, referal, bilimlar jangi). O'chiq
+ * bo'lsa menyuda umuman ko'rinmaydi — ishlamaydigan tugma chiqmaydi.
+ */
+export const V2_UPCOMING_SECTIONS = process.env.NEXT_PUBLIC_V2_UPCOMING_SECTIONS === "true";

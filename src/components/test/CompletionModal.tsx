@@ -50,7 +50,7 @@ export function CompletionModal({ open, correct, total, dayNumber, lastOfDay, ne
       }
     >
       <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-        <Link href="/kabinet" className={buttonClasses({ variant: "secondary", size: "md" })} data-testid="completion-kabinet">
+        <Link href="/kabinet/kurs" className={buttonClasses({ variant: "secondary", size: "md" })} data-testid="completion-kabinet">
           <HomeIcon className="size-4" />
           {t.kabinet.backToKabinet}
         </Link>

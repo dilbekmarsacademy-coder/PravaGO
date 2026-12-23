@@ -251,3 +251,51 @@ export function buildCourseState(
 
   return { days: dayStates, finalExamUnlocked, allRegularDaysCompleted, continueTarget };
 }
+
+// ——— v2 kabinet: tarif bo'yicha huquqlar va "Mavzu bo'yicha trenirovka" ———
+
+/** GET /me dan kerakli maydonlar (huquq faqat backendda hisoblanadi — bu yerda faqat UI). */
+export interface AccessInput {
+  access: boolean;
+  videoAccess?: boolean;
+  type?: "SELF" | "CENTER";
+  unlockAll?: boolean;
+  subscription?: { tariff: string | null; expiresAt: string | null } | null;
+}
+
+export type AccessTier = "none" | "standart" | "premium" | "mentor" | "center";
+
+export interface KabinetAccess {
+  tier: AccessTier;
+  /** Testlar, biletlar, random, yakuniy imtihon (backend: PAYMENT_REQUIRED). */
+  tests: boolean;
+  /** Videodarslar (backend: VIDEO_NOT_INCLUDED — Premium va Mentor). */
+  videos: boolean;
+}
+
+/**
+ * Menyu va qulflar uchun: obunasiz — hammasi qulf; Standart — testlar, videosiz;
+ * Premium/Mentor/markaz o'quvchisi — hammasi. Video huquqini server aytadi
+ * (`videoAccess`), tarif nomi faqat yorliq uchun.
+ */
+export function kabinetAccess(me: AccessInput | null | undefined): KabinetAccess {
+  if (!me || !me.access) return { tier: "none", tests: false, videos: false };
+  const videos = me.videoAccess !== false;
+  if (me.type === "CENTER") return { tier: "center", tests: true, videos };
+  // Qo'lda tasdiqlangan to'lov (Premium narxida) ham video bilan — Premium yorlig'i.
+  if (!videos) return { tier: "standart", tests: true, videos };
+  return { tier: me.subscription?.tariff === "MENTOR" ? "mentor" : "premium", tests: true, videos };
+}
+
+export type TrainingTopicState = "locked" | "open" | "needsVideo";
+
+/**
+ * Trenirovkadagi mavzu testi: kun tartibi qulflamaydi (erkin mashq). Videoga bog'liq
+ * shart faqat video huquqi bor tarifda qoladi (backend ham shunday: Standart egasi
+ * testga videosiz kiradi; kalit so'zlar bosqichini test sahifasi o'zi ko'rsatadi).
+ */
+export function trainingTopicState(topic: Topic, progress: TopicProgress | undefined, access: KabinetAccess, unlockAll = false): TrainingTopicState {
+  if (!access.tests) return "locked";
+  if (unlockAll || !access.videos || !topic.lessonId) return "open";
+  return progress?.videoWatched ? "open" : "needsVideo";
+}

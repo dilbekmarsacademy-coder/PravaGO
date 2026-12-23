@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { RocketIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useContentCounts } from "@/components/shared/ContentCounts";
 import { useLocale } from "@/lib/i18n/useLocale";
 import HeroBackground from "./HeroBackground";
 
@@ -29,6 +30,7 @@ const item = {
 
 export default function Hero({ onStart }: HeroProps) {
   const { t } = useLocale();
+  const counts = useContentCounts();
 
   return (
     <section
@@ -51,8 +53,9 @@ export default function Hero({ onStart }: HeroProps) {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-neon-green opacity-75" />
             <span className="relative inline-flex size-2 rounded-full bg-neon-green" />
           </span>
-          <span className="font-mono text-[0.68rem] font-medium tracking-[0.22em] text-foreground/90 uppercase">
-            {t.hero.badge}
+          <span className="font-mono text-[0.68rem] font-medium tracking-[0.16em] whitespace-nowrap text-foreground/90 uppercase sm:tracking-[0.22em]">
+            <span className="sm:hidden">{t.hero.badgeShort}</span>
+            <span className="hidden sm:inline">{t.hero.badge}</span>
           </span>
         </motion.div>
 
@@ -64,7 +67,8 @@ export default function Hero({ onStart }: HeroProps) {
             {t.header.brand}
           </span>
           {t.hero.titlePre}
-          <span className="text-gradient-speed">{t.hero.titleHighlight}</span>
+          {/* Ajratilgan so'z bir qatorda qoladi (360 px da ham). */}
+          <span className="text-gradient-speed whitespace-nowrap">{t.hero.titleHighlight}</span>
           {t.hero.titlePost}
         </motion.h1>
 
@@ -72,7 +76,7 @@ export default function Hero({ onStart }: HeroProps) {
           variants={item}
           className="mt-5 max-w-xl text-balance text-base leading-relaxed text-muted-foreground sm:text-lg"
         >
-          {t.hero.subtitle}
+          {t.hero.subtitle(counts)}
         </motion.p>
 
         <motion.div

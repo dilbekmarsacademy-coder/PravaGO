@@ -41,3 +41,6 @@ export const PASSWORD_HELP_ADMIN_URL = "https://t.me/MuhammadUmar_Golibjon";
 export const TELEGRAM_BOT_URL = "https://t.me/pravaishonch_bot";
 export const TELEGRAM_BOT_RESET_URL = `${TELEGRAM_BOT_URL}?start=reset`;
 export const TELEGRAM_BOT_REGISTER_URL = `${TELEGRAM_BOT_URL}?start=register`;
+
+/** "Savol-javob guruhi" (Telegram) — sozlamadan; bo'sh bo'lsa tugma ko'rinmaydi. */
+export const QA_GROUP_URL = process.env.NEXT_PUBLIC_QA_GROUP_URL?.trim() || null;

@@ -71,7 +71,7 @@ export function AdminDialog({
       <DialogContent
         showCloseButton={false}
         className={cn(
-          "max-h-[92dvh] w-[calc(100%-2rem)] gap-0 overflow-y-auto rounded-2xl border border-border bg-popover/95 p-5 text-card-foreground shadow-card backdrop-blur-2xl sm:p-6",
+          "max-h-[92dvh] w-[calc(100%-2rem)] gap-0 overflow-y-auto rounded-2xl border border-border bg-popover p-5 text-card-foreground shadow-card sm:p-6",
           wide ? "max-w-2xl sm:max-w-2xl" : "max-w-md sm:max-w-md",
         )}
       >

@@ -3,6 +3,8 @@
 import { FlagIcon, TargetIcon, TrophyIcon, ZapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
+import { formatNumber } from "@/lib/i18n/localized";
+import { useContentCounts } from "@/components/shared/ContentCounts";
 import { useReveal } from "./useReveal";
 
 const ICONS = [FlagIcon, TargetIcon, ZapIcon, TrophyIcon];
@@ -15,7 +17,18 @@ const GLOWS = [
 
 export default function TrustStats() {
   const { ref, visible } = useReveal<HTMLDivElement>();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const counts = useContentCounts();
+  // Bilet va savol soni — faqat haqiqiy chiqarilgan sonlar; olinmasa bu kartalar ko'rsatilmaydi.
+  const stats = [
+    ...(counts
+      ? [
+          { value: formatNumber(counts.tickets, locale), ...t.trustStats.tickets },
+          { value: formatNumber(counts.ticketQuestions, locale), ...t.trustStats.questions },
+        ]
+      : []),
+    ...t.trustStats.items,
+  ];
 
   return (
     <section
@@ -25,18 +38,18 @@ export default function TrustStats() {
       <div
         ref={ref}
         className={cn(
-          "reveal mx-auto grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-4",
+          "reveal mx-auto grid max-w-5xl grid-cols-2 gap-4", stats.length > 2 ? "md:grid-cols-4" : "md:max-w-2xl",
           visible && "reveal-visible",
         )}
       >
-        {t.trustStats.items.map((stat, i) => {
-          const Icon = ICONS[i];
+        {stats.map((stat, i) => {
+          const Icon = ICONS[(i + 4 - stats.length) % 4];
           return (
             <div
               key={stat.unit + i}
               className={cn(
                 "glass group flex flex-col gap-3 rounded-2xl px-5 py-6 transition-all duration-300",
-                GLOWS[i],
+                GLOWS[(i + 4 - stats.length) % 4],
               )}
             >
               <span className="flex size-9 items-center justify-center rounded-full bg-foreground/5 text-neon-orange">

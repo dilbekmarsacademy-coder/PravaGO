@@ -325,3 +325,53 @@ Har bosqichda:
   To'q sariq tugmalardagi matn `--on-orange` (6.5:1; oldin yorug' rejimda ~3:1 edi).
 - Telefon (360 px) header'ida mavzu tugmasi menyu ichiga o'tdi.
 - O'chirildi: `RegisterModal/`, `CenterLoginModal.tsx`, `EnrollButton.tsx` (lug'atdagi eski kalitlar qoldi).
+
+## 3-bosqich — amalga oshirildi (lokal, 2026-12-23)
+**Migratsiya yo'q** — barcha yangi endpoint'lar mavjud jadvallardan foydalanadi.
+
+**Backend**
+- `GET /me/summary` (sevimlilar, xatolar — hozircha 0, saytdagi jami chiqarilgan savollar; 5 daqiqa kesh),
+  `GET /me/profile`, `GET /me/payment-history` (faqat o'ziniki; Payme/Click buyurtmalari + qo'lda so'rovlar).
+- `GET /meta/content-stats` — ommaviy, keshlangan: chiqarilgan biletlar, ulardagi savollar, jami savollar.
+  Bosh sahifa va pastki CTA shu sonlardan; son olinmasa matn sonsiz.
+- `POST /auth/password` — eski parol bilan almashtirish; boshqa seanslar yopiladi, joriy seans qoladi.
+  Noto'g'ri joriy parol — **400** `CURRENT_PASSWORD_INVALID` (401 bo'lsa klient foydalanuvchini anonim seansga o'tkazib yuborardi).
+  Cheklov: foydalanuvchi bo'yicha 5 ta xato / 15 daqiqa, IP bo'yicha 100 ta.
+- Tarif huquqlari backendda allaqachon farqlanardi (tekshirildi): Standart — videosiz (`VIDEO_NOT_INCLUDED`),
+  kurs testi video shartisiz; Premium/Mentor/markaz/qo'lda tasdiqlangan — video bilan. Har tarif uchun e2e:
+  `test/v2-kabinet.e2e-spec.ts` (obunasiz, tugagan, kirishi yopilgan markaz o'quvchisi, Standart, Premium, Mentor,
+  qo'lda, markaz × 9 ta pullik endpoint).
+
+**Frontend**
+- Yangi qobiq `src/components/kabinet/v2/KabinetShell.tsx` (`app/kabinet/(shell)/`): kompyuterda yon menyu,
+  telefonda chiqib keladigan menyu; pastda til (Lotin/Kirill/Rus), Kun/Tun, ism-familiya, tarif, Chiqish → `/`.
+- Sahifalar: `/kabinet` (bosh ekran), `/kabinet/kurs` (eski kabinet — 7 kunlik kurs), `/kabinet/trenirovka`,
+  `/kabinet/biletlar`, `/kabinet/obuna`, `/kabinet/profil`. Random, imtihon, sertifikatlar, sevimlilar — avvalgi sahifalar.
+- `/tolov` ga majburiy yo'naltirishlar olib tashlandi; `PAYMENT_REQUIRED` → global "Bu bo'lim uchun obuna kerak"
+  oynasi (`SubscriptionGate.tsx`). Standart dars sahifasida video o'rnidagi tugma → "Bu bo'lim Premium tarifida".
+- Tayyor bo'lmagan bo'limlar: `NEXT_PUBLIC_V2_UPCOMING_SECTIONS=true` bo'lmasa menyuda umuman yo'q.
+- Savol-javob guruhi havolasi: `NEXT_PUBLIC_QA_GROUP_URL` (bo'sh — tugma ko'rinmaydi).
+- Oynalar fonlari to'liq shaffof emas; `prefers-reduced-motion` da oynalar animatsiyasiz (`globals.css`).
+
+**Staging kontenti**: `backend/scripts/staging-copy-content.ts` (`npm run staging:copy-content`) — pastga qarang.
+
+## Staging: birinchi deploy qadamlari (3-bosqichdan keyin; faqat nomlar va formatlar)
+1. **Neon**: staging bazasi — nomi aynan `staging` (skript boshqa nomda to'xtaydi). Schema only branch yoki alohida loyiha.
+2. **Vercel — yangi backend loyihasi** (Git'siz). Production muhitiga:
+   - `DATABASE_URL` — `postgresql://<user>:<parol>@<host>-pooler.<region>.aws.neon.tech/staging?sslmode=require`
+   - `DATABASE_URL_UNPOOLED` — xuddi shu, `-pooler` siz
+   - `ALLOWED_ORIGIN` — frontend preview manzili(lar)i, vergul bilan: `https://<preview>.vercel.app`
+   - `PUBLIC_BASE_URL` — staging backend manzili: `https://<staging-backend>.vercel.app`
+   - `ADMIN_SESSION_SECRET` — 64 belgili tasodifiy hex (frontend Preview'dagi bilan bir xil)
+   - `ADMIN_ACCESS_CODE_HASH` — kirish kodi xeshi (base64), `CRON_SECRET` — tasodifiy satr
+   - `PAYMENT_ENFORCED=true`; `PAYMENTS_ENABLED=false`; `SMS_VERIFICATION_ENABLED` qo'yilmaydi (o'chiq)
+   - Qo'yilmaydi: `PAYME_*`, `CLICK_*`, `S3_*`, `ANTHROPIC_API_KEY`, `ESKIZ_*`, `STAGING_DB_MIGRATIONS` (kerak emas).
+3. `cd backend && vercel deploy --prod` (staging loyihasiga bog'langan papkada). Build: migratsiya → nest build → seed.
+4. Kontent: lokal kompyuterda, backend/ ichida —
+   `STAGING_COPY_SOURCE_URL=<production, faqat o'qish> STAGING_COPY_TARGET_URL=<staging unpooled> STAGING_COPY_IMAGE_BASE_URL=https://<production-backend> npm run staging:copy-content`
+   (dry-run, sonlarni ko'ring), keyin oxiriga `-- --apply`. Manba READ ONLY tranzaksiyada o'qiladi.
+5. **Frontend Preview** (`feature/v2` uchun): `NEXT_PUBLIC_API_URL`, `ADMIN_API_URL` → staging backend;
+   `ADMIN_SESSION_SECRET` (2-band bilan bir xil); `NEXT_PUBLIC_PAYMENTS_ENABLED=false`;
+   ixtiyoriy: `NEXT_PUBLIC_QA_GROUP_URL`, `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED`, `NEXT_PUBLIC_V2_UPCOMING_SECTIONS`.
+6. Eslatma: `backend/vercel.json` dagi cron'lar staging production deploy'ida ham ishlaydi (faqat staging bazasiga);
+   `ANTHROPIC_API_KEY` bo'lmasa AI qismlari "sozlanmagan" holatda qoladi.

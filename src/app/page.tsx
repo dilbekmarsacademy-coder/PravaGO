@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import HomePage from "@/components/home/HomePage";
 import SiteFooter from "@/components/legal/SiteFooter";
+import { fetchContentCounts } from "@/lib/content-stats";
+import { ContentCountsProvider } from "@/components/shared/ContentCounts";
 import { BRAND_ALT_NAMES, BRAND_NAME, SITE_DESCRIPTION, SITE_URL, SOCIAL_LINKS } from "@/lib/seo";
 
 // Qidiruv tizimlari uchun tuzilgan ma'lumot: sayt nomi (variantlari bilan) va tashkilot logosi.
@@ -33,7 +35,9 @@ const JSON_LD = {
 // Canonical doim asosiy domen (metadataBase) — *.vercel.app nusxalari emas.
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-export default function Page() {
+export default async function Page() {
+  // Haqiqiy sonlar (1 soat keshlanadi); olinmasa matnlar sonsiz.
+  const counts = await fetchContentCounts();
   return (
     <>
       <script
@@ -41,7 +45,9 @@ export default function Page() {
         // Faqat statik, o'zimizning ma'lumotlar; `<` qochiriladi.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
       />
-      <HomePage footer={<SiteFooter />} />
+      <ContentCountsProvider value={counts}>
+        <HomePage footer={<SiteFooter />} />
+      </ContentCountsProvider>
     </>
   );
 }

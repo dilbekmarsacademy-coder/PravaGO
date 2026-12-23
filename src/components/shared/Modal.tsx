@@ -22,7 +22,7 @@ export function Modal({ open, onOpenChange, title, description, icon, children }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="w-[calc(100%-2rem)] max-w-md gap-0 rounded-2xl border border-border bg-popover/90 p-6 text-card-foreground shadow-card backdrop-blur-2xl sm:max-w-md sm:p-7"
+        className="w-[calc(100%-2rem)] max-w-md gap-0 rounded-2xl border border-border bg-popover p-6 text-card-foreground shadow-card sm:max-w-md sm:p-7"
       >
         <DialogClose
           render={

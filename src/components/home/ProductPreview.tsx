@@ -3,13 +3,14 @@
 import { CheckIcon, GaugeIcon, IdCardIcon, RouteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useContentCounts } from "@/components/shared/ContentCounts";
+import { formatNumber } from "@/lib/i18n/localized";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
 
 // NOTE: Hardcoded mock numbers for UI preview functionality — real hisob-kitob emas.
 const DEMO_DAY_PROGRESS = 4;
 const DEMO_DAY_TOTAL = 7;
-const DEMO_TICKETS = "63";
 const DEMO_LAST_SCORE = "92%";
 
 const RING_RADIUS = 42;
@@ -22,7 +23,8 @@ interface ProductPreviewProps {
 
 export default function ProductPreview({ onStart }: ProductPreviewProps) {
   const { ref, visible } = useReveal<HTMLDivElement>();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const counts = useContentCounts();
 
   return (
     <section id="dastur" className="scroll-mt-20 px-5 py-16 sm:px-8">
@@ -48,7 +50,7 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
           </p>
 
           <ul className="mt-6 flex flex-col gap-3">
-            {t.productPreview.checklist.map((item) => (
+            {t.productPreview.checklist(counts).map((item) => (
               <li key={item} className="flex items-center gap-2.5 text-sm text-foreground/90">
                 <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neon-orange/15 text-neon-orange">
                   <CheckIcon className="size-3" />
@@ -134,7 +136,7 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
             <div className="rounded-xl border border-border bg-foreground/[0.03] p-4">
               <IdCardIcon className="size-4 text-neon-orange" />
               <p className="mt-2 font-mono text-xl font-bold text-foreground tabular-nums">
-                {DEMO_TICKETS}
+                {counts ? formatNumber(counts.tickets, locale) : "—"}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">{t.productPreview.bilet}</p>
             </div>

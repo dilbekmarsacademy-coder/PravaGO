@@ -47,6 +47,11 @@ export function phoneKey(phone: string | null, raw: string): string {
   return `phone:${phone ?? raw.replace(/\D/g, "").slice(0, 20)}`.slice(0, 100);
 }
 
+/** Kabinetda parolni almashtirish urinishlari (foydalanuvchi bo'yicha). */
+export function passwordChangeKey(userId: string): string {
+  return `pwchange:${userId}`;
+}
+
 export function registerKey(phone: string): string {
   return `register:${phone}`;
 }

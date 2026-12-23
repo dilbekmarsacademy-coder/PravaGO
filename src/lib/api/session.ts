@@ -7,6 +7,7 @@
 // kirilganda eski tokenga 401 + kod qaytaradi. Bunday holda sessiya tozalanadi,
 // sabab sessionStorage'ga yoziladi va bosh sahifa (qayta kirish oynasi) ochiladi.
 
+import { requestSubscriptionGate } from "@/lib/subscription-gate";
 import { SITE_CLOSED, SITE_MAINTENANCE, detectSiteMaintenance, notifySiteClosed, notifySiteMaintenance } from "./site-closed";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -197,10 +198,10 @@ export async function authFetch<T>(path: string, init?: RequestInit): Promise<T>
     if (res.status === 403 && code === SITE_CLOSED) notifySiteClosed();
     // Butun sayt vaqtincha to'xtatilgan (texnik tanaffus).
     if (res.status === 503 && code === SITE_MAINTENANCE) notifySiteMaintenance();
-    // To'lov tasdiqlanmagan (yoki bekor qilingan) — kurs kontenti yopiq.
-    if (res.status === 403 && code === "PAYMENT_REQUIRED" && typeof window !== "undefined" && window.location.pathname !== "/tolov") {
-      window.location.assign("/tolov");
-    }
+    // Obuna yo'q (yoki tugagan) — kabinetdagi "obuna kerak" oynasi (/tolov ga majburan emas).
+    if (res.status === 403 && code === "PAYMENT_REQUIRED") requestSubscriptionGate("subscription");
+    // VIDEO_NOT_INCLUDED (Standart) — oyna avtomatik ochilmaydi: dars sahifasi video o'rnida
+    // tugma ko'rsatadi, bosilganda "Bu bo'lim Premium tarifida" (LessonView).
     throw new ApiError(res.status, code, details);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;

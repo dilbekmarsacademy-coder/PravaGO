@@ -10,6 +10,7 @@ import {
   IP_LOGIN_MAX_FAILURES,
   PHONE_LOGIN_MAX_FAILURES,
   PHONE_REGISTER_MAX_ATTEMPTS,
+  passwordChangeKey,
   loginFailures,
   phoneKey,
   rateLimited,
@@ -17,7 +18,7 @@ import {
   registerIpLimitPerHour,
   registerKey,
 } from "./login-limits";
-import type { PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
+import type { PasswordChangeDto, PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
 import { issuePasswordSession, type IssuedSession } from "./session-issue";
 
 /** Noto'g'ri telefon va noto'g'ri parol — bir xil xabar (raqam borligi bilinmasin). */
@@ -162,5 +163,41 @@ export class PasswordAuthService {
     return issuePasswordSession(this.prisma, { id: user.id, type: user.type }, ua, (tx) =>
       tx.userLoginAttempt.create({ data: { login: key, ip, success: true, reason: "ok", userAgent: ua } }),
     );
+  }
+
+  /**
+   * O'z parolini almashtirish (kabinet → Profil). Eski parol tekshiriladi; xato urinishlar
+   * bazada hisoblanadi (5 ta / 15 daqiqa). Muvaffaqiyatda joriy seansdan boshqa barcha
+   * seanslar yopiladi. Parolsiz eski akkaunt — 400 NO_PASSWORD (admin vaqtinchalik parol beradi).
+   */
+  async changePassword(user: SessionUser, input: PasswordChangeDto, ip: string, userAgent: string | undefined): Promise<{ sessionsRevoked: number }> {
+    const key = passwordChangeKey(user.id);
+    const ua = userAgent?.slice(0, 300) || null;
+    const failures = await loginFailures(this.prisma, key, ip);
+    if (failures.key >= PHONE_LOGIN_MAX_FAILURES || failures.ip >= IP_LOGIN_MAX_FAILURES) throw rateLimited("LOGIN_RATE_LIMITED");
+
+    const row = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+    if (!row.passwordHash) throw new BadRequestException({ statusCode: 400, code: "NO_PASSWORD", message: "Akkauntda parol yo'q — admin bilan bog'laning" });
+    if (!(await verifySecret(row.passwordHash, input.currentPassword))) {
+      await this.prisma.userLoginAttempt.create({ data: { login: key, ip, success: false, reason: "bad_credentials", userAgent: ua } });
+      // 401 emas: klient 401 ni "seans tugagan" deb tushunib, foydalanuvchini anonim seansga o'tkazib yuboradi.
+      throw new BadRequestException({ statusCode: 400, code: "CURRENT_PASSWORD_INVALID", message: "Joriy parol noto'g'ri" });
+    }
+    if (input.newPassword !== input.newPasswordConfirm) {
+      throw new BadRequestException({ statusCode: 400, code: "PASSWORD_MISMATCH", message: "Parol va tasdig'i bir xil emas" });
+    }
+    const problems = passwordProblems(input.newPassword);
+    if (problems.length) throw new BadRequestException({ statusCode: 400, code: "PASSWORD_WEAK", message: "Parol talablarga mos emas", problems });
+    if (await verifySecret(row.passwordHash, input.newPassword)) {
+      throw new BadRequestException({ statusCode: 400, code: "PASSWORD_SAME", message: "Yangi parol eskisidan farq qilishi kerak" });
+    }
+    const passwordHash = await hashSecret(input.newPassword);
+    const removed = await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      const r = await tx.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
+      await tx.userLoginAttempt.create({ data: { login: key, ip, success: true, reason: "ok", userAgent: ua } });
+      return r.count;
+    });
+    return { sessionsRevoked: removed };
   }
 }

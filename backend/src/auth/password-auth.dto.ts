@@ -49,6 +49,21 @@ export class PasswordRegisterDto {
 }
 
 /** Telefon + parol bilan kirish (oddiy foydalanuvchi va markaz o'quvchisi). */
+/** O'z parolini almashtirish: eski parol bilan. */
+export class PasswordChangeDto {
+  @IsString()
+  @MaxLength(PASSWORD_MAX_LENGTH * 4)
+  currentPassword: string;
+
+  @IsString()
+  @MaxLength(PASSWORD_MAX_LENGTH * 4)
+  newPassword: string;
+
+  @IsString()
+  @MaxLength(PASSWORD_MAX_LENGTH * 4)
+  newPasswordConfirm: string;
+}
+
 export class PasswordLoginDto {
   @IsString()
   @MaxLength(30)

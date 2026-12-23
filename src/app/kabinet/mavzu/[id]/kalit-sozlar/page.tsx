@@ -8,6 +8,7 @@
 // Yangi oqim (topicFlowGatingEnabled): pastdagi "Tanishib chiqdim" tugmasi ro'yxat
 // OXIRIGACHA aylantirilgandagina yoqiladi; bosilgach test ochiladi (backend ham tekshiradi).
 
+import { requestSubscriptionGate } from "@/lib/subscription-gate";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
@@ -76,12 +77,12 @@ export default function KeywordsPage({ params }: KeywordsPageProps) {
   const [markingViewed, setMarkingViewed] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  // Kabinet bilan bir xil: ro'yxatdan o'tmagan / to'lovi faol bo'lmagan foydalanuvchi kirmaydi.
-  // TODO(auth): real login qo'shilganda bu tekshiruv server sessiyasiga ko'chadi.
+  // Ro'yxatdan o'tmagan — bosh sahifa (kirish). Obunasiz — "obuna kerak" oynasi
+  // (/tolov ga majburan emas); kontent baribir backendda yopiq (403 PAYMENT_REQUIRED).
   useEffect(() => {
     const record = getRegistration();
-    if (!record) router.replace("/");
-    else if (record.status !== "active") router.replace("/tolov");
+    if (!record) router.replace("/?kirish");
+    else if (record.status !== "active") requestSubscriptionGate("subscription");
   }, [router]);
 
   useEffect(() => {

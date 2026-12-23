@@ -3,10 +3,11 @@
 // Video darsli mavzu sahifasi: video → (oxirigacha ko'rilgach) savollar va
 // kalit so'zlar bilan tanishish → (hammasi bilan tanishilgach) test.
 
+import { requestSubscriptionGate } from "@/lib/subscription-gate";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeftIcon, LockIcon, PlayCircleIcon } from "lucide-react";
+import { ArrowLeftIcon, LockIcon, PlayCircleIcon, PlayIcon } from "lucide-react";
 import type { Topic } from "@/lib/course-types";
 import { keywordsHref, testHref, topicDayNumber } from "@/data/curriculum";
 import { LESSON_NOT_FOUND_CODE, getLessonStatus, type LessonStatus } from "@/lib/api/lessons";
@@ -92,12 +93,12 @@ export function LessonView({ topic }: LessonViewProps) {
   }, [testSlug, videoCompleted]);
   const title = localize(topic.title, locale);
 
-  // Kabinet bilan bir xil: ro'yxatdan o'tmagan / to'lovi faol bo'lmagan foydalanuvchi kirmaydi.
-  // TODO(auth): real login qo'shilganda bu tekshiruv server sessiyasiga ko'chadi.
+  // Ro'yxatdan o'tmagan — bosh sahifa (kirish). Obunasiz — "obuna kerak" oynasi
+  // (/tolov ga majburan emas); kontent baribir backendda yopiq (403 PAYMENT_REQUIRED).
   useEffect(() => {
     const record = getRegistration();
-    if (!record) router.replace("/");
-    else if (record.status !== "active") router.replace("/tolov");
+    if (!record) router.replace("/?kirish");
+    else if (record.status !== "active") requestSubscriptionGate("subscription");
   }, [router]);
 
   useEffect(() => {
@@ -120,7 +121,7 @@ export function LessonView({ topic }: LessonViewProps) {
     <>
       <AppHeader>
         <Link
-          href="/kabinet"
+          href="/kabinet/kurs"
           aria-label={t.kabinet.backToKabinet}
           title={t.kabinet.backToKabinet}
           className={buttonClasses({ variant: "secondary", size: "icon", className: "size-11 md:size-10" })}
@@ -150,9 +151,11 @@ export function LessonView({ topic }: LessonViewProps) {
             <LockIcon className="size-8 text-brand" />
             <p className="font-display font-bold text-foreground">{t.onlinePay.noVideo.title}</p>
             <p className="max-w-md text-sm text-muted-foreground">{t.onlinePay.noVideo.desc}</p>
-            <Link href="/tariflar" className={buttonClasses({ size: "md" })}>
-              {t.onlinePay.toTariffs}
-            </Link>
+            {/* Standart: video o'rnida — bosilsa "Bu bo'lim Premium tarifida" oynasi. */}
+            <button type="button" onClick={() => requestSubscriptionGate("premium")} className={buttonClasses({ size: "md" })} data-testid="lesson-video-premium">
+              <PlayIcon className="size-4" aria-hidden />
+              {t.kv2.gate.premiumTitle}
+            </button>
           </Card>
         ) : (
         <SecureVideoPlayer

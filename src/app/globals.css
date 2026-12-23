@@ -411,3 +411,14 @@ body::before {
   .reset-banner-track { display: none; }
   .reset-banner-static { display: block; }
 }
+
+/* Oynalar: harakatni kamaytirish yoqilgan bo'lsa ochilish/yopilish animatsiyasi yo'q —
+   oyna darhol to'liq (shaffof emas) ko'rinadi. data-open:animate-in dan kuchliroq bo'lishi uchun !important. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-testid="kabinet-menu"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

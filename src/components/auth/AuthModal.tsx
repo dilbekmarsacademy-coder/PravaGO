@@ -12,7 +12,6 @@ import {
   EyeIcon,
   EyeOffIcon,
   Loader2Icon,
-  MessageCircleIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
   XIcon,
@@ -21,6 +20,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { TelegramIcon } from "@/components/shared/TelegramIcon";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { extractDigits, formatPhoneDigits, isPhoneComplete, toE164 } from "@/lib/auth/phone";
@@ -159,7 +159,35 @@ function PhoneField({
   );
 }
 
-function PasswordField({
+/** Parol talablari ro'yxati (ro'yxatdan o'tish va profildagi parol almashtirish). */
+export function PasswordRules({ id, password }: { id: string; password: string }) {
+  const { t } = useLocale();
+  const checks = passwordChecks(password);
+  return (
+    <div id={id} className="rounded-xl bg-foreground/[0.04] px-3 py-2.5">
+      <p className="mb-1.5 text-xs font-semibold text-foreground/80">{t.auth.rulesTitle}</p>
+      <ul className="grid gap-1 text-sm sm:grid-cols-2" data-testid="auth-password-rules">
+        {PASSWORD_RULES.map((rule) => (
+          <li key={rule} data-met={checks[rule]} className={cn("flex items-center gap-1.5", checks[rule] ? "text-success" : "text-muted-foreground")}>
+            <span
+              aria-hidden
+              className={cn(
+                "flex size-4 shrink-0 items-center justify-center rounded-full border",
+                checks[rule] ? "border-success bg-success text-white" : "border-muted-foreground/50",
+              )}
+            >
+              {checks[rule] && <CheckIcon className="size-3" strokeWidth={3} />}
+            </span>
+            {t.auth[RULE_LABEL[rule]]}
+            <span className="sr-only">— {checks[rule] ? t.auth.ruleMet : t.auth.ruleUnmet}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function PasswordField({
   id,
   label,
   value,
@@ -258,9 +286,12 @@ function LoginForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Boshqa qurilmadan chiqarilgan — fokus telefon maydonida (yopish tugmasida emas).
   // Raqam oldindan to'ldirilgan (band raqamdan o'tilgan) — darhol parolga.
   useEffect(() => {
-    if (isPhoneComplete(phoneDigits)) document.getElementById("login-password")?.focus();
+    const target = notice ? "login-phone" : isPhoneComplete(phoneDigits) ? "login-password" : null;
+    // Dialog o'z boshlang'ich fokusini qo'ygandan keyin.
+    if (target) requestAnimationFrame(() => document.getElementById(target)?.focus());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -373,7 +404,6 @@ function RegisterForm({
   const [phoneTaken, setPhoneTaken] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const checks = passwordChecks(password);
   const takenLoginRef = useRef<HTMLButtonElement>(null);
 
   // Band raqam: xabar ko'rinsin va ekran o'quvchi o'qisin — fokus "Akkauntga kirish" tugmasiga.
@@ -383,8 +413,11 @@ function RegisterForm({
 
   function validate(): RegisterErrors {
     const next: RegisterErrors = {};
-    if (!firstName.trim() || !NAME.test(firstName.trim())) next.firstName = t.auth.errFirstName;
-    if (!lastName.trim() || !NAME.test(lastName.trim())) next.lastName = t.auth.errLastName;
+    // Bo'sh — "kiriting"; "harflar bilan" faqat noto'g'ri belgi yozilganda.
+    if (!firstName.trim()) next.firstName = t.auth.errFirstNameEmpty;
+    else if (!NAME.test(firstName.trim())) next.firstName = t.auth.errFirstName;
+    if (!lastName.trim()) next.lastName = t.auth.errLastNameEmpty;
+    else if (!NAME.test(lastName.trim())) next.lastName = t.auth.errLastName;
     if (!isPhoneComplete(phoneDigits)) next.phone = t.auth.errPhoneIncomplete;
     if (!isPasswordValid(password)) next.password = t.auth.errPasswordWeak;
     if (password !== passwordConfirm) next.passwordConfirm = t.auth.errPasswordMismatch;
@@ -481,26 +514,7 @@ function RegisterForm({
         describedBy={rulesId}
       />
 
-      <div id={rulesId} className="rounded-xl bg-foreground/[0.04] px-3 py-2.5">
-        <p className="mb-1.5 text-xs font-semibold text-foreground/80">{t.auth.rulesTitle}</p>
-        <ul className="grid gap-1 text-sm sm:grid-cols-2" data-testid="auth-password-rules">
-          {PASSWORD_RULES.map((rule) => (
-            <li key={rule} data-met={checks[rule]} className={cn("flex items-center gap-1.5", checks[rule] ? "text-success" : "text-muted-foreground")}>
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-4 shrink-0 items-center justify-center rounded-full border",
-                  checks[rule] ? "border-success bg-success text-white" : "border-muted-foreground/50",
-                )}
-              >
-                {checks[rule] && <CheckIcon className="size-3" strokeWidth={3} />}
-              </span>
-              {t.auth[RULE_LABEL[rule]]}
-              <span className="sr-only">— {checks[rule] ? t.auth.ruleMet : t.auth.ruleUnmet}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <PasswordRules id={rulesId} password={password} />
 
       <PasswordField
         id="register-password-confirm"
@@ -596,7 +610,7 @@ function RegisterForm({
           data-testid="auth-bot-register"
           className="inline-flex items-center justify-center gap-2 rounded-full border border-gold/50 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-gold hover:text-gold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <MessageCircleIcon className="size-4 text-gold" aria-hidden />
+          <TelegramIcon className="size-4 text-gold" />
           {t.auth.botRegister}
           <span className="sr-only">{t.auth.opensInNewTab}</span>
         </a>
@@ -657,36 +671,37 @@ function TextField({
 
 function ForgotPanel({ onModeChange }: { onModeChange: (mode: AuthMode) => void }) {
   const { t } = useLocale();
+  const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  const secondary = cn("inline-flex items-center justify-center gap-2 rounded-full border border-gold/50 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-gold hover:text-gold", focusRing);
   return (
     <div className="flex flex-col gap-4 p-6 sm:p-8" data-testid="auth-forgot-panel">
-      <Heading title={t.auth.forgotTitle} desc={t.auth.forgotDesc} />
+      <Heading title={t.auth.forgotTitle} desc={TELEGRAM_BOT_ENABLED ? t.auth.forgotDesc : t.auth.forgotDescAdminOnly} />
+      {/* Bot yoqilgan — Telegram bot asosiy usul, admin ikkinchi; o'chiq — faqat admin. */}
+      {TELEGRAM_BOT_ENABLED && (
+        <a
+          href={TELEGRAM_BOT_RESET_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="auth-bot-reset"
+          className={cn(PRIMARY_BUTTON, "inline-flex items-center justify-center gap-2", focusRing)}
+        >
+          <TelegramIcon className="size-4" />
+          {t.auth.telegramReset}
+          <span className="sr-only">{t.auth.opensInNewTab}</span>
+        </a>
+      )}
+      {TELEGRAM_BOT_ENABLED && <p className="text-sm text-muted-foreground">{t.auth.forgotBotDesc}</p>}
       <a
         href={PASSWORD_HELP_ADMIN_URL}
         target="_blank"
         rel="noopener noreferrer"
         data-testid="auth-contact-admin"
-        className={cn(PRIMARY_BUTTON, "inline-flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}
+        className={TELEGRAM_BOT_ENABLED ? secondary : cn(PRIMARY_BUTTON, "inline-flex items-center justify-center gap-2", focusRing)}
       >
-        <MessageCircleIcon className="size-4" aria-hidden />
+        <TelegramIcon className={cn("size-4", TELEGRAM_BOT_ENABLED && "text-gold")} />
         {t.auth.contactAdmin}
         <span className="sr-only">{t.auth.opensInNewTab}</span>
       </a>
-      {TELEGRAM_BOT_ENABLED && (
-        <>
-          <p className="text-sm text-muted-foreground">{t.auth.forgotBotDesc}</p>
-          <a
-            href={TELEGRAM_BOT_RESET_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="auth-bot-reset"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-gold/50 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-gold hover:text-gold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <MessageCircleIcon className="size-4 text-gold" aria-hidden />
-            {t.auth.telegramReset}
-            <span className="sr-only">{t.auth.opensInNewTab}</span>
-          </a>
-        </>
-      )}
       <button type="button" onClick={() => onModeChange("login")} className={cn(LINK_BUTTON, "self-center text-sm")} data-testid="auth-back-to-login">
         {t.auth.backToLogin}
       </button>

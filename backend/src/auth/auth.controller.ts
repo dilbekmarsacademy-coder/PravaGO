@@ -6,7 +6,7 @@ import { AuthGuard, CurrentUser } from "./auth.guard";
 import { AuthService, type SessionUser } from "./auth.service";
 import { CenterLoginDto, TransferExchangeDto } from "./center-auth.dto";
 import { CenterAuthService } from "./center-auth.service";
-import { PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
+import { PasswordChangeDto, PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
 import { PasswordAuthService } from "./password-auth.service";
 import type { RequestWithUser } from "./session.middleware";
 import { SessionsService } from "./sessions.service";
@@ -49,6 +49,15 @@ export class AuthController {
   }
 
   /** O'z seansini yopish (shu yoki boshqa qurilma). */
+  /** O'z parolini eski parol bilan almashtirish; boshqa seanslar yopiladi. */
+  @Post("password")
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  changePassword(@CurrentUser() user: SessionUser, @Body() body: PasswordChangeDto, @Req() req: Request, @Headers("user-agent") userAgent?: string) {
+    return this.password.changePassword(user, body, requestIp(req), userAgent);
+  }
+
   @Post("sessions/:id/revoke")
   @HttpCode(204)
   @UseGuards(AuthGuard)

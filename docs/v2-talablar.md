@@ -140,6 +140,22 @@ Umumiy qoidalar:
     `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` bilan yopiq.
 13. **IP cheklovlari** (2-bosqich): kirish — IP bo'yicha 15 daqiqada 100 ta xato, ro'yxatdan o'tish — IP bo'yicha
     soatiga 100 ta urinish. Telefon bo'yicha cheklov o'zgarmaydi (5 ta / 15 daqiqa).
+14. **Parolsiz eski foydalanuvchilar** (3-bosqich): admin bergan vaqtinchalik parol bilan kiradi; bot tayyor
+    bo'lgach — bot orqali ham.
+15. **Eski lug'at kalitlari** (`registerModal`, `kabinet.header` va h.k.) oxirgi bosqichda tozalanadi.
+16. **Staging deploy**: alohida Vercel loyihasi, `vercel deploy --prod` bilan; o'zgaruvchilar shu loyihaning
+    **Production** muhitida. Bunday deploy'da `VERCEL_ENV=production`, shuning uchun
+    `scripts/vercel-build.mjs` → `shouldMigrate()` migratsiya va seed'ni o'zi ishga tushiradi —
+    **`STAGING_DB_MIGRATIONS` kerak emas** (koddan tasdiqlandi; u faqat staging *preview* deploy uchun).
+17. **Tarif huquqlari** (3-bosqich, tariflar sahifasidagi va'dalarga mos; cheklov backendda):
+    - **Standart**: testlar, biletlar, mavzu va random testlar, imtihon rejimi (yakuniy imtihon), xatolar, natijalar;
+      **videodarslar yo'q** (`GET /lessons/:id/video` → 403 `VIDEO_NOT_INCLUDED`). Kurs testi videoga bog'lanmaydi
+      (mavzu bo'yicha trenirovka orqali kiradi); kalit so'zlar bilan tanishish bosqichi qoladi.
+    - **Premium**: Standart + videodarslar (test video ko'rilgandan keyin — avvalgidek).
+    - **Mentor**: Premium + jonli dars (admin qo'lda biriktiradi — `mentorAssignedAt`).
+    - **Markaz o'quvchisi**: hozirgi to'liq huquq saqlanadi. Admin qo'lda tasdiqlagan to'lov — Premium narxida, to'liq huquq.
+    - **Obunasiz**: kabinet ochiladi (sevimlilar, biletlar ro'yxati, profil, obuna sahifasi); pullik bo'limlar qulf bilan,
+      bosilsa "Bu bo'lim uchun obuna kerak" oynasi. `/tolov` ga majburan yuborilmaydi.
 
 ## Ish tartibi (mijoz shartlari)
 - Hozircha faqat tahlil va hujjat; kod yozish tasdiqdan keyin.
