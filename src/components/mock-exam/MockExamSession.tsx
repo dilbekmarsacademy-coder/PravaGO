@@ -1,0 +1,254 @@
+"use client";
+
+// Imtihon jarayoni. Vaqt serverda: klient `remainingMs` dan sanaydi, nol bo'lganda
+// serverdan holatni qayta oladi (server o'zi yakunlaydi). Javob tanlanganda darhol
+// saqlanadi; yakunlaguncha o'zgartirish mumkin. To'g'ri javob ko'rsatilmaydi.
+//
+// Skrinshotga qarshi choralar (to'liq oldini olib bo'lmaydi, va'da qilinmaydi):
+// telefon raqami va ID bilan xira suv belgisi; nusxalash, o'ng tugma va chop etish
+// yopiq; sahifadan chiqilganda savol xiralashadi.
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, EyeOffIcon, TimerIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ApiError } from "@/lib/api/session";
+import { answerMockExam, finishMockExam, getMockExam, getMockExamQuestions, type MockExamQuestion, type MockExamState } from "@/lib/api/mock-exam";
+import { localize } from "@/lib/i18n/localized";
+import { useLocale } from "@/lib/i18n/useLocale";
+import { formatPhone } from "@/lib/phone";
+import { formatClock, getTimeUrgency } from "@/lib/test/timer";
+import { Button } from "@/components/shared/Button";
+import { Modal } from "@/components/shared/Modal";
+import { AnswerOption } from "@/components/test/AnswerOption";
+import { QuestionImage } from "@/components/test/QuestionImage";
+
+export function MockExamSession({ initial, onDone }: { initial: MockExamState; onDone: () => void }) {
+  const { t, locale } = useLocale();
+  const L = t.kv2.mockExam;
+  const [questions, setQuestions] = useState<MockExamQuestion[] | null>(null);
+  const [selected, setSelected] = useState<Record<number, string>>({});
+  const [index, setIndex] = useState(0);
+  const [remainingSec, setRemainingSec] = useState(Math.ceil(initial.remainingMs / 1000));
+  const [saveError, setSaveError] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  // Server muddati klient soatida (useEffect ichida o'rnatiladi — render toza qoladi).
+  const deadline = useRef(0);
+  const total = initial.total;
+
+  useEffect(() => {
+    getMockExamQuestions(initial.id)
+      .then((qs) => {
+        setQuestions(qs);
+        setSelected(Object.fromEntries(qs.filter((q) => q.selectedOptionId).map((q) => [q.position, q.selectedOptionId!])));
+        // Qayta yuklanganda — birinchi javobsiz savoldan.
+        const first = qs.findIndex((q) => !q.selectedOptionId);
+        setIndex(first >= 0 ? first : 0);
+      })
+      .catch(onDone);
+  }, [initial.id, onDone]);
+
+  // Taymer: server muddatiga qarab; nolda server holati (u o'zi yakunlaydi).
+  useEffect(() => {
+    deadline.current = Date.now() + initial.remainingMs;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
+      setRemainingSec(left);
+      if (left === 0) {
+        window.clearInterval(timer);
+        getMockExam(initial.id).finally(onDone);
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [initial.id, initial.remainingMs, onDone]);
+
+  // Sahifadan chiqilganda (boshqa ilova, tab) savol xiralashadi.
+  useEffect(() => {
+    const hide = () => setHidden(true);
+    const show = () => setHidden(document.visibilityState !== "visible");
+    window.addEventListener("blur", hide);
+    window.addEventListener("focus", show);
+    document.addEventListener("visibilitychange", show);
+    return () => {
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("focus", show);
+      document.removeEventListener("visibilitychange", show);
+    };
+  }, []);
+
+  const answered = Object.keys(selected).length;
+  const current = questions?.[index];
+
+  const choose = useCallback(
+    async (position: number, optionId: string) => {
+      const before = selected[position];
+      setSelected((prev) => ({ ...prev, [position]: optionId }));
+      setSaveError(false);
+      try {
+        const s = await answerMockExam(initial.id, position, optionId);
+        deadline.current = Date.now() + s.remainingMs;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) return onDone();
+        setSelected((prev) => {
+          const next = { ...prev };
+          if (before) next[position] = before;
+          else delete next[position];
+          return next;
+        });
+        setSaveError(true);
+      }
+    },
+    [initial.id, onDone, selected],
+  );
+
+  async function finish() {
+    setFinishing(true);
+    try {
+      await finishMockExam(initial.id);
+    } finally {
+      onDone();
+    }
+  }
+
+  const block = (e: ClipboardEvent | MouseEvent) => e.preventDefault();
+  const urgency = getTimeUrgency(remainingSec, initial.minutes * 60);
+  const watermark = useMemo(() => `${formatPhone(initial.watermark.phone, "")} · ${initial.watermark.id}`, [initial.watermark]);
+
+  return (
+    <div
+      className="exam-protected relative flex flex-col gap-4 select-none"
+      onCopy={block}
+      onCut={block}
+      onContextMenu={block}
+      onDragStart={block}
+      data-testid="mock-exam-session"
+    >
+      {/* Xira suv belgisi (telefon va ID) — butun maydon bo'ylab takrorlanadi. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden" data-testid="mock-exam-watermark">
+        <div className="absolute -inset-1/2 flex rotate-[-24deg] flex-wrap content-start gap-x-16 gap-y-14 opacity-[0.06]">
+          {Array.from({ length: 120 }, (_, i) => (
+            <span key={i} className="font-mono text-sm whitespace-nowrap text-foreground">
+              {watermark}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <header className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 px-4 py-3 backdrop-blur lg:top-2">
+        <div>
+          <h1 className="font-display text-lg font-bold text-foreground">{L.title}</h1>
+          <p className="text-xs text-muted-foreground" data-testid="mock-exam-progress">
+            {L.answeredOf(answered, total)}
+          </p>
+        </div>
+        <div
+          className={cn(
+            "flex items-center gap-2 rounded-xl px-3 py-1.5 font-mono text-lg font-bold tabular-nums",
+            urgency === "critical" ? "bg-danger/15 text-danger" : urgency === "warning" ? "bg-warning/15 text-warning" : "bg-foreground/[0.05] text-foreground",
+          )}
+          aria-label={L.timeLeft}
+          role="timer"
+          data-testid="mock-exam-timer"
+        >
+          <TimerIcon className="size-4" aria-hidden />
+          {formatClock(remainingSec)}
+        </div>
+      </header>
+
+      <nav aria-label={L.answeredOf(answered, total)} className="rounded-2xl border border-border bg-card p-3">
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1.5" data-testid="mock-exam-nav">
+          {Array.from({ length: total }, (_, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-current={i === index ? "step" : undefined}
+                aria-label={`${L.questionNo(i + 1)}${selected[i] ? " ✓" : ""}`}
+                data-answered={Boolean(selected[i])}
+                className={cn(
+                  "h-9 w-full rounded-lg border font-mono text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  selected[i] ? "border-brand/50 bg-brand/15 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+                  i === index && "ring-2 ring-brand",
+                )}
+              >
+                {i + 1}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="relative rounded-2xl border border-border bg-card p-4 sm:p-6" aria-live="polite">
+        {!current && <div className="skeleton-shimmer h-64 rounded-xl" aria-hidden />}
+        {current && (
+          <div className={cn("transition-[filter] duration-150", hidden && "pointer-events-none blur-md")} data-testid="mock-exam-question" data-blurred={hidden}>
+            <p className="text-xs font-semibold text-muted-foreground">{L.question(index + 1, total)}</p>
+            <p className="mt-2 text-base leading-relaxed font-semibold text-foreground sm:text-lg">{localize(current.question.text, locale)}</p>
+            {current.question.imageUrl && (
+              <div className="mt-3 max-w-xl">
+                <QuestionImage
+                  src={current.question.imageUrl}
+                  smallSrc={current.question.imageSmallUrl ?? null}
+                  alt={localize(current.question.text, locale)}
+                  width={current.question.imageWidth}
+                  height={current.question.imageHeight}
+                />
+              </div>
+            )}
+            <div className="mt-4 flex flex-col gap-2">
+              {current.question.options.map((o, i) => (
+                <AnswerOption
+                  key={o.id}
+                  label={`F${i + 1}`}
+                  text={localize(o.text, locale)}
+                  state={selected[current.position] === o.id ? "selected" : "idle"}
+                  disabled={remainingSec === 0}
+                  onSelect={() => choose(current.position, o.id)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        {hidden && (
+          <p className="absolute inset-x-4 top-1/2 z-20 flex -translate-y-1/2 items-center justify-center gap-2 rounded-xl bg-background/90 px-4 py-3 text-center text-sm font-semibold text-foreground" role="status">
+            <EyeOffIcon className="size-4" aria-hidden />
+            {L.blurred}
+          </p>
+        )}
+        {saveError && (
+          <p role="alert" className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-foreground" data-testid="mock-exam-save-error">
+            {L.saveError}
+          </p>
+        )}
+      </section>
+
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
+            <ChevronLeftIcon className="size-4" aria-hidden />
+            {L.prev}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setIndex((i) => Math.min(total - 1, i + 1))} disabled={index >= total - 1} data-testid="mock-exam-next">
+            {L.next}
+            <ChevronRightIcon className="size-4" aria-hidden />
+          </Button>
+        </div>
+        <Button size="sm" onClick={() => setFinishOpen(true)} data-testid="mock-exam-finish">
+          {L.finish}
+        </Button>
+      </div>
+
+      <Modal open={finishOpen} onOpenChange={(open) => !finishing && setFinishOpen(open)} title={L.finishTitle} description={total - answered > 0 ? L.finishUnanswered(total - answered) : L.finishAll}>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-testid="mock-exam-finish-dialog" data-unanswered={total - answered}>
+          <Button variant="secondary" onClick={() => setFinishOpen(false)} disabled={finishing}>
+            {L.backToExam}
+          </Button>
+          <Button onClick={finish} disabled={finishing} data-testid="mock-exam-finish-confirm">
+            {finishing ? L.finishing : L.finishConfirm}
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

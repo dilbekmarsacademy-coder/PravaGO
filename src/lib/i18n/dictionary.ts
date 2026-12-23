@@ -647,10 +647,37 @@ export interface Dictionary {
     nav: {
       home: string; course: string; training: string; random: string; tickets: string; saved: string;
       finalExam: string; certificates: string; subscription: string; profile: string;
-      mySubscription: string; help: string;
+      mySubscription: string; help: string; mockExam: string; results: string; mistakes: string; groupExam: string;
       groupLearn: string; groupAccount: string;
       menu: string; closeMenu: string; soon: string;
       upcoming: { exam: string; results: string; mistakes: string; rules: string; examQuestions: string; referral: string; battle: string };
+    };
+    mockExam: {
+      title: string; desc: string;
+      rulesTitle: string;
+      rules: (s: { questions: number; minutes: number; passCorrect: number }) => string[];
+      freeLeft: (n: number) => string; unlimited: string; freeUsed: string;
+      start: string; starting: string; resume: string; activeNote: (time: string) => string;
+      confirmTitle: string; confirmDesc: string; confirmStart: string; cancel: string;
+      notEnough: (n: number) => string; error: string; retry: string;
+      timeLeft: string; question: (n: number, total: number) => string; questionNo: (n: number) => string; answeredOf: (a: number, total: number) => string;
+      prev: string; next: string; finish: string; finishing: string;
+      finishTitle: string; finishUnanswered: (n: number) => string; finishAll: string; finishConfirm: string; backToExam: string;
+      blurred: string; saveError: string; timeUp: string;
+      resultTitle: string; passed: string; failed: string;
+      stats: { correct: string; wrong: string; unanswered: string; time: string };
+      needCorrect: (pass: number, total: number) => string;
+      review: string; yourAnswer: string; correctAnswer: string; noAnswer: string; explanation: string; explanationLocked: string; source: string;
+      toResults: string; toMistakes: string; again: string;
+    };
+    results: {
+      title: string; desc: string; empty: string; emptyDesc: string; startExam: string;
+      attempts: string; average: string; best: string; passedCount: string;
+      date: string; status: string; open: string; expired: string; inProgress: string;
+    };
+    mistakes: {
+      title: string; desc: string; noExam: string; noExamDesc: string; none: string; noneDesc: string; takeExam: string;
+      count: (n: number) => string; examOn: (date: string) => string;
     };
     help: { title: string; desc: string; descNoGroup: string; contact: string; contactDesc: string; contactCta: string };
     forcePassword: { title: string; desc: string; done: string };

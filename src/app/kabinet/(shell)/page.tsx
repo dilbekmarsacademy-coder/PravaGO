@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  BookOpenCheckIcon,
   ArrowRightIcon,
   CrownIcon,
   DicesIcon,
@@ -84,6 +85,8 @@ export default function KabinetHome() {
           <Tile href="/kabinet/random" icon={DicesIcon} title={t.kv2.home.random} desc={t.kv2.home.randomDesc} locked={!access.tests} testId="tile-random" />
           <Tile href="/kabinet/biletlar" icon={LayersIcon} title={t.kv2.home.tickets} desc={t.kv2.home.ticketsDesc} testId="tile-tickets" />
           <Tile href="/kabinet/saqlanganlar" icon={HeartIcon} title={t.kv2.home.saved} desc={t.kv2.home.savedDesc} testId="tile-saved" />
+          <Tile href="/kabinet/imtihon-topshirish" icon={BookOpenCheckIcon} title={t.kv2.mockExam.title} desc={t.kv2.mockExam.desc} testId="tile-mock-exam" />
+          <Tile href="/kabinet/xatolar" icon={XCircleIcon} title={t.kv2.mistakes.title} desc={t.kv2.mistakes.desc} testId="tile-mistakes" />
         </div>
       </section>
 

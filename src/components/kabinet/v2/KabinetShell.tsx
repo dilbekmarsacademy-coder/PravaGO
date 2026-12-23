@@ -34,6 +34,7 @@ import {
   UserIcon,
   UserPlusIcon,
   XIcon,
+  CircleXIcon,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -73,6 +74,13 @@ const LEARN: NavItem[] = [
   { href: "/kabinet/sertifikatlar", icon: AwardIcon, label: (t) => t.kv2.nav.certificates, needs: "tests", testId: "nav-certificates" },
 ];
 
+/** "Imtihon" guruhi (v2 4-bosqich): sinov imtihoni, natijalar, xato savollar. */
+const EXAM: NavItem[] = [
+  { href: "/kabinet/imtihon-topshirish", icon: BookOpenCheckIcon, label: (t) => t.kv2.nav.mockExam, testId: "nav-mock-exam" },
+  { href: "/kabinet/natijalar", icon: TrophyIcon, label: (t) => t.kv2.nav.results, testId: "nav-results" },
+  { href: "/kabinet/xatolar", icon: CircleXIcon, label: (t) => t.kv2.nav.mistakes, testId: "nav-mistakes" },
+];
+
 /**
  * "Hisob" bo'limi tarifga qarab: markaz o'quvchisida "Obuna sotib olish" yo'q — o'rniga
  * "Yordam"; faol Premium/Mentor egasida — "Mening obunam".
@@ -86,9 +94,6 @@ function accountItems(access: KabinetAccess): NavItem[] {
 
 /** Hali tayyor bo'lmagan bo'limlar — faqat V2_UPCOMING_SECTIONS yoqilganda ("Tez orada", bosilmaydi). */
 const UPCOMING: { icon: LucideIcon; label: (t: Dictionary) => string }[] = [
-  { icon: BookOpenCheckIcon, label: (t) => t.kv2.nav.upcoming.exam },
-  { icon: TrophyIcon, label: (t) => t.kv2.nav.upcoming.results },
-  { icon: XIcon, label: (t) => t.kv2.nav.upcoming.mistakes },
   { icon: ScrollTextIcon, label: (t) => t.kv2.nav.upcoming.rules },
   { icon: BookOpenCheckIcon, label: (t) => t.kv2.nav.upcoming.examQuestions },
   { icon: UserPlusIcon, label: (t) => t.kv2.nav.upcoming.referral },
@@ -241,6 +246,7 @@ function SidebarBody({ pathname, access, name, onLogout }: { pathname: string; a
       </div>
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label={t.kv2.nav.menu}>
         <NavGroup title={t.kv2.nav.groupLearn} items={LEARN} pathname={pathname} access={access} />
+        <NavGroup title={t.kv2.nav.groupExam} items={EXAM} pathname={pathname} access={access} />
         <NavGroup title={t.kv2.nav.groupAccount} items={accountItems(access)} pathname={pathname} access={access} />
         {V2_UPCOMING_SECTIONS && (
           <ul className="mt-4 flex flex-col gap-0.5 border-t border-sidebar-border pt-4" data-testid="nav-upcoming">

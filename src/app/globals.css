@@ -429,3 +429,15 @@ html[data-locale="uz-cyrl"] .font-mono {
   font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+
+/* Imtihon: chop etish yopiq (skrinshotdan to'liq himoya va'da qilinmaydi). */
+@media print {
+  body:has(.exam-protected) * {
+    visibility: hidden !important;
+  }
+}
+.exam-protected {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
