@@ -6,6 +6,7 @@
 import { LifeBuoyIcon } from "lucide-react";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { SupportCards } from "@/components/kabinet/v2/SupportCards";
+import { QA_GROUP_URL } from "@/config/business";
 
 export default function YordamPage() {
   const { t } = useLocale();
@@ -16,7 +17,7 @@ export default function YordamPage() {
           <LifeBuoyIcon className="size-6 text-neon-orange" aria-hidden />
           {t.kv2.help.title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t.kv2.help.desc}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{QA_GROUP_URL ? t.kv2.help.desc : t.kv2.help.descNoGroup}</p>
       </header>
       <SupportCards />
     </div>

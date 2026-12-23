@@ -44,7 +44,9 @@ export function SavedQuestionCard({ item, mode, now, onRemove, onNoteSaved }: Sa
   const keywords = revealed ? item.keywords : undefined;
   const location = topic
     ? labels.location(topicDayNumber(topic), topic.order, item.question.order)
-    : labels.questionNo(item.question.order);
+    : item.topicTitle && localize(item.topicTitle, locale)
+      ? `${localize(item.topicTitle, locale)} · ${labels.questionNo(item.question.order)}`
+      : labels.questionNo(item.question.order);
 
   function optionState(optionId: string): AnswerState {
     if (!reviewing || picked === null) return "idle";

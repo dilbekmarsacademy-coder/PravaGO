@@ -161,8 +161,9 @@ export default function SavedPage() {
             count: group.count,
             // Kurs tartibi: kun, so'ng kun ichidagi mavzu tartibi.
             rank: topic ? topicDayNumber(topic) * 100 + topic.order : Number.MAX_SAFE_INTEGER,
-            title: topic ? localize(topic.title, locale) : group.topicSlug,
-            short: topic ? t.kabinet.topicPage.dayTopic(topicDayNumber(topic), topic.order) : group.topicSlug,
+            // Bilet/to'plam: server bergan nom (tanlangan tilda); ichki slug hech qachon ko'rsatilmaydi.
+            title: topic ? localize(topic.title, locale) : localize(group.title ?? {}, locale) || t.saved.otherTopic,
+            short: topic ? t.kabinet.topicPage.dayTopic(topicDayNumber(topic), topic.order) : localize(group.title ?? {}, locale) || t.saved.otherTopic,
           };
         })
         .sort((a, b) => a.rank - b.rank),

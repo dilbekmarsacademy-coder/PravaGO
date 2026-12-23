@@ -1,4 +1,4 @@
-import { compareTickets } from "../common/tickets";
+import { compareTickets, topicTitleText } from "../common/tickets";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -6,7 +6,6 @@ import { AuditService } from "../admin/audit.service";
 import type { AdminUser } from "../admin/admin-request";
 import { QuestionEditorService, toEditable } from "../admin/content/question-editor.service";
 import type { QuestionInputDto } from "../admin/content/question-input.dto";
-import { toLocalizedText } from "../common/localized-text";
 import { PASS_PERCENT } from "../common/rules";
 import type { CreateCollectionDto, UpdateCollectionDto } from "./collections.dto";
 import { STUDENT_QUESTION_WHERE } from "../common/question-content";
@@ -232,6 +231,7 @@ export class CollectionsService {
       include: {
         _count: { select: { questions: { where: STUDENT_QUESTION_WHERE } } },
         testAttempts: { where: { userId }, select: { percent: true } },
+        group: { select: { isTickets: true } },
       },
     });
     return rows
@@ -242,8 +242,8 @@ export class CollectionsService {
           slug: t.slug,
           groupId: t.groupId,
           sortOrder: t.sortOrder,
-          rawTitle: t.title,
-          title: { ...toLocalizedText(t.titleCyrl ?? t.title, t.titleRu, t.title) },
+          rawTitle: { title: t.title, titleCyrl: t.titleCyrl, titleRu: t.titleRu },
+          title: topicTitleText(t),
           questionCount: t._count.questions,
           attempts: t.testAttempts.length,
           bestPercent: best,
@@ -265,7 +265,7 @@ export class CollectionsService {
       .map((g) => {
         const own = tests.filter((t) => t.groupId === g.id);
         // Biletlar raqami bo'yicha: 1, 2, … 10 (matn tartibida "10" "2" dan oldin tushmaydi).
-        if (g.isTickets) own.sort((a, b) => compareTickets({ title: a.rawTitle, sortOrder: a.sortOrder }, { title: b.rawTitle, sortOrder: b.sortOrder }));
+        if (g.isTickets) own.sort((a, b) => compareTickets({ ...a.rawTitle, sortOrder: a.sortOrder }, { ...b.rawTitle, sortOrder: b.sortOrder }));
         return { id: g.id, name: g.name, isTickets: g.isTickets, tests: own };
       })
       .filter((g) => g.tests.length > 0);

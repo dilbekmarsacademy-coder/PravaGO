@@ -1,3 +1,4 @@
+import { topicTitleText } from "../common/tickets";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AccessService } from "../access/access.service";
@@ -28,7 +29,7 @@ const recordSelect = {
   attemptId: true,
   note: true,
   createdAt: true,
-  topic: { select: { slug: true } },
+  topic: { select: { slug: true, title: true, titleCyrl: true, titleRu: true, group: { select: { isTickets: true } } } },
 } satisfies Prisma.SavedQuestionSelect;
 
 type RecordRow = Prisma.SavedQuestionGetPayload<{ select: typeof recordSelect }>;
@@ -37,6 +38,7 @@ function toRecord(row: RecordRow): SavedRecordDto {
   return {
     questionId: row.questionId,
     topicSlug: row.topic.slug,
+    topicTitle: topicTitleText(row.topic),
     sourceMode: row.sourceMode,
     attemptId: row.attemptId,
     note: row.note,
@@ -155,11 +157,14 @@ export class SavedService {
     });
     const topics = await this.prisma.topic.findMany({
       where: { id: { in: groups.map((g) => g.topicId) } },
-      select: { id: true, slug: true },
+      select: { id: true, slug: true, title: true, titleCyrl: true, titleRu: true, group: { select: { isTickets: true } } },
     });
-    const slugById = new Map(topics.map((topic) => [topic.id, topic.slug]));
+    const byId = new Map(topics.map((topic) => [topic.id, topic]));
     const byTopic = groups
-      .map((g) => ({ topicSlug: slugById.get(g.topicId) ?? "", count: g._count._all }))
+      .map((g) => {
+        const topic = byId.get(g.topicId);
+        return { topicSlug: topic?.slug ?? "", title: topic ? topicTitleText(topic) : {}, count: g._count._all };
+      })
       .filter((g) => g.topicSlug)
       .sort((a, b) => a.topicSlug.localeCompare(b.topicSlug));
     return {

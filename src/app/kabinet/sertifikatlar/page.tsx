@@ -91,7 +91,7 @@ export default function CertificatesPage() {
                   className={`flex items-center gap-4 rounded-2xl border p-4 text-left transition-colors ${selected === c.certificateNumber ? "border-brand bg-brand/10" : "border-border bg-card hover:border-brand/50"}`}
                   data-testid="certificate-card"
                 >
-                  <span className="glow-orange flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-background">
+                  <span className="glow-orange flex size-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-brand-foreground">
                     <AwardIcon className="size-5" />
                   </span>
                   <span className="min-w-0">

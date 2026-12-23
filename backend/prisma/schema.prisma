@@ -245,6 +245,7 @@ model User {
   @@index([type])
   @@index([registrationIp, registeredAt])
   @@index([siteAccessBlocked])
+  mockExamAttempts       MockExamAttempt[]
 }
 
 enum UserType {
@@ -1134,3 +1135,51 @@ model Subscription {
   @@index([userId])
 }
 
+// ───────────────────────── v2: Imtihon topshirish (sinov imtihoni) ─────────────────────────
+// Haftalik reset va arxiv bu jadvallarga TEGMAYDI (weekly-reset.service.ts ro'yxatida yo'q).
+
+/// Bitta imtihon urinishi. Vaqt faqat serverda (startedAt, deadlineAt); sozlamalar
+/// (savol soni, vaqt, o'tish chegarasi) boshlanganda nusxalanadi — keyin o'zgarsa ham natija buzilmaydi.
+model MockExamAttempt {
+  id           String         @id @default(uuid())
+  userId       String
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// in_progress | finished | expired
+  status       String         @default("in_progress") @db.VarChar(20)
+  startedAt    DateTime       @default(now()) @db.Timestamptz(3)
+  deadlineAt   DateTime       @db.Timestamptz(3)
+  finishedAt   DateTime?      @db.Timestamptz(3)
+  total        Int
+  /// Boshlanganda belgilangan vaqt (daqiqa) va o'tish uchun kerakli to'g'ri javoblar.
+  minutes      Int
+  passCorrect  Int
+  /// Obunasiz (bepul) urinish edi.
+  free         Boolean        @default(false)
+  answered     Int            @default(0)
+  correct      Int            @default(0)
+  passed       Boolean?
+  items        MockExamItem[]
+
+  @@index([userId, startedAt])
+  @@index([status, deadlineAt])
+}
+
+/// Urinishdagi bitta savol. Savol matni, rasmi, variantlari (ko'rsatilgan tartibda),
+/// izohi va to'g'ri javob boshlanganda `snapshot`ga saqlanadi — keyingi tahrir natijani buzmaydi.
+/// Savolga FK yo'q: savol o'chirilsa ham urinish va xatolar ro'yxati saqlanadi.
+model MockExamItem {
+  id               String          @id @default(uuid())
+  attemptId        String
+  attempt          MockExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  position         Int
+  questionId       String
+  /// { text, imageUrl, imageSmallUrl?, imageWidth, imageHeight, options: [{ id, text }], explanation }
+  snapshot         Json
+  correctOptionId  String          @db.VarChar(64)
+  selectedOptionId String?         @db.VarChar(64)
+  correct          Boolean?
+  answeredAt       DateTime?       @db.Timestamptz(3)
+
+  @@unique([attemptId, position])
+  @@index([questionId])
+}

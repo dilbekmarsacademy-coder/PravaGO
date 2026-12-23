@@ -97,6 +97,8 @@ export class QuestionIdParamDto {
 // ---- Javoblar ----
 
 export class SavedRecordDto {
+  /** Mavzu/bilet nomi (ichki slug o'rniga ko'rsatish uchun). */
+  topicTitle: LocalizedTextDto;
   questionId: string;
   topicSlug: string;
   sourceMode: SavedSourceModeValue;
@@ -146,5 +148,6 @@ export interface SavedListDto {
 export interface SavedCountDto {
   total: number;
   limit: number;
-  byTopic: { topicSlug: string; count: number }[];
+  /** `title` — o'quvchiga ko'rinadigan nom (bilet/to'plam nomi uch tilda); ichki slug ko'rsatilmaydi. */
+  byTopic: { topicSlug: string; title: LocalizedTextDto; count: number }[];
 }

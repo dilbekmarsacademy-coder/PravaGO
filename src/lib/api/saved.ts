@@ -13,6 +13,8 @@ export type SavedSort = "new" | "old";
 export interface SavedRecord {
   questionId: string;
   topicSlug: string;
+  /** Mavzu/bilet nomi uch tilda (ichki slug foydalanuvchiga ko'rsatilmaydi). Eski backend'da yo'q. */
+  topicTitle?: LocalizedText;
   sourceMode: SavedSourceMode;
   attemptId: string | null;
   note: string | null;
@@ -46,7 +48,7 @@ export interface SavedPage {
 export interface SavedCount {
   total: number;
   limit: number;
-  byTopic: { topicSlug: string; count: number }[];
+  byTopic: { topicSlug: string; title?: LocalizedText; count: number }[];
 }
 
 export interface SavedListParams {

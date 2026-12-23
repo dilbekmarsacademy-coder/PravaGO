@@ -40,7 +40,7 @@ export default function MavzuPage({ params }: MavzuPageProps) {
           className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-brand/20 blur-[80px]"
           aria-hidden="true"
         />
-        <span className="glow-orange relative flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 font-mono text-xl font-bold text-background tabular-nums">
+        <span className="glow-orange relative flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 font-mono text-xl font-bold text-brand-foreground tabular-nums">
           {topic.order}
         </span>
         <div className="relative w-full">

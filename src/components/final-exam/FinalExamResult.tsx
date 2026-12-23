@@ -134,7 +134,7 @@ export function FinalExamResult({ state }: { state: AttemptState }) {
       {outcome === "passed" && (
         <Card className="relative overflow-hidden border-success/40 bg-gradient-to-br from-success/10 to-brand/5 p-6" data-testid="exam-passed">
           <div className="flex items-start gap-3">
-            <span className="glow-orange flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-background">
+            <span className="glow-orange flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-brand-foreground">
               <AwardIcon className="size-5" />
             </span>
             <div>

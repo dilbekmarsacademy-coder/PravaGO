@@ -71,7 +71,9 @@ export default function SavedCard() {
               const text = localize(item.question.text, locale);
               const location = topic
                 ? t.saved.item.location(topicDayNumber(topic), topic.order, item.question.order)
-                : t.saved.item.questionNo(item.question.order);
+                : item.topicTitle && localize(item.topicTitle, locale)
+                  ? `${localize(item.topicTitle, locale)} · ${t.saved.item.questionNo(item.question.order)}`
+                  : t.saved.item.questionNo(item.question.order);
               return (
                 <li key={item.questionId}>
                   <Link

@@ -70,7 +70,7 @@ export function StartExamDialog({ open, onOpenChange, overview }: { open: boolea
       open={open}
       onOpenChange={onOpenChange}
       icon={
-        <span className="glow-orange flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-background">
+        <span className="glow-orange flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-brand-foreground">
           <FlagIcon className="size-5" />
         </span>
       }

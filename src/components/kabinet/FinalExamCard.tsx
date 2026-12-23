@@ -70,7 +70,7 @@ export default function FinalExamCard({ poolSize }: FinalExamCardProps) {
           <span
             className={cn(
               "flex size-11 shrink-0 items-center justify-center rounded-full",
-              isAvailable ? "glow-orange bg-gradient-to-br from-brand to-brand-2 text-background" : "bg-brand/15 text-brand",
+              isAvailable ? "glow-orange bg-gradient-to-br from-brand to-brand-2 text-brand-foreground" : "bg-brand/15 text-brand",
             )}
           >
             {isAvailable ? <FlagIcon className="size-5" /> : <LockIcon className="size-5" />}

@@ -45,6 +45,10 @@ export class PaymentsService {
   /** /tolov: foydalanuvchi to'lov so'rovi. Kutilayotgani bo'lsa — o'sha qaytadi (takror yaratilmaydi). */
   async request(userId: string, userNote: string | undefined): Promise<MyPaymentDto> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    // Markaz o'quvchisi kursni markaz orqali oladi — qo'lda to'lov so'rovi ham (Payme/Click kabi) yo'q.
+    if (user?.type === "CENTER") {
+      throw new ConflictException({ statusCode: 409, code: "CENTER_ACCOUNT", message: "Markaz o'quvchisiga onlayn to'lov kerak emas" });
+    }
     if (!user?.registeredAt) {
       throw new BadRequestException({ statusCode: 400, code: "NOT_REGISTERED", message: "Avval ro'yxatdan o'ting" });
     }

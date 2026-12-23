@@ -101,7 +101,7 @@ export default function KabinetHome() {
           />
         )}
         {access.tier === "center" ? (
-          <ActionCard href="/kabinet/yordam" icon={<LifeBuoyIcon className="size-5" aria-hidden />} title={t.kv2.home.help} desc={t.kv2.home.helpDesc} testId="home-help" accent />
+          <ActionCard href="/kabinet/yordam" icon={<LifeBuoyIcon className="size-5" aria-hidden />} title={t.kv2.home.help} desc={QA_GROUP_URL ? t.kv2.home.helpDesc : t.kv2.home.helpDescNoGroup} testId="home-help" accent />
         ) : (
           <ActionCard href="/kabinet/obuna" icon={<CrownIcon className="size-5" aria-hidden />} title={access.tier === "premium" || access.tier === "mentor" ? t.kv2.nav.mySubscription : t.kv2.home.buy} desc={t.kv2.home.buyDesc} testId="home-buy" accent />
         )}

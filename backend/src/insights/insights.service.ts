@@ -1,3 +1,4 @@
+import { topicTitleText } from "../common/tickets";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -65,8 +66,11 @@ export class InsightsService {
   async stats(userId: string, locale: InsightLocale = "uz-latn"): Promise<InsightStats> {
     const topics = await loadCourseTopics(this.prisma);
     const ru = new Map((await this.prisma.topic.findMany({ where: { titleRu: { not: null } }, select: { id: true, titleRu: true } })).map((t) => [t.id, t.titleRu!]));
-    const title = (t: { id: string; title: string; titleCyrl: string | null }) =>
-      locale === "ru" && ru.get(t.id) ? ru.get(t.id)! : locale === "uz-cyrl" && t.titleCyrl ? t.titleCyrl : t.title;
+    // Biletlarda nom raqamdan (uch tilda bir xil) — `topicTitleText`; ichki slug ko'rsatilmaydi.
+    const title = (t: { id: string; title: string; titleCyrl: string | null; group?: { isTickets: boolean } | null }) => {
+      const text = topicTitleText({ ...t, titleRu: ru.get(t.id) ?? null });
+      return (locale === "ru" ? text.ru : locale === "uz-cyrl" ? text.cyrl : text.uz) || text.uz || text.cyrl || t.title;
+    };
     const [byTopic, last, recent, answers, wrongByTopic] = await Promise.all([
       // Faqat joriy (haftalik yangilanishda arxivlanmagan) natijalar.
       this.prisma.topicTestAttempt.groupBy({ by: ["topicId"], where: { userId, archivedAt: null }, _max: { percent: true }, _count: { _all: true } }),
@@ -86,7 +90,7 @@ export class InsightsService {
     const correct = answers.find((a) => a.correct)?._count._all ?? 0;
     const totalAnswers = answers.reduce((a, r) => a + r._count._all, 0);
     const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
-    const allTopics = await this.prisma.topic.findMany({ where: { id: { in: wrongByTopic.map((w) => w.topicId) } }, select: { id: true, slug: true, title: true, titleCyrl: true } });
+    const allTopics = await this.prisma.topic.findMany({ where: { id: { in: wrongByTopic.map((w) => w.topicId) } }, select: { id: true, slug: true, title: true, titleCyrl: true, group: { select: { isTickets: true } } } });
     return {
       attempts,
       lastAttemptAt: last?.createdAt.toISOString() ?? null,

@@ -538,6 +538,7 @@ export const uzLatn: Dictionary = {
   },
 
   saved: {
+    otherTopic: "Boshqa testlar",
     title: "Sevimli savollar",
     total: (count) => `${num(count)} ta savol`,
     headerAria: (count) => `Sevimli savollar: ${num(count)} ta savol`,
@@ -674,14 +675,14 @@ export const uzLatn: Dictionary = {
       upcoming: { exam: "Imtihon", results: "Natijalar", mistakes: "Xatolar", rules: "Qoidalar", examQuestions: "Imtihonda tushgan savol", referral: "Do'stni taklif qilish", battle: "Bilimlar jangi" },
     },
     forcePassword: { title: "Yangi parol qo'ying", desc: "Siz admin bergan vaqtinchalik parol bilan kirdingiz. Davom etish uchun o'zingizning yangi parolingizni qo'ying.", done: "Yangi parol saqlandi" },
-    help: { title: "Yordam", desc: "Savol yoki muammo bo'lsa — adminga yozing yoki savol-javob guruhida so'rang." },
+    help: { title: "Yordam", desc: "Savol yoki muammo bo'lsa — adminga yozing yoki savol-javob guruhida so'rang.", descNoGroup: "Savol yoki muammo bo'lsa — adminga Telegram'da yozing.", contact: "Aloqa", contactDesc: "Telefon, elektron pochta va ish vaqti — aloqa sahifasida.", contactCta: "Aloqa sahifasi" },
     bottom: { language: "Til", theme: "Rejim", light: "Kun", dark: "Tun", logout: "Chiqish" },
     tier: { none: "Obunasiz", standart: "Standart", premium: "Premium", mentor: "Mentor", center: "Markaz o'quvchisi" },
     home: {
       hello: (name) => `Salom, ${name}!`,
       subtitle: "Bugun nimadan boshlaymiz?",
       qaGroup: "Savol-javob guruhi", qaGroupDesc: "Savollaringizni yozing — mutaxassis va o'quvchilar javob beradi",
-      buy: "Obuna sotib olish", buyDesc: "Tariflar: testlar, biletlar va videodarslar", help: "Yordam", helpDesc: "Adminga yozish va savol-javob guruhi",
+      buy: "Obuna sotib olish", buyDesc: "Tariflar: testlar, biletlar va videodarslar", help: "Yordam", helpDesc: "Adminga yozish va savol-javob guruhi", helpDescNoGroup: "Adminga yozish",
       apps: "Ilovalar", appsDesc: "Telefon va kompyuter uchun", notLaunched: "Hozircha ishga tushmagan",
       counters: { saved: "Sevimli savollar", mistakes: "Xato savollar", total: "Saytdagi savollar" },
       testSection: "Mavzu bo'yicha bilimimni sinash",

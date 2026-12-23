@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OFFER_VERSION } from "../src/common/registration";
 import { AppModule } from "../src/app.module";
 import { AuthService } from "../src/auth/auth.service";
+import { issuePasswordSession } from "../src/auth/session-issue";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { reviewAllKeywords } from "./helpers/keywords";
 import { adminHeaders, configureAdminEnv, createTestAdmin } from "./helpers/admin";
@@ -129,6 +130,17 @@ describe("ro'yxatdan o'tish: rozilik va IP limiti", () => {
 });
 
 describe("to'lov va kirish huquqi", () => {
+  it("markaz o'quvchisi — qo'lda to'lov so'rovi ham 409 CENTER_ACCOUNT, yozuv yaratilmaydi", async () => {
+    const center = await prisma.user.create({
+      data: { type: "CENTER", login: `e2e-pay-center-${Date.now()}`, phone: "+998900000091", firstName: "Markaz", lastName: "O'quvchi", registeredAt: new Date(), centerAccess: true },
+    });
+    const { token } = await issuePasswordSession(prisma, { id: center.id, type: "CENTER" }, "Mozilla/5.0 (Macintosh) Chrome/120");
+    const res = await http().post("/payments/request").set({ Authorization: `Bearer ${token}` }).send({ note: "Kartadan o'tkazdim" }).expect(409);
+    expect((res.body as { code: string }).code).toBe("CENTER_ACCOUNT");
+    expect(await prisma.payment.count({ where: { userId: center.id } })).toBe(0);
+    await prisma.user.delete({ where: { id: center.id } });
+  });
+
   it("to'lovsiz — test 403 PAYMENT_REQUIRED; tasdiqlangach ochiladi; bekor qilinsa yopiladi", async () => {
     const auth = await newUser();
     await http().post("/me/register").set(auth).send({ ...profile, phone: "900000003" }).expect(200);

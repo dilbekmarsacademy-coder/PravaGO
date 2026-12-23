@@ -503,6 +503,8 @@ export interface Dictionary {
   };
 
   saved: {
+    /** Nomi aniqlanmagan mavzu (ichki kod o'rniga). */
+    otherTopic: string;
     title: string;
     total: (count: number) => string;
     /** Kabinet header'idagi ikonka uchun. */
@@ -650,7 +652,7 @@ export interface Dictionary {
       menu: string; closeMenu: string; soon: string;
       upcoming: { exam: string; results: string; mistakes: string; rules: string; examQuestions: string; referral: string; battle: string };
     };
-    help: { title: string; desc: string };
+    help: { title: string; desc: string; descNoGroup: string; contact: string; contactDesc: string; contactCta: string };
     forcePassword: { title: string; desc: string; done: string };
     bottom: { language: string; theme: string; light: string; dark: string; logout: string };
     tier: { none: string; standart: string; premium: string; mentor: string; center: string };
@@ -659,7 +661,7 @@ export interface Dictionary {
       subtitle: string;
       qaGroup: string; qaGroupDesc: string;
       buy: string; buyDesc: string;
-      help: string; helpDesc: string;
+      help: string; helpDesc: string; helpDescNoGroup: string;
       apps: string; appsDesc: string; notLaunched: string;
       counters: { saved: string; mistakes: string; total: string };
       testSection: string;

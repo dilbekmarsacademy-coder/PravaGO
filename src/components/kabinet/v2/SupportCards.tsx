@@ -3,7 +3,8 @@
 // "Taklif va murojaat" (admin Telegrami) va "Savol-javob guruhi" kartalari —
 // "Obuna" va markaz o'quvchisining "Yordam" sahifasida bir xil.
 
-import { MessageSquareIcon } from "lucide-react";
+import Link from "next/link";
+import { MessageSquareIcon, PhoneIcon } from "lucide-react";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { ADMIN_TELEGRAM_URL, QA_GROUP_URL } from "@/config/business";
 import { TelegramIcon } from "@/components/shared/TelegramIcon";
@@ -39,6 +40,19 @@ export function SupportCards() {
             </a>
           </div>
         )}
+      {/* Guruh havolasi sozlanmagan bo'lsa — aloqa sahifasi: bo'lim bo'sh ko'rinmaydi, guruh tilga olinmaydi. */}
+      {!QA_GROUP_URL && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="contact-card">
+          <div className="flex items-center gap-2">
+            <PhoneIcon className="size-5 text-neon-orange" aria-hidden />
+            <h2 className="font-display font-bold text-foreground">{t.kv2.help.contact}</h2>
+          </div>
+          <p className="text-sm text-muted-foreground">{t.kv2.help.contactDesc}</p>
+          <Link href="/aloqa" className={buttonClasses({ variant: "secondary", size: "md", className: "self-start" })}>
+            {t.kv2.help.contactCta}
+          </Link>
+        </div>
+      )}
     </section>
   );
 }
