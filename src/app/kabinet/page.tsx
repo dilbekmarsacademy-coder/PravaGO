@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LockIcon, RotateCcwIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react";
-import { getRegistration, getUnlockAll, clearRegistration, syncAccount, useRegistration } from "@/lib/registration-store";
+import { getRegistration, getUnlockAll, syncAccount, useRegistration } from "@/lib/registration-store";
 import { getDashboardData, type DashboardData } from "@/lib/api/course";
-import { clearSessionToken, isCenterSession } from "@/lib/api/session";
-import { logoutSession } from "@/lib/api/center";
-import { resetSavedStore } from "@/lib/saved/store";
+import { signOut } from "@/lib/api/auth";
 import { applyLocale, useLocale } from "@/lib/i18n/useLocale";
 import { buildCourseState } from "@/lib/progress/unlock";
 import type { ExamStatus } from "@/components/home/types";
@@ -97,12 +95,8 @@ export default function KabinetPage() {
   }
 
   async function handleLogout() {
-    // Markaz o'quvchisi: serverdagi yagona faol sessiya ham bo'shatiladi.
-    if (isCenterSession()) await logoutSession();
-    clearRegistration();
-    // Keyingi foydalanuvchi oldingisining saqlanganlarini ko'rmasligi uchun.
-    clearSessionToken();
-    resetSavedStore();
+    // Serverdagi sessiya ham yopiladi; keyingi foydalanuvchi oldingisining ma'lumotlarini ko'rmaydi.
+    await signOut();
     router.push("/");
   }
 

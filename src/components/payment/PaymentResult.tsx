@@ -48,7 +48,7 @@ export default function PaymentResult({
   if (status === "success") {
     return (
       <div className="glass flex flex-col items-center gap-4 rounded-2xl p-10 text-center">
-        <span className="glow-orange flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 text-background">
+        <span className="glow-orange flex size-16 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 text-on-orange">
           <CheckIcon className="size-7" strokeWidth={2.5} />
         </span>
         <div>
@@ -80,7 +80,7 @@ export default function PaymentResult({
       <Button
         type="button"
         onClick={onRetry}
-        className="glow-orange-hover mt-2 h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-background"
+        className="glow-orange-hover mt-2 h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-on-orange"
       >
         Qayta urinish
       </Button>

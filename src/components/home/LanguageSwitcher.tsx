@@ -29,7 +29,7 @@ export default function LanguageSwitcher({ className }: LanguageSwitcherProps) {
           className={cn(
             "rounded-full px-2 py-1.5 font-mono text-[0.68rem] font-bold tracking-wide transition-colors",
             locale === item.value
-              ? "bg-gradient-to-r from-neon-orange to-neon-orange-2 text-background"
+              ? "bg-gradient-to-r from-neon-orange to-neon-orange-2 text-on-orange"
               : "text-muted-foreground hover:text-foreground",
           )}
         >

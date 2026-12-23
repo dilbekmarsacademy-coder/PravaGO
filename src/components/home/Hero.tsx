@@ -1,16 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { GraduationCapIcon, RocketIcon } from "lucide-react";
+import { RocketIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/useLocale";
 import HeroBackground from "./HeroBackground";
-import EnrollButton from "./EnrollButton";
 
 interface HeroProps {
   onStart: () => void;
-  /** "Men shu yerda o'qiyman" — o'quv markaz o'quvchisi kirishi. */
-  onCenterLogin: () => void;
 }
 
 const container = {
@@ -30,7 +27,7 @@ const item = {
   },
 };
 
-export default function Hero({ onStart, onCenterLogin }: HeroProps) {
+export default function Hero({ onStart }: HeroProps) {
   const { t } = useLocale();
 
   return (
@@ -84,35 +81,18 @@ export default function Hero({ onStart, onCenterLogin }: HeroProps) {
         >
           <Button
             onClick={onStart}
-            className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-7 py-3.5 text-base font-bold text-background"
+            data-testid="hero-start"
+            className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-7 py-3.5 text-base font-bold text-on-orange"
           >
             {t.hero.ctaPrimary}
             <RocketIcon className="size-4" />
           </Button>
           <a
             href="#qanday-ishlaydi"
-            className="rounded-full border border-border px-7 py-3.5 text-base font-medium text-foreground/90 transition-colors hover:border-neon-cyan/50 hover:text-neon-cyan"
+            className="rounded-full border border-border px-7 py-3.5 text-base font-medium text-foreground/90 transition-colors hover:border-gold/50 hover:text-gold"
           >
             {t.hero.ctaSecondary}
           </a>
-        </motion.div>
-
-        {/* Qo'shimcha: Telegram orqali kursga yozilish (asosiy tugmalar o'zgarmagan). */}
-        <motion.div variants={item} className="mt-4">
-          <EnrollButton section="hero" />
-        </motion.div>
-
-        <motion.div variants={item} className="mt-6 flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onCenterLogin}
-            data-testid="center-login-open"
-            className="glass inline-flex items-center gap-2 rounded-full border border-neon-cyan/40 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-neon-cyan hover:text-neon-cyan"
-          >
-            <GraduationCapIcon className="size-4 text-neon-cyan" />
-            {t.centerLogin.button}
-          </button>
-          <span className="text-xs text-muted-foreground">{t.centerLogin.buttonHint}</span>
         </motion.div>
 
         <motion.p

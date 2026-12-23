@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { ThrottlerGuard } from "@nestjs/throttler";
+import { requestIp } from "../common/request-ip";
 import type { AdminRequest } from "../admin/admin-request";
 
 /**
@@ -14,6 +15,7 @@ export class UserThrottlerGuard extends ThrottlerGuard {
     const req = raw as unknown as AdminRequest;
     if (req.admin) return `admin:${req.admin.id}`;
     if (req.adminProxy && req.clientIp) return `ip:${req.clientIp}`;
-    return req.user ? `user:${req.user.id}` : `ip:${String(req.ip)}`;
+    // Vercel'da req.ip — platforma proksisi; haqiqiy mijoz IP'si sarlavhada (requestIp).
+    return req.user ? `user:${req.user.id}` : `ip:${requestIp(req)}`;
   }
 }

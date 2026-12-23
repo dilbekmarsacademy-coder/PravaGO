@@ -19,7 +19,7 @@ export default function BuyButton() {
         {t.onlinePay.buy}
       </button>
       <span className="text-center text-xs text-muted-foreground">{t.onlinePay.buySoon}</span>
-      <Link href="/qaytarish" className="text-center text-xs text-muted-foreground underline-offset-2 hover:text-neon-cyan hover:underline">
+      <Link href="/qaytarish" className="text-center text-xs text-muted-foreground underline-offset-2 hover:text-gold hover:underline">
         {t.footer.links.refund}
       </Link>
     </div>

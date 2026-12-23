@@ -27,7 +27,7 @@ export default function PublicHeader() {
               key={item.href}
               href={item.href}
               className={cn(
-                "rounded-full px-3 py-1.5 text-sm transition-colors hover:text-neon-cyan",
+                "rounded-full px-3 py-1.5 text-sm transition-colors hover:text-gold",
                 pathname === item.href ? "font-semibold text-foreground" : "text-muted-foreground",
               )}
             >
@@ -37,7 +37,7 @@ export default function PublicHeader() {
           <Link
             href="/"
             aria-label="Bosh sahifa"
-            className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:border-neon-cyan/50 hover:text-neon-cyan sm:inline-flex"
+            className="hidden items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:border-gold/50 hover:text-gold sm:inline-flex"
           >
             <HomeIcon className="size-4" />
             Bosh sahifa

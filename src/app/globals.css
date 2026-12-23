@@ -33,14 +33,15 @@
   --secondary-foreground: #0b0e14;
   --muted: rgba(11, 14, 20, 0.045);
   --muted-foreground: #5b6472;
-  --accent: #0098b3;
+  /* Ikkinchi aksent — oltin (v2; avval ko'k-feruza). Oq fonda matn kontrasti 5.5:1. */
+  --accent: #8a6100;
   --accent-foreground: #ffffff;
   --destructive: #e0233f;
   --border: rgba(11, 14, 20, 0.1);
   --input: rgba(11, 14, 20, 0.12);
   --ring: #ff5e00;
   --chart-1: #ff5e00;
-  --chart-2: #0098b3;
+  --chart-2: #8a6100;
   --chart-3: #0b0e14;
   --chart-4: #d1650a;
   --chart-5: #7c8494;
@@ -58,7 +59,9 @@
   --surface-2: #ffffff;
   --neon-orange: #ff5e00;
   --neon-orange-2: #ff8800;
-  --neon-cyan: #0098b3;
+  --gold: #8a6100;
+  /* To'q sariq tugma ustidagi matn: 6.5:1 (oq matn atigi 3:1 bo'lardi). */
+  --on-orange: #0b0e14;
   --neon-green: #128a4e;
   --neon-amber: #b8790a;
   --neon-red: #d81b46;
@@ -74,7 +77,7 @@
   --success: var(--neon-green);
   --danger: var(--neon-red);
   --warning: var(--neon-amber);
-  --info: var(--neon-cyan);
+  --info: var(--gold);
   --shadow-card: 0 1px 2px rgba(11, 14, 20, 0.06), 0 8px 24px -12px rgba(11, 14, 20, 0.18);
 }
 
@@ -91,14 +94,15 @@
   --secondary-foreground: #f3f6fb;
   --muted: rgba(255, 255, 255, 0.05);
   --muted-foreground: #93a0b8;
-  --accent: #00e5ff;
+  /* Oltin: qora fonda kontrast 12:1. */
+  --accent: #f5c542;
   --accent-foreground: #070a0f;
   --destructive: #ff3b5c;
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.12);
   --ring: #ff5e00;
   --chart-1: #ff5e00;
-  --chart-2: #00e5ff;
+  --chart-2: #f5c542;
   --chart-3: #f3f6fb;
   --chart-4: #ff8800;
   --chart-5: #4b5566;
@@ -115,7 +119,8 @@
   --surface-2: #0d1117;
   --neon-orange: #ff5e00;
   --neon-orange-2: #ff8800;
-  --neon-cyan: #00e5ff;
+  --gold: #f5c542;
+  --on-orange: #070a0f;
   --neon-green: #22ff9c;
   --neon-amber: #ffc022;
   --neon-red: #ff3b5c;
@@ -177,7 +182,8 @@
   --color-surface-2: var(--surface-2);
   --color-neon-orange: var(--neon-orange);
   --color-neon-orange-2: var(--neon-orange-2);
-  --color-neon-cyan: var(--neon-cyan);
+  --color-gold: var(--gold);
+  --color-on-orange: var(--on-orange);
   --color-neon-green: var(--neon-green);
   --color-neon-amber: var(--neon-amber);
   --color-neon-red: var(--neon-red);
@@ -257,7 +263,7 @@ body::before {
   }
 
   .text-gradient-speed {
-    background-image: linear-gradient(90deg, var(--neon-orange) 0%, var(--neon-orange-2) 45%, var(--neon-cyan) 100%);
+    background-image: linear-gradient(90deg, var(--neon-orange) 0%, var(--neon-orange-2) 45%, var(--gold) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

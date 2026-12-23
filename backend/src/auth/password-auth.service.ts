@@ -3,18 +3,18 @@ import { Prisma } from "@prisma/client";
 import { getDummyHash, hashSecret, verifySecret } from "../admin/password";
 import { passwordProblems } from "../common/password-policy";
 import { normalizePhone } from "../common/phone";
-import { OFFER_VERSION, registrationsPerIpPerHour } from "../common/registration";
+import { OFFER_VERSION } from "../common/registration";
 import { PrismaService } from "../prisma/prisma.service";
 import { SITE_CLOSED_ERROR, type SessionUser } from "./auth.service";
 import {
   IP_LOGIN_MAX_FAILURES,
-  IP_REGISTER_MAX_ATTEMPTS,
   PHONE_LOGIN_MAX_FAILURES,
   PHONE_REGISTER_MAX_ATTEMPTS,
   loginFailures,
   phoneKey,
   rateLimited,
   registerAttempts,
+  registerIpLimitPerHour,
   registerKey,
 } from "./login-limits";
 import type { PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
@@ -67,9 +67,9 @@ export class PasswordAuthService {
 
     const ua = userAgent?.slice(0, 300) || null;
     const key = registerKey(phone);
+    // IP: soatiga N ta urinish (muvaffaqiyatlilari ham shu hisobda — eski IP-soat limiti bilan bir xil son).
     const attempts = await registerAttempts(this.prisma, key, ip);
-    const recentRegistrations = await this.prisma.user.count({ where: { registrationIp: ip, registeredAt: { gte: new Date(Date.now() - 3600_000) } } });
-    if (attempts.key >= PHONE_REGISTER_MAX_ATTEMPTS || attempts.ip >= IP_REGISTER_MAX_ATTEMPTS || recentRegistrations >= registrationsPerIpPerHour()) {
+    if (attempts.key >= PHONE_REGISTER_MAX_ATTEMPTS || attempts.ip >= registerIpLimitPerHour()) {
       await this.prisma.userLoginAttempt.create({ data: { login: key, ip, success: false, reason: "rate_limited", userAgent: ua } });
       throw rateLimited("REGISTER_RATE_LIMITED");
     }
@@ -92,7 +92,7 @@ export class PasswordAuthService {
     const now = new Date();
     const profile = {
       firstName: input.firstName.trim(),
-      lastName: input.lastName?.trim() || null,
+      lastName: input.lastName.trim(),
       phone,
       passwordHash,
       examStatus: input.examStatus,

@@ -43,7 +43,7 @@ function TariffCard({ tariff, plan, online }: { tariff: Tariff; plan: Dictionary
       data-testid={`tariff-${tariff.id}`}
     >
       {tariff.popular && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-3 py-1 font-mono text-[0.65rem] font-bold tracking-wide text-background uppercase">
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-3 py-1 font-mono text-[0.65rem] font-bold tracking-wide text-on-orange uppercase">
           {t.pricing.ommabop}
         </span>
       )}

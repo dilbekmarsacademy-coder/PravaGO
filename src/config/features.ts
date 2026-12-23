@@ -11,3 +11,10 @@ export const SHOW_TESTIMONIALS = process.env.NEXT_PUBLIC_SHOW_TESTIMONIALS === "
  * OtpStep o'tkazib yuboriladi (kodi saqlangan). Backend: SMS_VERIFICATION_ENABLED.
  */
 export const SMS_VERIFICATION_ENABLED = process.env.NEXT_PUBLIC_SMS_VERIFICATION_ENABLED === "true";
+
+/**
+ * Telegram bot (@pravaishonch_bot) tayyormi: kirish oynasidagi "Telegram orqali
+ * tiklash" va "Telegram bot orqali oson ro'yxatdan o'ting" tugmalari. Bot ishga
+ * tushguncha yopiq.
+ */
+export const TELEGRAM_BOT_ENABLED = process.env.NEXT_PUBLIC_TELEGRAM_BOT_ENABLED === "true";

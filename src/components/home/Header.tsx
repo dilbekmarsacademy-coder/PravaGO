@@ -11,10 +11,20 @@ import Link from "next/link";
 import { Logo } from "@/components/shared/Logo";
 
 interface HeaderProps {
-  onRegisterClick: () => void;
+  /** "Kirish" — kirish oynasi (kirgan foydalanuvchi — kabinet). */
+  onLogin: () => void;
+  /** "Boshlash" — ro'yxatdan o'tish oynasi (kirgan foydalanuvchi — kabinet). */
+  onStart: () => void;
+  /** Foydalanuvchi akkauntga kirgan — ikkala tugma o'rniga "Kabinetga o'tish". */
+  signedIn: boolean;
 }
 
-export default function Header({ onRegisterClick }: HeaderProps) {
+const START_BUTTON =
+  "glow-orange-hover h-auto shrink-0 rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-5 py-2.5 text-sm font-bold whitespace-nowrap text-on-orange hover:from-neon-orange hover:to-neon-orange-2";
+const LOGIN_BUTTON =
+  "h-auto shrink-0 rounded-full border border-border bg-transparent px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-foreground hover:border-gold hover:bg-transparent hover:text-gold";
+
+export default function Header({ onLogin, onStart, signedIn }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { t } = useLocale();
 
@@ -29,9 +39,9 @@ export default function Header({ onRegisterClick }: HeaderProps) {
 
   return (
     <header className="fixed inset-x-0 top-[var(--reset-banner-h,0px)] z-40 border-b border-border bg-background/95 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
         <Link href="/" aria-label={t.header.brand} className="flex shrink-0 items-center">
-          <Logo priority className="h-9 lg:h-11" />
+          <Logo priority className="h-8 sm:h-9 lg:h-11" />
         </Link>
 
         <nav className="hidden items-center gap-4 lg:flex xl:gap-5">
@@ -39,7 +49,7 @@ export default function Header({ onRegisterClick }: HeaderProps) {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-neon-cyan"
+              className="text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-gold"
             >
               {link.label}
             </a>
@@ -49,17 +59,32 @@ export default function Header({ onRegisterClick }: HeaderProps) {
         <div className="hidden items-center gap-2 lg:flex xl:gap-2.5">
           <LanguageSwitcher />
           <ThemeToggle />
-          <Button
-            onClick={onRegisterClick}
-            className="glow-orange-hover h-auto shrink-0 rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-5 py-2.5 text-sm font-bold whitespace-nowrap text-background hover:from-neon-orange hover:to-neon-orange-2"
-          >
-            {t.header.royxatdanOtish}
-          </Button>
+          {signedIn ? (
+            <Button onClick={onStart} className={START_BUTTON} data-testid="header-kabinet">
+              {t.auth.toKabinet}
+            </Button>
+          ) : (
+            <>
+              <Button onClick={onLogin} className={LOGIN_BUTTON} data-testid="header-login">
+                {t.auth.login}
+              </Button>
+              <Button onClick={onStart} className={START_BUTTON} data-testid="header-start">
+                {t.auth.start}
+              </Button>
+            </>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-1.5 lg:hidden">
           <LanguageSwitcher />
-          <ThemeToggle />
+          {/* 360 px telefonda joy yetmaydi — mavzu tugmasi menyu ichida. */}
+          <ThemeToggle className="hidden sm:flex" />
+          {/* Telefonda ham "Kirish" doim ko'rinadi (menyu ochmasdan). */}
+          {!signedIn && (
+            <Button onClick={onLogin} className={cn(LOGIN_BUTTON, "px-3 py-2")} data-testid="header-login-mobile">
+              {t.auth.login}
+            </Button>
+          )}
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}
@@ -86,21 +111,36 @@ export default function Header({ onRegisterClick }: HeaderProps) {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-neon-cyan"
+                className="rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-gold"
               >
                 {link.label}
               </a>
             ))}
-            <div className="mt-2 border-t border-border pt-3">
+            <div className="flex items-center justify-between rounded-lg px-3 py-1.5 sm:hidden">
+              <span className="text-sm text-muted-foreground">{t.header.theme}</span>
+              <ThemeToggle />
+            </div>
+            <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
               <Button
                 onClick={() => {
                   setMenuOpen(false);
-                  onRegisterClick();
+                  onStart();
                 }}
-                className="h-auto w-full rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-4 py-2.5 text-sm font-bold text-background"
+                className={cn(START_BUTTON, "w-full")}
               >
-                {t.header.royxatdanOtish}
+                {signedIn ? t.auth.toKabinet : t.auth.start}
               </Button>
+              {!signedIn && (
+                <Button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onLogin();
+                  }}
+                  className={cn(LOGIN_BUTTON, "w-full")}
+                >
+                  {t.auth.login}
+                </Button>
+              )}
             </div>
           </div>
         </div>

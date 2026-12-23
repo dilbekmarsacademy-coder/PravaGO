@@ -4,15 +4,12 @@ import { getDummyHash, verifySecret } from "../admin/password";
 import { normalizePhone } from "../common/phone";
 import { SITE_CLOSED_ERROR } from "./auth.service";
 import { normalizeLogin } from "./center-credentials";
-import { IP_LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, loginFailures, rateLimited } from "./login-limits";
+import { IP_LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, PHONE_LOGIN_MAX_FAILURES, loginFailures, rateLimited } from "./login-limits";
 import { issuePasswordSession } from "./session-issue";
 
-/** Login bo'yicha: 15 daqiqada 5 ta xato urinishdan keyin blok. */
-export const CENTER_LOGIN_MAX_FAILURES = 5;
-/**
- * IP bo'yicha chegara kattaroq: markazdagi o'quvchilar odatda bitta umumiy
- * IP'dan (Wi-Fi) kiradi — bir kishining xatolari butun sinfni bloklamasin.
- */
+/** Login bo'yicha: 15 daqiqada 5 ta xato urinishdan keyin blok (qiymatlar — login-limits.ts). */
+export const CENTER_LOGIN_MAX_FAILURES = PHONE_LOGIN_MAX_FAILURES;
+/** IP bo'yicha chegara kattaroq: markaz o'quvchilari bitta Wi-Fi'dan kiradi. */
 export const CENTER_LOGIN_MAX_IP_FAILURES = IP_LOGIN_MAX_FAILURES;
 export const CENTER_LOGIN_WINDOW_MS = LOGIN_WINDOW_MS;
 

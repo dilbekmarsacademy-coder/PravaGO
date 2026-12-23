@@ -21,6 +21,7 @@ import { UserWeeklyResultsPanel } from "@/components/admin/WeeklyResults";
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Panel, StatCard, Table, Td, TextInput, Th } from "@/components/admin/ui";
 import { SiteAccessDialog, SiteClosedBadge, type SiteAccessTarget } from "@/components/admin/users/SiteAccess";
 import { CredentialsDialog, SetPasswordDialog, type StudentCredentials } from "@/components/admin/users/StudentDialogs";
+import { TempPasswordDialog } from "@/components/admin/users/TempPassword";
 
 interface TopicResult {
   slug: string;
@@ -352,11 +353,15 @@ function UserRandomTests({ userId }: { userId: string }) {
   );
 }
 
-/** Saytni shu foydalanuvchi uchun yopish / ochish (parolni o'zgartirish — markaz o'quvchisida). */
+/**
+ * Saytni shu foydalanuvchi uchun yopish / ochish. Parol: markaz o'quvchisiga — o'zgartirish,
+ * oddiy (ro'yxatdan o'tgan) foydalanuvchiga — bir martalik vaqtinchalik parol.
+ */
 function SiteAccessPanel({ user, onDone }: { user: UserDetail; onDone: () => void }) {
   const [request, setRequest] = useState<{ targets: SiteAccessTarget[]; blocked: boolean } | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [credentials, setCredentials] = useState<StudentCredentials[] | null>(null);
+  const [tempOpen, setTempOpen] = useState(false);
   const blocked = Boolean(user.siteAccessBlocked);
   return (
     <Panel className="mb-6">
@@ -375,6 +380,11 @@ function SiteAccessPanel({ user, onDone }: { user: UserDetail; onDone: () => voi
           {user.type === "CENTER" && (
             <Button variant="secondary" size="sm" onClick={() => setPasswordOpen(true)} data-testid="detail-password-open">
               Parolni o&apos;zgartirish
+            </Button>
+          )}
+          {user.type === "SELF" && user.phone && user.registeredAt && (
+            <Button variant="secondary" size="sm" onClick={() => setTempOpen(true)} data-testid="detail-temp-password-open">
+              Vaqtinchalik parol berish
             </Button>
           )}
           <Button
@@ -404,6 +414,11 @@ function SiteAccessPanel({ user, onDone }: { user: UserDetail; onDone: () => voi
         }}
       />
       <CredentialsDialog list={credentials} title="Parol o'zgartirildi" onClose={() => setCredentials(null)} />
+      <TempPasswordDialog
+        user={tempOpen ? { id: user.id, name: fullName(user), phone: user.phone } : null}
+        onClose={() => setTempOpen(false)}
+        onDone={onDone}
+      />
     </Panel>
   );
 }

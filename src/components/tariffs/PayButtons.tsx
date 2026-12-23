@@ -47,7 +47,7 @@ export default function PayButtons({ tariff, providers }: { tariff: OnlineTariff
           disabled={busy !== null}
           data-tariff={tariff}
           data-testid="pay-payme"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 text-sm font-bold text-background disabled:opacity-60"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 text-sm font-bold text-on-orange disabled:opacity-60"
         >
           {busy === "payme" && <Loader2Icon className="size-4 animate-spin" />}
           {t.onlinePay.payme}
@@ -76,7 +76,7 @@ export default function PayButtons({ tariff, providers }: { tariff: OnlineTariff
           {error}
         </p>
       )}
-      <Link href="/qaytarish" className="text-center text-xs text-muted-foreground underline-offset-2 hover:text-neon-cyan hover:underline">
+      <Link href="/qaytarish" className="text-center text-xs text-muted-foreground underline-offset-2 hover:text-gold hover:underline">
         {t.footer.links.refund}
       </Link>
     </div>

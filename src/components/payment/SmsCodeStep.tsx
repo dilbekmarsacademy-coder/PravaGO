@@ -81,7 +81,7 @@ export default function SmsCodeStep({ phone, onVerify }: SmsCodeStepProps) {
           <Button
             type="submit"
             disabled={isVerifying || code.length !== 6}
-            className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-background disabled:opacity-60"
+            className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-on-orange disabled:opacity-60"
           >
             {isVerifying ? "Tekshirilmoqda..." : "Tasdiqlash"}
           </Button>
@@ -90,7 +90,7 @@ export default function SmsCodeStep({ phone, onVerify }: SmsCodeStepProps) {
             type="button"
             onClick={handleResend}
             disabled={secondsLeft > 0}
-            className="font-mono text-xs text-muted-foreground transition-colors hover:text-neon-cyan disabled:cursor-not-allowed disabled:opacity-50"
+            className="font-mono text-xs text-muted-foreground transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
           >
             {secondsLeft > 0 ? `Qayta yuborish (${secondsLeft}s)` : "Kodni qayta yuborish"}
           </button>

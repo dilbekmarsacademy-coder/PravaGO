@@ -14,10 +14,7 @@ export function smsVerificationEnabled(): boolean {
 
 /**
  * SMS tasdig'isiz suiiste'molga qarshi: bir IP'dan soatiga nechta yangi
- * ro'yxatdan o'tish (REGISTER_LIMIT_PER_IP_HOUR, standart 30). Juda past
- * qilinmasin: mobil operatorlarda ko'p foydalanuvchi bitta IP (CGNAT) ortida.
+ * ro'yxatdan o'tish. Qiymat bitta joyda — `auth/login-limits.ts`
+ * (REGISTER_LIMIT_PER_IP_HOUR, standart 100).
  */
-export function registrationsPerIpPerHour(): number {
-  const n = Number(process.env.REGISTER_LIMIT_PER_IP_HOUR);
-  return Number.isInteger(n) && n > 0 ? n : 30;
-}
+export { registerIpLimitPerHour as registrationsPerIpPerHour } from "../auth/login-limits";

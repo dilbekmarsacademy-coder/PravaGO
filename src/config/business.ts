@@ -34,3 +34,10 @@ export const INSTAGRAM_URL = `https://instagram.com/${BUSINESS.instagram.replace
 export const ADMIN_TELEGRAM_URL = process.env.NEXT_PUBLIC_ADMIN_TELEGRAM_URL?.trim() || BUSINESS.telegram;
 /** "@Akademiya_haydovchilar" — havola matni uchun. */
 export const TELEGRAM_HANDLE = `@${BUSINESS.telegram.split("/").pop()}`;
+
+/** Parolni unutganlar uchun — admin bilan to'g'ridan-to'g'ri yozishma (mijoz qarori, v2). */
+export const PASSWORD_HELP_ADMIN_URL = "https://t.me/MuhammadUmar_Golibjon";
+/** Telegram bot: parolni tiklash va ro'yxatdan o'tish (TELEGRAM_BOT_ENABLED bilan yoqiladi). */
+export const TELEGRAM_BOT_URL = "https://t.me/pravaishonch_bot";
+export const TELEGRAM_BOT_RESET_URL = `${TELEGRAM_BOT_URL}?start=reset`;
+export const TELEGRAM_BOT_REGISTER_URL = `${TELEGRAM_BOT_URL}?start=register`;

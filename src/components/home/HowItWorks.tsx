@@ -4,7 +4,6 @@ import { BookOpenCheckIcon, FlagIcon, GaugeIcon, ListChecksIcon, VideoIcon } fro
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
-import EnrollButton from "./EnrollButton";
 
 const ICONS = [VideoIcon, ListChecksIcon, GaugeIcon, BookOpenCheckIcon, FlagIcon];
 
@@ -52,7 +51,7 @@ export default function HowItWorks() {
                 <div className="flex flex-col items-center sm:w-full sm:flex-row sm:justify-center">
                   <span className="glass glow-orange-hover relative flex size-12 shrink-0 items-center justify-center rounded-full text-neon-orange">
                     <Icon className="size-5" />
-                    <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 font-mono text-[0.6rem] font-bold text-background tabular-nums">
+                    <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 font-mono text-[0.6rem] font-bold text-on-orange tabular-nums">
                       {i + 1}
                     </span>
                   </span>
@@ -72,9 +71,6 @@ export default function HowItWorks() {
               </div>
             );
           })}
-        </div>
-        <div className="mt-10 flex justify-center">
-          <EnrollButton section="qanday-ishlaydi" />
         </div>
       </div>
     </section>

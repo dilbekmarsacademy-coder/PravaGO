@@ -173,7 +173,7 @@ export default function CardForm({ onSubmit, disabled }: CardFormProps) {
       <Button
         type="submit"
         disabled={disabled || isSubmitting}
-        className="glow-orange-hover mt-1 h-auto self-start rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-background disabled:opacity-60"
+        className="glow-orange-hover mt-1 h-auto self-start rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-2.5 text-sm font-bold text-on-orange disabled:opacity-60"
       >
         {isSubmitting ? "Yuborilmoqda..." : "Davom etish"}
       </Button>

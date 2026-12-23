@@ -10,7 +10,6 @@ import DurationSwitch from "@/components/tariffs/DurationSwitch";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
-import EnrollButton from "./EnrollButton";
 
 interface PricingProps {
   onStart: () => void;
@@ -48,7 +47,7 @@ export default function Pricing({ onStart }: PricingProps) {
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3 text-sm sm:flex-row sm:justify-center sm:gap-6">
-          <Link href="/tariflar" className="inline-flex items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-neon-cyan">
+          <Link href="/tariflar" className="inline-flex items-center gap-1.5 font-semibold text-foreground transition-colors hover:text-gold">
             {t.pricing.details}
             <ArrowRightIcon className="size-4" />
           </Link>
@@ -68,12 +67,12 @@ function PlanCard({ tariff, plan, onStart }: { tariff: Tariff; plan: Dictionary[
     <div
       className={cn(
         "glass relative flex flex-col rounded-2xl p-6 transition-all duration-300",
-        highlighted ? "border-neon-orange/50 shadow-[0_0_40px_-12px_rgba(255,94,0,0.5)]" : "hover:border-neon-cyan/40",
+        highlighted ? "border-neon-orange/50 shadow-[0_0_40px_-12px_rgba(255,94,0,0.5)]" : "hover:border-gold/40",
       )}
       data-testid={`home-tariff-${tariff.id}`}
     >
       {highlighted && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-3 py-1 font-mono text-[0.65rem] font-bold tracking-wide text-background uppercase">
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-neon-orange to-neon-orange-2 px-3 py-1 font-mono text-[0.65rem] font-bold tracking-wide text-on-orange uppercase">
           {t.pricing.ommabop}
         </span>
       )}
@@ -119,14 +118,13 @@ function PlanCard({ tariff, plan, onStart }: { tariff: Tariff; plan: Dictionary[
         className={cn(
           "mt-7 h-auto rounded-full border-0 px-6 py-3 text-sm font-bold",
           highlighted
-            ? "glow-orange-hover bg-gradient-to-r from-neon-orange to-neon-orange-2 text-background"
-            : "border border-border bg-transparent text-foreground hover:border-neon-cyan/50 hover:text-neon-cyan",
+            ? "glow-orange-hover bg-gradient-to-r from-neon-orange to-neon-orange-2 text-on-orange"
+            : "border border-border bg-transparent text-foreground hover:border-gold/50 hover:text-gold",
         )}
       >
         {t.pricing.tanlash}
         <RocketIcon className="size-4" />
       </Button>
-      <EnrollButton section={`narxlar-${tariff.id}`} block className="mt-2.5" />
     </div>
   );
 }

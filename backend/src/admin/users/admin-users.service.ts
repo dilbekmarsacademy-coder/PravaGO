@@ -1,9 +1,12 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { AdminUser } from "../admin-request";
 import { AuditService } from "../audit.service";
 import { deviceLabel, deviceType } from "../../common/device";
+import { generateTemporaryPassword } from "../../common/password-policy";
+import { hashSecret } from "../password";
+import { phoneKey } from "../../auth/login-limits";
 import { PASS_PERCENT } from "../../common/rules";
 import { LESSONS } from "../../lessons/lessons.config";
 import { detachUserOrders } from "../../payments/orders.service";
@@ -281,6 +284,35 @@ export class AdminUsersService {
    * ochib, yopishni chetlab o'tardi), lekin har so'rovda 403 SITE_CLOSED oladi.
    * Natijalar, to'lovlar, haftalik yangilanish sozlamalari o'zgarmaydi.
    */
+  /**
+   * Oddiy (o'zi ro'yxatdan o'tgan) foydalanuvchiga vaqtinchalik parol (v2, qaror 2):
+   * parol serverda yaratiladi va FAQAT shu javobda bir marta qaytadi; bazada — argon2id
+   * xeshi. Barcha eski seanslar yopiladi, telefon bo'yicha xato kirishlar hisobi
+   * tozalanadi. Audit logga parolsiz yoziladi. Markaz o'quvchisi — o'z endpoint'i
+   * (POST admin/students/:id/password).
+   */
+  async setTemporaryPassword(admin: AdminUser, ip: string, id: string): Promise<{ password: string; sessionsRevoked: number }> {
+    const user = await this.prisma.user.findUnique({ where: { id }, select: { id: true, type: true, phone: true, registeredAt: true } });
+    if (!user) throw new NotFoundException({ statusCode: 404, code: "USER_NOT_FOUND", message: "Foydalanuvchi topilmadi" });
+    if (user.type !== "SELF") {
+      throw new BadRequestException({ statusCode: 400, code: "CENTER_STUDENT", message: "Markaz o'quvchisining paroli \"Markaz o'quvchilari\" bo'limida o'zgartiriladi" });
+    }
+    if (!user.phone || !user.registeredAt) {
+      throw new BadRequestException({ statusCode: 400, code: "NOT_REGISTERED", message: "Foydalanuvchi ro'yxatdan o'tmagan (telefon yo'q)" });
+    }
+    const password = generateTemporaryPassword();
+    const passwordHash = await hashSecret(password);
+    const phone = user.phone;
+    const sessionsRevoked = await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { passwordHash, activeSessionId: null } });
+      const removed = await tx.session.deleteMany({ where: { userId: id } });
+      await tx.userLoginAttempt.deleteMany({ where: { login: phoneKey(phone, phone) } });
+      await this.audit.log(admin, ip, { action: "user.temp_password_set", entityType: "user", entityId: id, after: { sessionsRevoked: removed.count } }, tx);
+      return removed.count;
+    });
+    return { password, sessionsRevoked };
+  }
+
   async setSiteAccess(admin: AdminUser, ip: string, ids: string[], blocked: boolean, reason?: string) {
     const unique = [...new Set(ids)].slice(0, SITE_ACCESS_BULK_MAX);
     const blockReason = reason?.trim().slice(0, 300) || null;

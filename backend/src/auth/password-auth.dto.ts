@@ -16,12 +16,12 @@ export class PasswordRegisterDto {
   @Matches(NAME)
   firstName: string;
 
-  /** Familiya ixtiyoriy (reytingda bosh harfi ko'rsatiladi). */
-  @IsOptional()
+  /** Familiya majburiy (reytingda bosh harfi ko'rsatiladi). */
   @IsString()
+  @MinLength(1)
   @MaxLength(60)
   @Matches(NAME)
-  lastName?: string;
+  lastName: string;
 
   /** "+998 90 123 45 67" yoki "901234567" — serverda +998XXXXXXXXX ga keltiriladi. */
   @IsString()

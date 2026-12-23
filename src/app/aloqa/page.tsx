@@ -66,7 +66,7 @@ type IconType = (props: { className?: string }) => ReactNode;
 function Contact({ icon: Icon, label, href, external, className, children }: { icon: IconType; label: string; href?: string; external?: boolean; className?: string; children: ReactNode }) {
   const body = (
     <>
-      <Icon className="size-5 shrink-0 text-neon-cyan" />
+      <Icon className="size-5 shrink-0 text-gold" />
       <span className="min-w-0">
         <span className="block text-xs text-muted-foreground">{label}</span>
         <span className="mt-0.5 block font-semibold text-foreground">{children}</span>
@@ -75,7 +75,7 @@ function Contact({ icon: Icon, label, href, external, className, children }: { i
   );
   const cls = `glass flex items-start gap-3 rounded-2xl p-5 ${className ?? ""}`;
   return href ? (
-    <a href={href} className={`${cls} transition-colors hover:border-neon-cyan/50`} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+    <a href={href} className={`${cls} transition-colors hover:border-gold/50`} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
       {body}
     </a>
   ) : (

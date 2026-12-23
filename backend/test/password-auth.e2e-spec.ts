@@ -6,7 +6,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { hashSecret } from "../src/admin/password";
 import { AppModule } from "../src/app.module";
 import { hashToken } from "../src/auth/auth.service";
-import { passwordProblems } from "../src/common/password-policy";
+import { IP_LOGIN_MAX_FAILURES, registerIpLimitPerHour } from "../src/auth/login-limits";
+import { generateTemporaryPassword, passwordProblems } from "../src/common/password-policy";
+import { adminHeaders, configureAdminEnv, createTestAdmin } from "./helpers/admin";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 // v2, 1-bosqich: telefon + parol bilan ro'yxatdan o'tish va kirish, bazadagi cheklov,
@@ -15,6 +17,8 @@ import { PrismaService } from "../src/prisma/prisma.service";
 const PHONE_PREFIX = "+99878100";
 const SLUG_PREFIX = "new-e2e-pwauth-";
 const PASSWORD = "Yaxshi-Parol7";
+const ADMIN_LOGIN = "e2e-pwauth-admin";
+const ADMIN_PASSWORD = "Pwauth-Admin-Pass-88";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-A146) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36";
 const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 
@@ -165,9 +169,10 @@ describe("ro'yxatdan o'tish", () => {
 
   it("seanssiz ham ro'yxatdan o'tadi (yangi akkaunt)", async () => {
     const phone = nextPhone();
-    const res = await http().post("/auth/register").send(registerBody(phone, { lastName: undefined, examStatus: "license-revoked" })).expect(201);
+    const res = await http().post("/auth/register").send(registerBody(phone, { examStatus: "license-revoked" })).expect(201);
+    expect(res.body).toMatchObject({ type: "SELF" });
     const user = await prisma.user.findUniqueOrThrow({ where: { phone } });
-    expect(user).toMatchObject({ lastName: null, examStatus: "license-revoked" });
+    expect(user).toMatchObject({ lastName: "Karimova", examStatus: "license-revoked" });
     await http().get("/me").set(bearer((res.body as { token: string }).token)).expect(200);
   });
 
@@ -181,6 +186,9 @@ describe("ro'yxatdan o'tish", () => {
     await code(registerBody(phone, { consent: false }));
     await code(registerBody(phone, { examStatus: "boshqa" }));
     await code(registerBody(phone, { firstName: "" }));
+    // Familiya majburiy.
+    await code(registerBody(phone, { lastName: "" }));
+    await code(registerBody(phone, { lastName: undefined }));
     await code(registerBody(phone, { role: "admin" }));
     await code(registerBody(phone, { age: 20 }));
     expect(await prisma.user.count({ where: { phone } })).toBe(0);
@@ -216,7 +224,7 @@ describe("ro'yxatdan o'tish", () => {
     await http().post("/auth/login").send({ phone, password: PASSWORD }).expect(200);
   });
 
-  it("cheklov: bitta raqamga 5 ta urinish, bitta IP'dan 20 ta urinish (bazada)", async () => {
+  it("cheklov: bitta raqamga 15 daqiqada 5 ta urinish; IP bo'yicha soatlik chegara (bazada)", async () => {
     const phone = nextPhone();
     await http().post("/auth/register").send(registerBody(phone)).expect(201);
     for (let i = 0; i < 4; i++) await http().post("/auth/register").send(registerBody(phone)).expect(409);
@@ -230,9 +238,24 @@ describe("ro'yxatdan o'tish", () => {
     // Validatsiyadan o'tmagan so'rov (400) urinish sifatida yozilmaydi.
     await http().post("/auth/register").set(ip).send(registerBody(nextPhone(), { password: "x", passwordConfirm: "x" })).expect(400);
     expect(await prisma.userLoginAttempt.count({ where: { ip: "203.0.113.50" } })).toBe(0);
-    for (let i = 0; i < 20; i++) await http().post("/auth/register").set(ip).send(registerBody(nextPhone())).expect(201);
-    expect((await http().post("/auth/register").set(ip).send(registerBody(nextPhone())).expect(429)).body.code).toBe("REGISTER_RATE_LIMITED");
-    await http().post("/auth/register").set({ "x-vercel-forwarded-for": "203.0.113.51" }).send(registerBody(nextPhone())).expect(201);
+    // Standart chegara — soatiga 100 (REGISTER_IP_MAX_PER_HOUR); testda 20 ga tushiriladi.
+    process.env.REGISTER_LIMIT_PER_IP_HOUR = "20";
+    try {
+      for (let i = 0; i < 20; i++) await http().post("/auth/register").set(ip).send(registerBody(nextPhone())).expect(201);
+      // Soat oynasi: 20 daqiqa oldingi urinishlar ham hisobda (telefon oynasidan kattaroq).
+      await prisma.userLoginAttempt.updateMany({ where: { ip: "203.0.113.50" }, data: { createdAt: new Date(Date.now() - 20 * 60_000) } });
+      expect((await http().post("/auth/register").set(ip).send(registerBody(nextPhone())).expect(429)).body.code).toBe("REGISTER_RATE_LIMITED");
+      await http().post("/auth/register").set({ "x-vercel-forwarded-for": "203.0.113.51" }).send(registerBody(nextPhone())).expect(201);
+      // Bir soatdan eski urinishlar hisobga kirmaydi.
+      await prisma.userLoginAttempt.updateMany({ where: { ip: "203.0.113.50" }, data: { createdAt: new Date(Date.now() - 61 * 60_000) } });
+      await http().post("/auth/register").set(ip).send(registerBody(nextPhone())).expect(201);
+    } finally {
+      process.env.REGISTER_LIMIT_PER_IP_HOUR = "100000";
+    }
+    expect(registerIpLimitPerHour()).toBe(100000);
+    delete process.env.REGISTER_LIMIT_PER_IP_HOUR;
+    expect(registerIpLimitPerHour()).toBe(100);
+    process.env.REGISTER_LIMIT_PER_IP_HOUR = "100000";
   });
 });
 
@@ -249,7 +272,7 @@ describe("telefon + parol bilan kirish", () => {
     await http().post("/auth/login").send({ phone, password: PASSWORD, login: "x" }).expect(400);
   });
 
-  it("cheklov: bitta raqamga 5 ta xato → 429 (to'g'ri parol bilan ham); IP bo'yicha 20 ta", async () => {
+  it("cheklov: bitta raqamga 5 ta xato → 429 (to'g'ri parol bilan ham); IP bo'yicha 15 daqiqada 100 ta", async () => {
     const phone = nextPhone();
     await http().post("/auth/register").send(registerBody(phone)).expect(201);
     for (let i = 0; i < 5; i++) await http().post("/auth/login").send({ phone, password: `Xato-Parol${i}` }).expect(401);
@@ -258,7 +281,11 @@ describe("telefon + parol bilan kirish", () => {
     await prisma.userLoginAttempt.deleteMany({});
     process.env.VERCEL = "1";
     const ip = { "x-vercel-forwarded-for": "198.51.100.7" };
-    for (let i = 0; i < 20; i++) await http().post("/auth/login").set(ip).send({ phone: nextPhone(), password: PASSWORD }).expect(401);
+    expect(IP_LOGIN_MAX_FAILURES).toBe(100);
+    // 99 ta xato — hali kira oladi (mobil operator ortidagi boshqa foydalanuvchi).
+    for (let i = 0; i < 99; i++) await prisma.userLoginAttempt.create({ data: { login: `phone:+99878166${String(i).padStart(4, "0")}`, ip: "198.51.100.7", success: false, reason: "bad_credentials" } });
+    await http().post("/auth/login").set(ip).send({ phone, password: PASSWORD }).expect(200);
+    await http().post("/auth/login").set(ip).send({ phone: nextPhone(), password: PASSWORD }).expect(401);
     await http().post("/auth/login").set(ip).send({ phone, password: PASSWORD }).expect(429);
     // Markaz logini ham shu IP hisobini ko'radi.
     const center = await createCenter();
@@ -390,6 +417,59 @@ describe("obunasiz foydalanuvchi (PAYMENT_ENFORCED=true)", () => {
     expect(closed).toMatchObject({ answerLocked: true, subscriptionRequired: true });
     expect(closed).not.toHaveProperty("correctOptionId");
     await http().get("/collections").set(bearer(token)).expect(200);
+  });
+});
+
+describe("admin: oddiy foydalanuvchiga vaqtinchalik parol", () => {
+  it("parol bir marta qaytadi, eski seanslar yopiladi, audit logda parol yo'q; markaz o'quvchisi va ro'yxatdan o'tmagan — 400", async () => {
+    for (let i = 0; i < 200; i++) expect(passwordProblems(generateTemporaryPassword())).toEqual([]);
+    await configureAdminEnv();
+    await createTestAdmin(prisma, ADMIN_LOGIN, ADMIN_PASSWORD);
+    const admin = await adminHeaders(app, ADMIN_LOGIN, ADMIN_PASSWORD, "10.40.0.1");
+
+    // Eski oqimda (parolsiz) ro'yxatdan o'tgan foydalanuvchi.
+    const device = await anonymousToken();
+    const phone = nextPhone();
+    await http().post("/me/register").set(bearer(device)).send({ firstName: "Parolsiz", lastName: "Foydalanuvchi", age: 30, phone, examStatus: "first-time", consent: true }).expect(200);
+    const user = await prisma.user.findUniqueOrThrow({ where: { phone } });
+    // Telefon bo'yicha bloklangan bo'lsa ham — admin parol bergach darhol kira oladi.
+    for (let i = 0; i < 5; i++) await http().post("/auth/login").send({ phone, password: `Xato-Parol${i}` }).expect(401);
+
+    const res = await http().post(`/admin/users/${user.id}/temp-password`).set(admin).expect(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
+    const { password, sessionsRevoked } = res.body as { password: string; sessionsRevoked: number };
+    expect(passwordProblems(password)).toEqual([]);
+    expect(sessionsRevoked).toBe(1);
+    await http().get("/me").set(bearer(device)).expect(401);
+    await http().post("/auth/login").send({ phone, password }).expect(200);
+
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "user.temp_password_set", entityId: user.id } });
+    expect(JSON.stringify(log)).not.toContain(password);
+    expect(log.after).toEqual({ sessionsRevoked: 1 });
+    // Parol boshqa hech qayerda qaytmaydi.
+    const detail = await http().get(`/admin/users/${user.id}`).set(admin).expect(200);
+    expect(JSON.stringify(detail.body)).not.toContain(password);
+
+    const center = await createCenter();
+    expect((await http().post(`/admin/users/${center.id}/temp-password`).set(admin).expect(400)).body.code).toBe("CENTER_STUDENT");
+    const anonUser = (await prisma.session.findUniqueOrThrow({ where: { tokenHash: hashToken(await anonymousToken()) } })).userId;
+    expect((await http().post(`/admin/users/${anonUser}/temp-password`).set(admin).expect(400)).body.code).toBe("NOT_REGISTERED");
+    await http().post(`/admin/users/00000000-0000-4000-8000-000000000000/temp-password`).set(admin).expect(404);
+    // Foydalanuvchi sessiyasi bilan — yo'q.
+    await http().post(`/admin/users/${user.id}/temp-password`).set(bearer(device)).expect(403);
+    await prisma.admin.deleteMany({ where: { login: ADMIN_LOGIN } });
+  });
+});
+
+describe("Vercel build himoyasi", () => {
+  it("migratsiya va seed faqat production'da yoki staging bayrog'i bilan", async () => {
+    const { shouldMigrate } = (await import("../scripts/vercel-build.mjs")) as { shouldMigrate: (env: Record<string, string | undefined>) => boolean };
+    expect(shouldMigrate({ VERCEL_ENV: "production" })).toBe(true);
+    expect(shouldMigrate({ VERCEL_ENV: "preview" })).toBe(false);
+    expect(shouldMigrate({ VERCEL_ENV: "development" })).toBe(false);
+    expect(shouldMigrate({})).toBe(false);
+    expect(shouldMigrate({ VERCEL_ENV: "preview", STAGING_DB_MIGRATIONS: "true" })).toBe(true);
+    expect(shouldMigrate({ VERCEL_ENV: "preview", STAGING_DB_MIGRATIONS: "1" })).toBe(false);
   });
 });
 

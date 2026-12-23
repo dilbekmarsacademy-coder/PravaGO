@@ -248,8 +248,7 @@ Har bosqichda:
   Band raqam — 409 `PHONE_TAKEN`; mavjud akkauntga parol hech qachon qo'yilmaydi.
 - `POST /auth/login` — telefon + parol (SELF va CENTER). Noto'g'ri telefon / parol / parolsiz akkaunt — bir xil 401.
   CENTER: yagona qurilma, `siteAccessBlocked` → 403 `SITE_CLOSED`, faolsiz → 403 `ACCOUNT_INACTIVE`.
-- Cheklov bazada (`UserLoginAttempt`, migratsiyasiz): kirish — telefon 5 / IP 20 xato (15 daq, markaz logini bilan
-  umumiy IP hisobi); ro'yxatdan o'tish — telefon 5 / IP 20 urinish (15 daq) + mavjud IP-soat limiti.
+- Cheklov bazada (`UserLoginAttempt`, migratsiyasiz). 2-bosqichda qiymatlar o'zgardi — pastga qarang.
 - `GET /auth/sessions`, `POST /auth/sessions/:id/revoke`.
 - `GET /saved`: kursga kirishi yo'q foydalanuvchiga `correctOptionId`, `keyword(s)`, `explanation` qaytmaydi
   (`answerLocked: true`, `subscriptionRequired: true`).
@@ -285,5 +284,44 @@ Har bosqichda:
 3. Tekshiruv: `vercel env ls` (backend papkasida) — yuqoridagi nomlar yonida faqat `Production` yozilgan bo'lsin.
 4. Shundan keyin backend preview deploy'i bazasiz qoladi va `prisma migrate deploy` bosqichida xato bilan to'xtaydi —
    production'ga tegmaydi. v2 sinovlari faqat staging backend loyihasida.
-5. Qo'shimcha himoya (kod, keyingi bosqich, tasdiq bilan): `vercel-build`da `VERCEL_ENV=preview` bo'lsa migratsiyani
-   ishga tushirmaydigan tekshiruv.
+5. Qo'shimcha himoya — 2-bosqichda yozildi: `scripts/vercel-build.mjs` (pastga qarang).
+
+## 2-bosqich — amalga oshirildi (lokal, 2026-12-23)
+**Backend**
+- Familiya majburiy (`PasswordRegisterDto.lastName`).
+- Barcha cheklov qiymatlari bitta faylda — `src/auth/login-limits.ts`:
+  kirish — telefon 5 / IP 100 xato (15 daqiqa, markaz logini bilan umumiy IP hisobi);
+  ro'yxatdan o'tish — telefon 5 urinish (15 daqiqa), IP 100 urinish (1 soat).
+  Eski `POST /me/register`ning IP-soat limiti ham shu fayldagi qiymatdan olinadi (standart 30 → 100,
+  `REGISTER_LIMIT_PER_IP_HOUR` bilan o'zgartiriladi) — ikki limit bir-biriga zid emas.
+- Mijozning haqiqiy IP'si: brauzer backend'ga to'g'ridan-to'g'ri so'rov yuboradi (frontend bundle'idagi manzil —
+  backend domeni, proksi yo'q). Vercel'da `req.ip` platforma proksisi bo'lishi mumkin, shuning uchun bazadagi
+  cheklov `requestIp()` (`x-vercel-forwarded-for` / `x-forwarded-for`) bilan ishlaydi. Endi umumiy xotiradagi
+  `UserThrottlerGuard` ham sessiyasiz so'rovlarda `requestIp()` kalitidan foydalanadi (avval `req.ip` edi —
+  ko'p foydalanuvchi bitta kalitga tushib qolishi mumkin edi).
+- Javobda akkaunt turi: `POST /auth/login` va `/auth/register` → `{ token, expiresAt, type }`.
+- Admin: `POST /admin/users/:id/temp-password` (ruxsat `users`). Faqat SELF va ro'yxatdan o'tgan foydalanuvchi;
+  markaz o'quvchisi — 400 `CENTER_STUDENT` (o'z bo'limi bor). 10 belgili parol serverda yaratiladi (qoidaga mos,
+  o'xshash belgilarsiz), javobda bir marta, `Cache-Control: no-store`. Barcha seanslar o'chiriladi, telefon
+  bo'yicha xato kirishlar hisobi tozalanadi. Audit: `user.temp_password_set`, faqat `sessionsRevoked` soni.
+- Build himoyasi: `vercel-build` → `node scripts/vercel-build.mjs`. `VERCEL_ENV=production` yoki
+  `STAGING_DB_MIGRATIONS=true` bo'lsa — avvalgidek `prisma migrate deploy && nest build && npm run seed`;
+  aks holda (preview, development, lokal) faqat `nest build`. Staging backend loyihasida bu env Preview uchun
+  `true` qilib qo'yiladi.
+
+**Frontend**
+- Bosh sahifa: "Kursga yozilish" va "Men shu yerda o'qiyman" olib tashlandi. Header'da "Kirish" va "Boshlash".
+  Kirgan foydalanuvchida bitta "Kabinetga o'tish". Har bir harakat tugmasi: kirgan — `/kabinet`, aks holda kirish oynasi.
+  Kirganlik mavjud token bilan `/me` orqali aniqlanadi (yangi sessiya ochilmaydi) — hozir kirganlar chiqarilmaydi.
+- `src/components/auth/AuthModal.tsx`: kirish (telefon maskasi, parolni ko'rsatish/yashirish, "Parolni
+  unutdingizmi?", "Ro'yxatdan o'tish"); ro'yxatdan o'tish (ism, familiya, telefon, parol + tasdiq, jonli talablar,
+  "Parolingizni hech kimga aytmang", imtihon holati, oferta roziligi; band raqam → "Akkauntga kirish" raqam bilan);
+  parolni tiklash (telefon maydonisiz: admin va bot tugmalari). Bot tugmalari `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED`.
+- Eski markaz kirishi: seans bekor qilinganda (`pt_kicked`) yangi kirish oynasi sabab bilan ochiladi;
+  `/?kirish`, `/?login`, `/#kirish` — kirish oynasi, `/?royxat` — ro'yxatdan o'tish.
+- Chiqish: `signOut()` serverdagi sessiyani ham o'chiradi; `/tolov` sahifasiga ham "Chiqish" qo'shildi
+  (to'lovsiz yangi foydalanuvchi kabinetga kira olmaydi, chiqish tugmasi yo'q edi).
+- Ranglar: `--neon-cyan` → `--gold` (yorug': `#8a6100`, oq fonda 5.5:1; qorong'i: `#f5c542`, 12:1).
+  To'q sariq tugmalardagi matn `--on-orange` (6.5:1; oldin yorug' rejimda ~3:1 edi).
+- Telefon (360 px) header'ida mavzu tugmasi menyu ichiga o'tdi.
+- O'chirildi: `RegisterModal/`, `CenterLoginModal.tsx`, `EnrollButton.tsx` (lug'atdagi eski kalitlar qoldi).

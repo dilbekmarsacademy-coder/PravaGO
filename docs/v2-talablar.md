@@ -129,6 +129,17 @@ Umumiy qoidalar:
 6. **Sinov muhiti**: alohida staging backend loyihasi va faqat sxema ko'chirilgan alohida baza. Unga faqat
    savollar, variantlar va rasmlar ko'chiriladi; foydalanuvchi va to'lov ma'lumotlari ko'chirilmaydi.
 7. **Dizayn**: to'q fon, olovrang va oltin; moviy aksent oltinga almashadi (frontend bosqichida).
+8. **Familiya majburiy** (ro'yxatdan o'tishda ism ham, familiya ham kiritiladi).
+9. **Staging rasmlari**: staging bazasidagi rasm yozuvlari production rasmlariga (faqat o'qish) havola bo'lib qoladi;
+   alohida bucket ochilmaydi.
+10. **Anonim progress**: telefon + parol bilan kirishda shu qurilmadagi anonim progress akkauntga **qo'shilmaydi**
+    (ro'yxatdan o'tishda esa toza anonim foydalanuvchi akkauntga aylanadi — 1-bosqichdagidek).
+11. **Admin parol**: admin oddiy (o'zi ro'yxatdan o'tgan) foydalanuvchiga ham vaqtinchalik parol bera oladi —
+    parol bir marta ko'rsatiladi, eski seanslar yopiladi, audit logda parol yo'q.
+12. **Tartib**: avval frontenddagi kirish oynasi, keyin Telegram bot. Bot tugmalari bot tayyor bo'lguncha
+    `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` bilan yopiq.
+13. **IP cheklovlari** (2-bosqich): kirish — IP bo'yicha 15 daqiqada 100 ta xato, ro'yxatdan o'tish — IP bo'yicha
+    soatiga 100 ta urinish. Telefon bo'yicha cheklov o'zgarmaydi (5 ta / 15 daqiqa).
 
 ## Ish tartibi (mijoz shartlari)
 - Hozircha faqat tahlil va hujjat; kod yozish tasdiqdan keyin.

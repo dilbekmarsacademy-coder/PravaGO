@@ -91,7 +91,7 @@ export default function TariffsPage() {
 function Rule({ icon: Icon, title, children }: { icon: typeof ShieldCheckIcon; title: string; children: React.ReactNode }) {
   return (
     <div className="glass rounded-2xl p-5">
-      <Icon className="size-5 text-neon-cyan" />
+      <Icon className="size-5 text-gold" />
       <h3 className="mt-3 font-semibold text-foreground">{title}</h3>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{children}</p>
     </div>

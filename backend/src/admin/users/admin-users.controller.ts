@@ -60,6 +60,14 @@ export class AdminUsersController {
   }
 
   /** Foydalanuvchini butunlay o'chirish: sessiyalari, progressi va saqlanganlari bilan. Onlayn buyurtmalar (Payme/Click) saqlanadi — Order.userId NULL bo'ladi. */
+  /** Oddiy foydalanuvchiga vaqtinchalik parol — javobda bir marta (keshlanmaydi). */
+  @Post(":id/temp-password")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  tempPassword(@Param() params: UserIdParamDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    return this.users.setTemporaryPassword(admin, ip, params.id);
+  }
+
   @Delete(":id")
   @HttpCode(204)
   async remove(@Param() params: UserIdParamDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string): Promise<void> {

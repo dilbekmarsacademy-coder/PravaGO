@@ -4,14 +4,13 @@ import { FlagIcon, TargetIcon, TrophyIcon, ZapIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
-import EnrollButton from "./EnrollButton";
 
 const ICONS = [FlagIcon, TargetIcon, ZapIcon, TrophyIcon];
 const GLOWS = [
   "group-hover:shadow-[0_0_30px_-8px_rgba(255,94,0,0.5)] group-hover:border-neon-orange/40",
-  "group-hover:shadow-[0_0_30px_-8px_rgba(0,229,255,0.5)] group-hover:border-neon-cyan/40",
+  "group-hover:shadow-[0_0_30px_-8px_color-mix(in_srgb,var(--gold)_50%,transparent)] group-hover:border-gold/40",
   "group-hover:shadow-[0_0_30px_-8px_rgba(255,94,0,0.5)] group-hover:border-neon-orange/40",
-  "group-hover:shadow-[0_0_30px_-8px_rgba(0,229,255,0.5)] group-hover:border-neon-cyan/40",
+  "group-hover:shadow-[0_0_30px_-8px_color-mix(in_srgb,var(--gold)_50%,transparent)] group-hover:border-gold/40",
 ];
 
 export default function TrustStats() {
@@ -55,9 +54,6 @@ export default function TrustStats() {
             </div>
           );
         })}
-      </div>
-      <div className="mt-8 flex justify-center">
-        <EnrollButton section="afzalliklar" />
       </div>
     </section>
   );

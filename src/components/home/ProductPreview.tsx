@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
-import EnrollButton from "./EnrollButton";
 
 // NOTE: Hardcoded mock numbers for UI preview functionality — real hisob-kitob emas.
 const DEMO_DAY_PROGRESS = 4;
@@ -35,10 +34,10 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
         )}
       >
         <div>
-          <span className="flex size-10 items-center justify-center rounded-full bg-foreground/5 text-neon-cyan">
+          <span className="flex size-10 items-center justify-center rounded-full bg-foreground/5 text-gold">
             <RouteIcon className="size-5" />
           </span>
-          <span className="mt-4 block font-mono text-xs tracking-[0.24em] text-neon-cyan uppercase">
+          <span className="mt-4 block font-mono text-xs tracking-[0.24em] text-gold uppercase">
             {t.productPreview.eyebrow}
           </span>
           <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
@@ -62,11 +61,10 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
           <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
             <Button
               onClick={onStart}
-              className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-3 text-sm font-bold text-background"
+              className="glow-orange-hover h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-6 py-3 text-sm font-bold text-on-orange"
             >
               {t.productPreview.cta}
             </Button>
-            <EnrollButton section="dastur" />
           </div>
         </div>
 
@@ -105,7 +103,7 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
                 <defs>
                   <linearGradient id="preview-ring-gradient" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0%" stopColor="#ff5e00" />
-                    <stop offset="100%" stopColor="#00e5ff" />
+                    <stop offset="100%" style={{ stopColor: "var(--gold)" }} />
                   </linearGradient>
                 </defs>
               </svg>
@@ -144,7 +142,7 @@ export default function ProductPreview({ onStart }: ProductPreviewProps) {
               <span className="absolute top-3 right-3 rounded-full border border-border px-1.5 py-0.5 font-mono text-[0.6rem] leading-none tracking-wide text-muted-foreground uppercase" data-testid="demo-badge">
                 {t.productPreview.namuna}
               </span>
-              <GaugeIcon className="size-4 text-neon-cyan" />
+              <GaugeIcon className="size-4 text-gold" />
               <p className="mt-2 font-mono text-xl font-bold text-foreground tabular-nums">
                 {DEMO_LAST_SCORE}
               </p>

@@ -15,6 +15,8 @@ export interface Dictionary {
 
   header: {
     brand: string;
+    /** Telefon menyusida yorug'/qorong'i rejim tugmasi yonidagi yozuv. */
+    theme: string;
     nav: {
       boshSahifa: string;
       dastur: string;
@@ -627,6 +629,79 @@ export interface Dictionary {
       startTest: string;
       backToTopic: string;
     };
+  };
+
+  /** Telefon + parol bilan kirish oynasi (v2): kirish, ro'yxatdan o'tish, parolni tiklash. */
+  auth: {
+    login: string;
+    start: string;
+    toKabinet: string;
+    close: string;
+    phone: string;
+    password: string;
+    passwordConfirm: string;
+    showPassword: string;
+    hidePassword: string;
+    loginTitle: string;
+    loginDesc: string;
+    loginSubmit: string;
+    loginSubmitting: string;
+    forgot: string;
+    noAccount: string;
+    toRegister: string;
+    registerTitle: string;
+    registerDesc: string;
+    firstName: string;
+    firstNamePlaceholder: string;
+    lastName: string;
+    lastNamePlaceholder: string;
+    examStatus: string;
+    consentPre: string;
+    consentOffer: string;
+    consentMid: string;
+    consentPrivacy: string;
+    consentPost: string;
+    rulesTitle: string;
+    ruleLength: string;
+    ruleUpper: string;
+    ruleLower: string;
+    ruleDigit: string;
+    ruleMet: string;
+    ruleUnmet: string;
+    confirmMatch: string;
+    confirmMismatch: string;
+    secretWarning: string;
+    registerSubmit: string;
+    registerSubmitting: string;
+    haveAccount: string;
+    toLogin: string;
+    botRegister: string;
+    forgotTitle: string;
+    forgotDesc: string;
+    forgotBotDesc: string;
+    contactAdmin: string;
+    telegramReset: string;
+    backToLogin: string;
+    opensInNewTab: string;
+    phoneTakenMessage: string;
+    phoneTakenAction: string;
+    kickedReplaced: string;
+    kickedRevoked: string;
+    kickedInactive: string;
+    errPhoneIncomplete: string;
+    errPasswordRequired: string;
+    errFirstName: string;
+    errLastName: string;
+    errPasswordWeak: string;
+    errPasswordMismatch: string;
+    errExamStatus: string;
+    errConsent: string;
+    errInvalidCredentials: string;
+    errRateLimited: string;
+    errRegisterRateLimited: string;
+    errInactive: string;
+    errNetwork: string;
+    errServer: string;
   };
 
   /** "Men shu yerda o'qiyman" — o'quv markaz o'quvchisi kirishi. */

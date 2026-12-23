@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClockIcon, Loader2Icon, SendIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { ClockIcon, Loader2Icon, LogOutIcon, SendIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatPrice, tariffById } from "@/config/tariffs";
 import { useLocale } from "@/lib/i18n/useLocale";
@@ -13,6 +13,7 @@ import { getRegistration, syncAccount, useRegistration } from "@/lib/registratio
 import TariffCards from "@/components/tariffs/TariffCards";
 import PaymentResult from "@/components/payment/PaymentResult";
 import { Logo } from "@/components/shared/Logo";
+import { signOut } from "@/lib/api/auth";
 
 // Tarif tanlanib Payme orqali to'lanadi (backend PAYMENTS_ENABLED). Zaxira yo'l:
 // administratorga so'rov — u to'lovni qabul qilib, admin panelda tasdiqlaydi.
@@ -89,9 +90,24 @@ export default function TolovPage() {
   return (
     <main className="min-h-screen bg-background px-5 py-10 sm:px-8">
       <div className="mx-auto max-w-5xl">
-        <Link href="/" aria-label="PravaIshonch" className="mb-8 flex w-fit items-center">
-          <Logo priority className="h-10" />
-        </Link>
+        <div className="mb-8 flex items-center justify-between gap-3">
+          <Link href="/" aria-label="PravaIshonch" className="flex w-fit items-center">
+            <Logo priority className="h-10" />
+          </Link>
+          {/* To'lov qilinmaguncha kabinet ochilmaydi — chiqish shu yerda ham bo'lishi kerak. */}
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut();
+              router.push("/");
+            }}
+            data-testid="tolov-logout"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <LogOutIcon className="size-4" aria-hidden />
+            {t.kabinet.header.logout}
+          </button>
+        </div>
 
         {stage !== "success" && (
           <div className="glass mb-6 flex items-start gap-3 rounded-xl border-neon-amber/30 bg-neon-amber/5 p-4">
@@ -110,7 +126,7 @@ export default function TolovPage() {
           {(stage === "form" || stage === "pending") && (
             <div className="flex flex-col gap-4">
               <TariffCards />
-              <Link href="/tariflar" className="self-center text-sm font-semibold text-neon-cyan underline-offset-2 hover:underline" data-testid="tolov-tariffs-link">
+              <Link href="/tariflar" className="self-center text-sm font-semibold text-gold underline-offset-2 hover:underline" data-testid="tolov-tariffs-link">
                 {p.allTariffs}
               </Link>
             </div>
@@ -137,7 +153,7 @@ export default function TolovPage() {
                 type="button"
                 onClick={handleSend}
                 disabled={sending}
-                className="glow-orange-hover mt-5 h-auto w-full rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 py-3 text-sm font-bold text-background sm:w-auto sm:px-8"
+                className="glow-orange-hover mt-5 h-auto w-full rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 py-3 text-sm font-bold text-on-orange sm:w-auto sm:px-8"
               >
                 {sending ? <Loader2Icon className="size-4 animate-spin" /> : <SendIcon className="size-4" />}
                 {p.send}
@@ -192,14 +208,14 @@ export default function TolovPage() {
           </div>
           <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
             {p.offerPre}{" "}
-            <Link href="/oferta" className="underline underline-offset-2 hover:text-neon-cyan">
+            <Link href="/oferta" className="underline underline-offset-2 hover:text-gold">
               {p.offerLink}
             </Link>{" "}
             {p.offerPost}
           </p>
           <p className="text-xs text-muted-foreground">
             {p.questions}{" "}
-            <a href="tel:+998712000000" className="text-neon-cyan">
+            <a href="tel:+998712000000" className="text-gold">
               +998 71 200 00 00
             </a>
           </p>

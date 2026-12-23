@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { useReveal } from "./useReveal";
-import EnrollButton from "./EnrollButton";
 
 interface FinalCtaProps {
   onStart: () => void;
@@ -40,11 +39,11 @@ export default function FinalCta({ onStart }: FinalCtaProps) {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -top-10 right-1/4 h-40 w-40 translate-x-1/2 rounded-full bg-neon-cyan/20 blur-[80px]"
+          className="pointer-events-none absolute -top-10 right-1/4 h-40 w-40 translate-x-1/2 rounded-full bg-gold/20 blur-[80px]"
           aria-hidden="true"
         />
 
-        <span className="glow-orange mx-auto flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 text-background">
+        <span className="glow-orange mx-auto flex size-12 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-neon-orange-2 text-on-orange">
           <FlagIcon className="size-6" />
         </span>
 
@@ -56,14 +55,11 @@ export default function FinalCta({ onStart }: FinalCtaProps) {
         </p>
         <Button
           onClick={onStart}
-          className="glow-orange-hover relative mx-auto mt-8 h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-7 py-3.5 text-base font-bold text-background"
+          className="glow-orange-hover relative mx-auto mt-8 h-auto rounded-full border-0 bg-gradient-to-r from-neon-orange to-neon-orange-2 px-7 py-3.5 text-base font-bold text-on-orange"
         >
           {t.finalCta.cta}
           <RocketIcon className="size-4" />
         </Button>
-        <div className="relative mt-4 flex justify-center">
-          <EnrollButton section="yakuniy" />
-        </div>
       </div>
     </section>
   );

@@ -10,6 +10,8 @@ const STALE_SESSION_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export interface IssuedSession {
   token: string;
   expiresAt: Date;
+  /** Akkaunt turi — klient markaz o'quvchisining "yagona qurilma" kuzatuvini yoqishi uchun. */
+  type: "SELF" | "CENTER";
 }
 
 /**
@@ -54,5 +56,5 @@ export async function issuePasswordSession(
       throw new UnauthorizedException({ statusCode: 401, code: "SESSION_REPLACED", message: "Bu akkauntga boshqa qurilmadan kirildi" });
     }
   }
-  return { token, expiresAt };
+  return { token, expiresAt, type: user.type };
 }

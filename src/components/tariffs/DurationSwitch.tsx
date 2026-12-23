@@ -25,7 +25,7 @@ export default function DurationSwitch({
           onClick={() => onChange(i)}
           className={cn(
             "rounded-full px-2 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm",
-            i === value ? "bg-gradient-to-r from-neon-orange to-neon-orange-2 text-background" : "text-muted-foreground hover:text-foreground",
+            i === value ? "bg-gradient-to-r from-neon-orange to-neon-orange-2 text-on-orange" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {label}

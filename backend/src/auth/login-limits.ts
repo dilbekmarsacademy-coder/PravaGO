@@ -4,6 +4,11 @@ import type { PrismaService } from "../prisma/prisma.service";
 
 // Kirish va ro'yxatdan o'tish cheklovi BAZADA (UserLoginAttempt) — Vercel'da har
 // instansiyaning xotirasi alohida, shuning uchun @nestjs/throttler bunga yetmaydi.
+// BARCHA chegaralar shu faylda (markaz logini, telefon + parol, ro'yxatdan o'tish,
+// eski POST /me/register'ning IP-soat limiti).
+//
+// IP chegaralari ataylab katta: mobil operatorlarda (CGNAT) va markaz Wi-Fi'sida ko'p
+// foydalanuvchi bitta IP ortida. Asosiy himoya — telefon bo'yicha chegara.
 //
 // `login` ustuni — urinish kaliti:
 //   - markaz logini (eski "Men shu yerda o'qiyman": kichik harfli login);
@@ -11,18 +16,29 @@ import type { PrismaService } from "../prisma/prisma.service";
 //   - "register:+998…"  — saytda ro'yxatdan o'tish.
 // Kalitda parol hech qachon bo'lmaydi.
 
+/** Kirish: hisob oynasi. */
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-/** Bitta telefon bo'yicha 15 daqiqada xato kirishlar. */
+/** Bitta telefon (yoki markaz logini) bo'yicha 15 daqiqada xato kirishlar. */
 export const PHONE_LOGIN_MAX_FAILURES = 5;
-/**
- * Bitta IP bo'yicha 15 daqiqada xato kirishlar (markaz logini bilan umumiy).
- * Markaz sinfi bitta Wi-Fi'dan kiradi — bir kishi butun sinfni bloklamasin.
- */
-export const IP_LOGIN_MAX_FAILURES = 20;
-/** Bitta telefon bo'yicha 15 daqiqada ro'yxatdan o'tish urinishlari (band raqamni sinab ko'rishga qarshi). */
+/** Bitta IP bo'yicha 15 daqiqada xato kirishlar (telefon + parol va markaz logini — umumiy hisob). */
+export const IP_LOGIN_MAX_FAILURES = 100;
+/** Ro'yxatdan o'tish: telefon bo'yicha hisob oynasi va chegarasi (band raqamni sinab ko'rishga qarshi). */
+export const REGISTER_PHONE_WINDOW_MS = 15 * 60 * 1000;
 export const PHONE_REGISTER_MAX_ATTEMPTS = 5;
-/** Bitta IP bo'yicha 15 daqiqada ro'yxatdan o'tish urinishlari. */
-export const IP_REGISTER_MAX_ATTEMPTS = 20;
+/** Ro'yxatdan o'tish: IP bo'yicha hisob oynasi — 1 soat. */
+export const REGISTER_IP_WINDOW_MS = 60 * 60 * 1000;
+/** IP bo'yicha soatlik chegara (standart). */
+export const REGISTER_IP_MAX_PER_HOUR = 100;
+
+/**
+ * Bitta IP'dan soatiga ro'yxatdan o'tish chegarasi: yangi oqimda — urinishlar,
+ * eski POST /me/register'da — muvaffaqiyatli ro'yxatdan o'tishlar (ikkalasida bir xil son).
+ * `REGISTER_LIMIT_PER_IP_HOUR` bilan o'zgartiriladi (e2e testlar shu orqali).
+ */
+export function registerIpLimitPerHour(): number {
+  const n = Number(process.env.REGISTER_LIMIT_PER_IP_HOUR);
+  return Number.isInteger(n) && n > 0 ? n : REGISTER_IP_MAX_PER_HOUR;
+}
 
 /** Xato kirish deb hisoblanadigan sabablar (to'g'ri parol bilan "site_closed" va "rate_limited" kirmaydi). */
 export const LOGIN_FAILURE_REASONS = ["bad_credentials", "inactive"];
@@ -58,12 +74,12 @@ export async function loginFailures(db: Db, key: string, ip: string): Promise<{ 
   return { key: byKey, ip: byIp };
 }
 
-/** Ro'yxatdan o'tish: shu telefon va shu IP bo'yicha oxirgi 15 daqiqadagi barcha urinishlar. */
+/** Ro'yxatdan o'tish: shu telefon bo'yicha (15 daqiqa) va shu IP bo'yicha (1 soat) barcha urinishlar. */
 export async function registerAttempts(db: Db, key: string, ip: string): Promise<{ key: number; ip: number }> {
-  const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+  const now = Date.now();
   const [byKey, byIp] = await Promise.all([
-    db.userLoginAttempt.count({ where: { login: key, createdAt: { gte: since } } }),
-    db.userLoginAttempt.count({ where: { ip, login: { startsWith: REGISTER_KEY_PREFIX }, createdAt: { gte: since } } }),
+    db.userLoginAttempt.count({ where: { login: key, createdAt: { gte: new Date(now - REGISTER_PHONE_WINDOW_MS) } } }),
+    db.userLoginAttempt.count({ where: { ip, login: { startsWith: REGISTER_KEY_PREFIX }, createdAt: { gte: new Date(now - REGISTER_IP_WINDOW_MS) } } }),
   ]);
   return { key: byKey, ip: byIp };
 }
