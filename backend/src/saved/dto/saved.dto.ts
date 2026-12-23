@@ -112,7 +112,8 @@ export interface SavedOptionDto {
 
 /**
  * To'liq saqlangan savol. `answerLocked=true` bo'lsa `correctOptionId`,
- * `keyword` va `keywords` JSON'da umuman bo'lmaydi (imtihon urinishi hali yakunlanmagan).
+ * `keyword`, `keywords` va `explanation` JSON'da umuman bo'lmaydi: imtihon urinishi
+ * hali yakunlanmagan yoki foydalanuvchida kursga kirish yo'q (`subscriptionRequired`).
  */
 export interface SavedItemDto extends SavedRecordDto {
   question: {
@@ -124,6 +125,11 @@ export interface SavedItemDto extends SavedRecordDto {
     options: SavedOptionDto[];
   };
   answerLocked: boolean;
+  /**
+   * `true` — kursga kirish (obuna yoki markaz huquqi) yo'q: javob, kalit so'z va
+   * izoh yuborilmaydi (`answerLocked` ham `true`).
+   */
+  subscriptionRequired?: boolean;
   correctOptionId?: string;
   keyword?: LocalizedTextDto;
   /** `null` — kalit so'z mavjud emas. */

@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
 import { requestIp } from "../common/request-ip";
@@ -6,6 +6,10 @@ import { AuthGuard, CurrentUser } from "./auth.guard";
 import { AuthService, type SessionUser } from "./auth.service";
 import { CenterLoginDto, TransferExchangeDto } from "./center-auth.dto";
 import { CenterAuthService } from "./center-auth.service";
+import { PasswordLoginDto, PasswordRegisterDto } from "./password-auth.dto";
+import { PasswordAuthService } from "./password-auth.service";
+import type { RequestWithUser } from "./session.middleware";
+import { SessionsService } from "./sessions.service";
 import { TransferService, transferSourceOrigins, transferTargetOrigins } from "./transfer.service";
 
 @Controller("auth")
@@ -14,7 +18,44 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly center: CenterAuthService,
     private readonly transfer: TransferService,
+    private readonly password: PasswordAuthService,
+    private readonly sessions: SessionsService,
   ) {}
+
+  /**
+   * v2: telefon + parol bilan ro'yxatdan o'tish. Anonim sessiya bilan kelsa —
+   * o'sha foydalanuvchining progressi saqlanadi. Band raqam — 409 PHONE_TAKEN.
+   * Cheklov bazada (telefon + IP, PasswordAuthService) — Vercel'da xotiradagi
+   * throttle har instansiyada alohida, shuning uchun bu yerda faqat umumiy standart chegara.
+   */
+  @Post("register")
+  @HttpCode(201)
+  register(@Body() body: PasswordRegisterDto, @Req() req: RequestWithUser, @Headers("user-agent") userAgent?: string) {
+    return this.password.register(body, req.user, requestIp(req), userAgent);
+  }
+
+  /** v2: telefon + parol bilan kirish (oddiy foydalanuvchi va markaz o'quvchisi). Cheklov bazada. */
+  @Post("login")
+  @HttpCode(200)
+  login(@Body() body: PasswordLoginDto, @Req() req: Request, @Headers("user-agent") userAgent?: string) {
+    return this.password.login(body, requestIp(req), userAgent);
+  }
+
+  /** Profil → "Faol seanslar". */
+  @Get("sessions")
+  @UseGuards(AuthGuard)
+  listSessions(@CurrentUser() user: SessionUser) {
+    return this.sessions.list(user);
+  }
+
+  /** O'z seansini yopish (shu yoki boshqa qurilma). */
+  @Post("sessions/:id/revoke")
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async revokeSession(@CurrentUser() user: SessionUser, @Param("id", new ParseUUIDPipe()) id: string): Promise<void> {
+    await this.sessions.revoke(user, id);
+  }
 
   // Yangi anonim sessiya. Bitta IP daqiqasiga 10 ta — foydalanuvchi
   // jadvalini sun'iy to'ldirishning oldini olish uchun.

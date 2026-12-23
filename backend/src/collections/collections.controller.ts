@@ -2,7 +2,6 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { Throttle } from "@nestjs/throttler";
 import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { SessionUser } from "../auth/auth.service";
-import { AccessService } from "../access/access.service";
 import { AdminGuard, CurrentAdmin, RequestIp, RequirePermission } from "../admin/admin.guard";
 import type { AdminUser } from "../admin/admin-request";
 import { QuestionInputDto } from "../admin/content/question-input.dto";
@@ -126,25 +125,24 @@ export class AdminQuestionToolsController {
   }
 }
 
-/** Kabinetdagi "Yangi testlar" — faqat to'lov qilganlar. */
+/**
+ * Kabinetdagi "Yangi testlar" (biletlar). Ro'yxat (nom, savollar soni) obunasiz
+ * ham ochiq (v2); savollar, javob tekshiruvi va natija — `LessonsService.assertTopicUnlocked`
+ * orqali faqat kursga kirishi borlarga (403 PAYMENT_REQUIRED).
+ */
 @Controller("collections")
 @UseGuards(AuthGuard)
 export class CollectionsController {
-  constructor(
-    private readonly collections: CollectionsService,
-    private readonly access: AccessService,
-  ) {}
+  constructor(private readonly collections: CollectionsService) {}
 
   @Get()
-  async list(@CurrentUser() user: SessionUser) {
-    await this.access.assertCourseAccess(user.id);
+  list(@CurrentUser() user: SessionUser) {
     return this.collections.published(user.id);
   }
 
   /** "Yangi testlar": to'plamlar → testlar. */
   @Get("groups")
-  async groups(@CurrentUser() user: SessionUser) {
-    await this.access.assertCourseAccess(user.id);
+  groups(@CurrentUser() user: SessionUser) {
     return this.collections.publishedGroups(user.id);
   }
 }

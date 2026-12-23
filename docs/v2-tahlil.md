@@ -239,3 +239,51 @@ Har bosqichda:
    - `GET /me/sessions`, `POST /me/sessions/:id/revoke`.
    - E2E testlar: parol qoidalari, rate limit, band raqam, CENTER kirishi, bloklangan akkaunt, eski `center/login` va anonim oqim buzilmaganligi.
 3. Frontend o'zgarmaydi (bosqich 2 da flag bilan ulanadi).
+
+---
+
+## 1-bosqich (backend) — amalga oshirildi (lokal, 2026-12-23)
+- `POST /auth/register` — ism, familiya (ixtiyoriy), telefon (+998), parol + tasdiq (8+, katta/kichik harf, raqam),
+  imtihon holati, rozilik. Anonim seans bilan kelsa — o'sha foydalanuvchida (faollik saqlanadi), token almashtiriladi.
+  Band raqam — 409 `PHONE_TAKEN`; mavjud akkauntga parol hech qachon qo'yilmaydi.
+- `POST /auth/login` — telefon + parol (SELF va CENTER). Noto'g'ri telefon / parol / parolsiz akkaunt — bir xil 401.
+  CENTER: yagona qurilma, `siteAccessBlocked` → 403 `SITE_CLOSED`, faolsiz → 403 `ACCOUNT_INACTIVE`.
+- Cheklov bazada (`UserLoginAttempt`, migratsiyasiz): kirish — telefon 5 / IP 20 xato (15 daq, markaz logini bilan
+  umumiy IP hisobi); ro'yxatdan o'tish — telefon 5 / IP 20 urinish (15 daq) + mavjud IP-soat limiti.
+- `GET /auth/sessions`, `POST /auth/sessions/:id/revoke`.
+- `GET /saved`: kursga kirishi yo'q foydalanuvchiga `correctOptionId`, `keyword(s)`, `explanation` qaytmaydi
+  (`answerLocked: true`, `subscriptionRequired: true`).
+- `GET /collections`, `GET /collections/groups` — obunasiz ochiq; savollar, javob tekshiruvi, natija — yopiq (403 `PAYMENT_REQUIRED`).
+- Eski yo'llar o'zgarmagan: `POST /auth/session`, `POST /auth/center/login`, `POST /me/register`, admin kirishi.
+
+## Staging: foydalanuvchi bajaradigan amallar (faqat env nomlari)
+**Neon**
+1. Production loyihasida yangi branch, masalan `v2-staging`, **"Schema only"** rejimida (ma'lumotsiz).
+   Muqobil — alohida Neon loyihasi (kvota va hisoblash to'liq ajraladi).
+2. Autosuspend (uxlash) yoqilgan bo'lsin; pooled va unpooled ulanish manzillarini oling.
+3. Kontent ko'chirish (savollar, variantlar, kalit so'zlar, mavzu/to'plam tuzilmasi, rasm yozuvlari) — alohida
+   skript bilan, sizning tasdig'ingizdan keyin. Foydalanuvchi, seans, to'lov, natija jadvallari ko'chirilmaydi.
+   Rasmlar: yozuvlardagi URL production rasmlariga (faqat o'qish) ishora qiladi yoki alohida bucket — qaror kerak.
+
+**Vercel — yangi backend loyihasi** (masalan `pravatayyor-backend-staging`, Git'ga ulanmagan, CLI deploy)
+- Kerak: `DATABASE_URL`, `DATABASE_URL_UNPOOLED` (Neon staging), `ALLOWED_ORIGIN` (faqat preview domeni),
+  `PUBLIC_BASE_URL`, `ADMIN_SESSION_SECRET` (frontend Preview'dagi bilan bir xil), `ADMIN_ACCESS_CODE_HASH`,
+  `CRON_SECRET`, `PAYMENT_ENFORCED`, `PAYMENTS_ENABLED` (o'chiq).
+- Keyinroq (bot bosqichi): test bot uchun Telegram env'lari (nomlari o'sha bosqichda aniqlanadi).
+- Qo'yilmaydi: `PAYME_*`, `CLICK_*`, `S3_*` (production bucket), `ANTHROPIC_API_KEY`, `WEEKLY_SCHEDULE_START`,
+  `INITIAL_RESET_ON_DEPLOY`, `TESTER_RESET_ON_DEPLOY`. Cron'lar staging'da kerak emas.
+
+**Vercel — frontend (`pravatayyor`), Preview, faqat `feature/v2` branch'i uchun** (push'dan OLDIN)
+- `NEXT_PUBLIC_API_URL` va `ADMIN_API_URL` → staging backend manzili.
+- `NEXT_PUBLIC_PAYMENTS_ENABLED` — o'chiq.
+
+## Preview muhitini production bazasidan uzish tartibi
+1. Vercel → `pravatayyor-backend` → Integrations → Neon → sozlamalar: env sinxronlashda **Preview**ni o'chiring
+   (yoki "har preview uchun branch" funksiyasini yoqmang — u production nusxasini yaratadi).
+2. Settings → Environment Variables: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PG*`, `POSTGRES_*`, `NEON_*`
+   o'zgaruvchilarida faqat **Production** qolsin (Preview belgisini olib tashlang).
+3. Tekshiruv: `vercel env ls` (backend papkasida) — yuqoridagi nomlar yonida faqat `Production` yozilgan bo'lsin.
+4. Shundan keyin backend preview deploy'i bazasiz qoladi va `prisma migrate deploy` bosqichida xato bilan to'xtaydi —
+   production'ga tegmaydi. v2 sinovlari faqat staging backend loyihasida.
+5. Qo'shimcha himoya (kod, keyingi bosqich, tasdiq bilan): `vercel-build`da `VERCEL_ENV=preview` bo'lsa migratsiyani
+   ishga tushirmaydigan tekshiruv.

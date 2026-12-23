@@ -22,7 +22,10 @@ Umumiy qoidalar:
 - Captcha yo'q, lekin rate limit bor.
 - Parol: kamida 8 belgi, katta va kichik harf, raqam. "Parolni hech kimga aytmang" ogohlantirishi.
 - Telefon `+998` formatida tekshiriladi.
-- Raqam band bo'lsa — xabar va **"Akkauntga kirish"** tugmasi.
+- Raqam band bo'lsa — xabar (alohida xato kodi `PHONE_TAKEN`) va **"Akkauntga kirish"** tugmasi.
+- Saytdagi ro'yxatdan o'tish oynasi mavjud raqamga **hech qachon** parol qo'ymaydi (akkauntni birov egallab olmasin).
+  Parolsiz ro'yxatdan o'tgan foydalanuvchi parolni Telegram bot yoki admin orqali oladi (qaror 2).
+- Anonim seansdagi faollik (video, test, saqlanganlar) ro'yxatdan o'tganda saqlanadi.
 - Muvaffaqiyatdan keyin kabinet ochiladi.
 - Pastida: **"Telegram bot orqali oson ro'yxatdan o'ting"**.
 
@@ -37,11 +40,14 @@ Umumiy qoidalar:
   - guruh: `https://t.me/+94zkRUIu-X5kODBi`
   - kanal: `https://t.me/+lOb0V7gZkgpjMDdi`
 - Telefon faqat Telegram **"Raqamni yuborish"** tugmasi (contact) bilan olinadi; `contact.user_id` yuboruvchining o'ziniki ekani tekshiriladi.
-- Ro'yxatdan o'tish: ism → imtihon holati → parol → tasdiq → muvaffaqiyat xabari → kabinetga **bir martalik, qisqa muddatli** havola.
-- Tiklash: raqam bazada bo'lsa — yangi parol qo'yiladi va **eski seanslar yopiladi**; bo'lmasa — saytda ro'yxatdan o'tishga yuboriladi.
-- Eski parol hech qachon yuborilmaydi.
-- Parol yozilgan xabar **darhol o'chiriladi**, logga tushmaydi, faqat hash saqlanadi.
+- **Parol chatda yozilmaydi** (qaror 3). Raqam Telegram kontakti bilan tasdiqlangach, bot saytdagi
+  **parol o'rnatish sahifasiga bir martalik, 10 daqiqalik havola** beradi.
+- Ro'yxatdan o'tish: ism → imtihon holati → (havola) saytda parol va tasdig'i → muvaffaqiyat xabari → kabinet.
+- Tiklash: raqam bazada bo'lsa — havola orqali saytda yangi parol qo'yiladi va **eski seanslar yopiladi**;
+  bo'lmasa — saytda ro'yxatdan o'tishga yuboriladi.
+- Eski parol hech qachon yuborilmaydi; bazada faqat parol xeshi va havola tokenining xeshi saqlanadi; parol va token logga tushmaydi.
 - Webhook **secret token** bilan himoyalanadi.
+- Bot: `@pravaishonch_bot`; guruh va kanalda admin. Token va chat ID'lar env orqali (foydalanuvchi o'zi kiritadi).
 
 ## 5. Kabinet
 - Yon menyu; til: Lotin / Kirill / Rus; tun/kun rejimi; ism-familiya; "Chiqish".
@@ -107,6 +113,22 @@ Umumiy qoidalar:
 - Haftalik reset yangi natijalar, xatolar va reyting tarixiga tegmaydi.
 - Mavjud foydalanuvchilar, obunalar, to'lovlar va natijalar yo'qolmaydi.
 - Dizayn: to'q fon, oltin/olovrang aksent; mobil uchun qulay.
+
+## Qarorlar (mijoz, 2026-12-23)
+1. **Markaz o'quvchilari** login maydonisiz, yagona oynadan **telefon + parol** bilan kiradi. Yagona qurilma
+   qoidasi va bloklash qoladi. Yopilmagan markaz o'quvchisining huquqi **faol obunaga teng**.
+2. **Parolsiz** ro'yxatdan o'tgan foydalanuvchi parolni Telegram bot orqali yoki admin yordamida oladi.
+   Saytdagi ro'yxatdan o'tish oynasi mavjud raqamga **hech qachon** parol qo'ymaydi.
+3. **Botda parol chatda yozilmaydi**: kontakt bilan tasdiqlangach, saytdagi parol o'rnatish sahifasiga
+   bir martalik, 10 daqiqalik havola (2- va 4-talablar shunga moslandi).
+4. **Bot**: `@pravaishonch_bot`, guruh va kanalda admin. Token va chat ID'lar env orqali — foydalanuvchi o'zi kiritadi.
+5. **Imtihon**: chiqarilgan biletlardan tasodifiy 30 savol; bepul 1 marta, obunachi va markaz o'quvchisiga cheksiz.
+   Toifalar: A, B, C, D, BE, CE, DE — ro'yxat bitta joydan o'zgaradi.
+   **Reyting**: yakunlangan testlar soni, teng bo'lsa to'g'ri javoblar soni; savollarining kamida yarmiga
+   javob berilmagan test hisobga olinmaydi.
+6. **Sinov muhiti**: alohida staging backend loyihasi va faqat sxema ko'chirilgan alohida baza. Unga faqat
+   savollar, variantlar va rasmlar ko'chiriladi; foydalanuvchi va to'lov ma'lumotlari ko'chirilmaydi.
+7. **Dizayn**: to'q fon, olovrang va oltin; moviy aksent oltinga almashadi (frontend bosqichida).
 
 ## Ish tartibi (mijoz shartlari)
 - Hozircha faqat tahlil va hujjat; kod yozish tasdiqdan keyin.

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { AccessService } from "../access/access.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { toLocalizedText } from "../common/localized-text";
 import { OPTION_ORDER, optionText, questionText, toKeywordsDto, approvedExplanation } from "../common/question-content";
@@ -62,7 +63,10 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
 
 @Injectable()
 export class SavedService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
 
   /**
    * Savolni saqlaydi. Idempotent: allaqachon saqlangan bo'lsa mavjud yozuv
@@ -186,6 +190,9 @@ export class SavedService {
         : {}),
     };
 
+    // Obunasiz (yoki markaz huquqi yopilgan) foydalanuvchi: savollar ko'rinadi, javoblar yo'q.
+    const subscriptionRequired = !(await this.access.hasCourseAccess(userId));
+
     const rows = await this.prisma.savedQuestion.findMany({
       where,
       orderBy: [{ createdAt: newestFirst ? "desc" : "asc" }, { id: newestFirst ? "desc" : "asc" }],
@@ -207,7 +214,7 @@ export class SavedService {
     const items = page.map((row): SavedItemDto => {
       const q = row.question;
       // Imtihon urinishi hali yakunlanmagan — javob va kalit so'z umuman yuborilmaydi.
-      const answerLocked = row.sourceMode === "exam" && row.attempt !== null && row.attempt.finishedAt === null;
+      const answerLocked = subscriptionRequired || (row.sourceMode === "exam" && row.attempt !== null && row.attempt.finishedAt === null);
       const item: SavedItemDto = {
         ...toRecord(row),
         question: {
@@ -219,6 +226,7 @@ export class SavedService {
           options: q.options.map((o) => ({ id: o.id, text: optionText(o) })),
         },
         answerLocked,
+        ...(subscriptionRequired ? { subscriptionRequired: true } : {}),
       };
       if (!answerLocked) {
         const correct = q.options.find((o) => o.isCorrect);
