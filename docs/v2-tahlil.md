@@ -1,0 +1,241 @@
+# PravaIshonch v2 — tahlil
+
+Sana: 2026-12-23. Branch: `feature/v2` (`main` e51addd dan). Talablar: `docs/v2-talablar.md` (bandlar raqami shu yerdagi bilan bir xil).
+
+Bu hujjat faqat tahlil: ilova kodi o'zgartirilmagan, migratsiya yozilmagan, production bazaga hech narsa yozilmagan.
+Production sonlari faqat o'qish rejimida (`default_transaction_read_only=on`) olingan **jami sonlar**; shaxsiy ma'lumot chiqarilmagan.
+Env qiymatlari ko'rilmagan — faqat o'zgaruvchi nomlari va qaysi muhitga tegishliligi (`vercel env ls`).
+
+---
+
+## A) Kirish, ro'yxatdan o'tish va seans oqimi
+
+### Hozirgi oqim
+
+**Oddiy foydalanuvchi (`User.type = SELF`) — "anonim qurilma" modeli:**
+- Frontend birinchi so'rovda `POST /auth/session` chaqiradi (`backend/src/auth/auth.controller.ts`, `AuthService.createAnonymousSession` — `backend/src/auth/auth.service.ts`). Har qurilmaga yangi `User` + `Session` yaratiladi.
+- Token `localStorage`dagi `pt_session_token`da (`src/lib/api/session.ts`), `Authorization: Bearer` bilan yuboriladi. Sessiya muddati 365 kun.
+- "Kursga yozilish" (`src/components/home/EnrollButton.tsx`, `RegisterModal/`) → `POST /me/register` (`backend/src/account/account.service.ts` → `register`): ism, familiya, yosh, telefon, imtihon holati, rozilik **shu qurilma foydalanuvchisiga** yoziladi.
+- **Parol yo'q.** Boshqa qurilmadan shu akkauntga kirib bo'lmaydi: raqam boshqa akkauntda bo'lsa 409 `PHONE_TAKEN` ("administratorga murojaat qiling").
+- Ro'yxatdan o'tishga IP limiti: `registrationIp` + `registrationsPerIpPerHour()` (`backend/src/common/registration.ts`).
+- Domen ko'chishi uchun bir martalik kod: `POST /auth/transfer-code` / `transfer-exchange` (`backend/src/auth/transfer.service.ts`, jadval `SessionTransferCode`).
+
+**Markaz o'quvchisi (`User.type = CENTER`):**
+- Admin yaratadi (`/admin/students`, `backend/src/admin/students/students.service.ts`); parol argon2id (`@node-rs/argon2`, `backend/src/admin/password.ts`).
+- Kirish: "Men shu yerda o'qiyman" (`src/components/home/CenterLoginModal.tsx`) → `POST /auth/center/login` — **telefon + login + parol** (`backend/src/auth/center-auth.service.ts`).
+- Yagona faol qurilma: `User.activeSessionId`; boshqa sessiyalar 401 `SESSION_REPLACED` (`backend/src/auth/session.middleware.ts`). Frontend `CenterSessionWatcher` ~45 s da `GET /auth/check`.
+- Xato urinishlar hisobi DB'da: `UserLoginAttempt` (login bo'yicha 5, IP bo'yicha 20 / 15 daqiqa).
+- Kurs huquqi to'lov o'rniga `centerAccess` (`backend/src/access/access.service.ts`).
+
+**Umumiy:** `SessionMiddleware` har so'rovda tokenni tekshiradi; `siteAccessBlocked` → 403 `SITE_CLOSED`, `isActive=false` → 401. Admin kirishi alohida (`/admin/login`, `AdminSession`, cookie `__Host-pt_admin`) — v2 unga tegmaydi.
+
+### Production sonlari (faqat o'qish, 2026-12-23)
+
+| Ko'rsatkich | Soni |
+|---|---|
+| Jami foydalanuvchi | 487 |
+| SELF | 418 |
+| — ro'yxatdan o'tgan (telefon bor) | 19 |
+| — telefon SMS bilan tasdiqlangan | 0 |
+| — paroli bor | **0** |
+| — anonim (ro'yxatdan o'tmagan) | 399 |
+| — anonim, lekin biror faolligi bor (test, saqlangan, video, random) | 1 |
+| — ro'yxatdan o'tgan va javob logi bor | 0 |
+| — PAID buyurtmasi bor | 2 |
+| CENTER | 69 |
+| — telefon + login + parol bor | 69 / 69 / 69 |
+| — sayt yopilgan (`siteAccessBlocked`) | 30 |
+| — oxirgi 7 kunda faol | 38 |
+| Telefon formati `+998XXXXXXXXX` emas | 0 |
+| Oxirgi 9 raqami bo'yicha takror telefonlar | 0 |
+| Faol (muddati tugamagan) sessiyalar | 3644 (CENTER 3235, SELF 410) |
+| Qo'lda tasdiqlangan to'lov (`paymentStatus=PAID`) | 0 |
+| Amaldagi onlayn obuna (muddatli / muddatsiz) | 0 / 0 |
+| Subscription yozuvlari (hammasi STANDART_7, muddati o'tgan) | 5 |
+| Buyurtmalar: PAID / PENDING / CANCELLED | 3 / 8 / 3 |
+| `examStatus`: first-time / failed-before / bo'sh | 16 / 2 / 469 |
+
+**Xulosa:** amalda faol foydalanuvchilar — markaz o'quvchilari. SELF'larning hech birida parol yo'q, hozir hech birida amaldagi obuna yo'q.
+
+### Yangi kirishga ko'chirish yo'li
+- **Yagona kirish: telefon + parol** (`POST /auth/login`). `User.passwordHash` ustuni allaqachon bor — SELF uchun ham ishlatiladi, migratsiya shart emas.
+- **CENTER (69):** telefon va parol bor → yangi oynadan shu telefon + parol bilan kira oladi. `login` maydoni so'ralmaydi (ustun qoladi, ma'lumot o'chmaydi). Yagona qurilma qoidasi va `centerAccess` saqlanadimi — **qaror kerak** (pastda).
+- **SELF ro'yxatdan o'tgan (19):** paroli yo'q. Yo'llar: (a) Telegram bot orqali tiklash (bot telefonni contact bilan tasdiqlaydi → parol qo'yiladi); (b) admin qo'lda parol qo'yadi (CENTER uchun `POST admin/students/:id/password` bor — SELF'ga kengaytiriladi). Ularning eski qurilmadagi sessiyasi ishlashda davom etadi, shu sabab hech kim darhol chiqib ketmaydi.
+- **Anonim (399):** v2'da kabinet faqat kirgandan keyin. Faolligi bor anonim akkaunt 1 ta — ko'chirish kerak emas (qaror bilan tasdiqlang). Anonim sessiyalarni o'chirmaymiz — ular shunchaki ishlatilmay qoladi.
+- **Takror telefonlar:** `User.phone` UNIQUE, 0 takror (9 raqam bo'yicha ham). Ro'yxatdan o'tishda raqam band bo'lsa (SELF yoki CENTER) → 409 + "Akkauntga kirish" (talab 2).
+- **Ma'lumot yo'qolmaydi:** progress, to'lovlar va natijalar `userId`ga bog'langan; akkaunt ID'si o'zgarmaydi, faqat kirish usuli qo'shiladi.
+
+---
+
+## B) Tarif va obuna tekshiruvi
+
+**Yagona manba:** `computeCourseAccess` / `computeVideoAccess` va `AccessService` (`backend/src/access/access.service.ts`):
+- SELF: `PAYMENT_ENFORCED=true` bo'lsa — `paymentStatus=PAID` yoki `subscriptionUnlimited` yoki `subscriptionUntil > now`.
+- CENTER: `centerAccess`.
+- Onlayn Standart — videosiz (`VIDEO_NOT_INCLUDED`).
+- Obuna `Subscription`dan hisoblanadi (`backend/src/payments/orders.service.ts`); tariflar `backend/src/payments/tariffs.ts`.
+
+**Tekshiruv bor (403 `PAYMENT_REQUIRED`):**
+- `LessonsService.assertTopicUnlocked` (`backend/src/lessons/lessons.service.ts`) orqali: `GET /topics/:slug/questions`, `POST /topics/:slug/attempts`, `POST /questions/:id/check-answer`, `topics/:slug/keywords*` (4 ta).
+- `GET /lessons/:id/video` (`assertVideoAccess`).
+- `GET /collections`, `GET /collections/groups` (`backend/src/collections/collections.controller.ts`) — **biletlar ro'yxati ham yopiq**.
+- `random-tests/*` (6 joy) va `final-exam/*` (11 joy) — servis ichida.
+
+**Tekshiruvsiz (faqat `AuthGuard`):**
+- `GET /saved`, `GET /saved/practice`, `GET /saved/ids`, `GET /saved/count`, `POST/PATCH/DELETE /saved` (`backend/src/saved/`). `GET /saved` to'g'ri javob va kalit so'zni qaytaradi — obunasi tugagan foydalanuvchi saqlagan savollarining javoblarini ko'raveradi. v2 qaroriga ko'ra yopiladi yoki ochiq qoladi.
+- `GET /topics/ready-counts` (faqat sonlar), `GET /attempts`, `GET /attempts/passed-before`, `GET/POST /me/insight` (o'z ma'lumoti) — xavfsiz.
+- `GET /payments/tariffs` — ataylab ommaviy.
+
+**v2 uchun o'zgarish (talab 6):**
+- `GET /collections*` — ro'yxat obunasiz ochiladi (savol soni, nom), savollar `assertTopicUnlocked` bilan yopiq qoladi (javob 403 `PAYMENT_REQUIRED` → frontend "obuna kerak" + `/tariflar`).
+- Mavzu testlari va random test — hozirgidek backendda yopiq.
+- Yangi "Imtihon topshirish" — alohida qoida: bepul N marta, keyin obuna.
+
+---
+
+## C) Qayta foydalanish mumkin bo'lgan qismlar
+
+| Mavjud | Joyi | v2'da |
+|---|---|---|
+| `RandomTestAttempt/Answer` — server vaqti (60 s/savol), `optionOrder`, baholash | `backend/src/random-tests/` | "Imtihon topshirish" uchun asos (tanlash, vaqt, baholash). Lekin javobda darhol `correctOptionId` + izoh qaytadi va **haftalik reset arxivlaydi** → imtihon uchun alohida jadval kerak (talab 7, 14). |
+| `FinalExamAttempt` — server vaqti, haftalik resetga kirmaydi | `backend/src/final-exam/` | Obunachilar uchun saqlanadi (talab 6). Uning "darhol natija + 3 xato" qoidasi imtihon rejimiga mos emas. |
+| `AnswerLog` | — | Haftalik reset arxivlaydi → "Mening xato savollarim" uchun **yaroqsiz**, alohida `UserMistake` kerak. |
+| `SavedQuestion` | `backend/src/saved/` | "Sevimli savollar" hisoblagichi (resetga kirmaydi). |
+| `Session` (`userAgent`, `createdAt`, `lastSeenAt`) | — | Profildagi faol seanslar ro'yxati va "chiqarib yuborish". |
+| `UserLoginAttempt` | — | SELF login/ro'yxatdan o'tish uchun DB asosidagi rate limit. |
+| `SessionTransferCode` (hash, muddat, bir martalik) | `backend/src/auth/transfer.service.ts` | Telegram botdan kabinetga bir martalik havola uchun shu naqsh. |
+| `AppSetting` (key → JSON), hozir 0 qator | — | Sozlamalar: admin Telegram havolasi, bepul imtihon soni, guruh/kanal havolalari. |
+| `StorageObject` + `backend/src/storage/` | — | Avatar yuklash. |
+| `WeeklyResultArchive` va reset | `backend/src/weekly-reset/weekly-reset.service.ts` | O'zgarmaydi. Yangi jadvallar reset ro'yxatiga **qo'shilmaydi** — talab 14 shunday bajariladi. |
+| Payme/Click, `Order`, `Payment` | `backend/src/payments/` | O'zgarmaydi; "To'lov tarixi" `Order` (+ eski qo'lda `Payment`) dan o'qiladi. |
+| Tun/kun rejimi (`html.dark`, `src/app/layout.tsx`), 3 til (`src/lib/i18n`) | — | Kabinetga ko'chiriladi. |
+| `examStatus` — `first-time`/`failed-before`/`license-revoked` | `backend/src/common/prices.ts` | Talab 2 dagi uchta holat allaqachon bor. |
+
+**Haftalik reset nimaga tegadi** (`weekly-reset.service.ts` sarlavha izohi): `TopicTestAttempt`, tugallangan `RandomTestAttempt`, `AnswerLog`, `AiStudentInsight`, `LessonProgress`, `KeywordReview`, `TopicKeywordsView`. **Tegmaydi:** akkaunt, to'lov, saqlanganlar, yakuniy imtihon, sertifikatlar.
+
+---
+
+## D) Talablar bo'yicha holat
+
+Belgilar: ✅ tayyor · 🟡 qisman · ❌ yo'q. Prisma o'zgarishlari faqat **qo'shuvchi** (yangi jadval / nullable ustun / yangi indeks).
+
+| # | Talab | Holat | Prisma (qo'shuvchi) | Backend | Frontend |
+|---|---|---|---|---|---|
+| 1 | Bosh sahifa: Kirish / Boshlash, yagona kirish oynasi | 🟡 bosh sahifa bor, kirish oynasi yo'q | — | `POST /auth/login` | `src/components/home/{Header,Hero,FinalCta,Pricing}.tsx`, yangi `AuthModal`; `EnrollButton`, `CenterLoginModal` olib tashlanadi |
+| 2 | Ro'yxatdan o'tish (parol, holat, rozilik, rate limit) | 🟡 `POST /me/register` bor, parolsiz | yo'q (`passwordHash` bor). Ixtiyoriy: `User.passwordChangedAt` | `POST /auth/register` (user + sessiya), parol qoidasi, DB rate limit (IP + telefon) | `AuthModal` (ro'yxatdan o'tish tabi), "raqam band" holati |
+| 3 | Parolni unutdingizmi | ❌ | — (`AppSetting`) | `GET /meta/contacts` (sozlamadan) | `AuthModal` ichida |
+| 4 | Telegram bot | ❌ | `User.telegramUserId BigInt? @unique`; `TelegramBotState` (chatId, qadam, JSON, `updatedAt`); `TelegramLoginToken` (hash, userId, expiresAt, usedAt) | `POST /telegram/webhook` (`X-Telegram-Bot-Api-Secret-Token`), `getChatMember`, `deleteMessage`, `POST /auth/telegram-exchange` | `/auth/telegram?t=…` sahifasi |
+| 5 | Kabinet: yon menyu, til, tema, bo'limlar, hisoblagichlar | 🟡 `/kabinet` bor (kurs xaritasi), yon menyu yo'q | — | `GET /me/summary` (hisoblagichlar) | `src/app/kabinet/layout.tsx` qayta quriladi, `src/components/kabinet/*` |
+| 6 | Obunasiz cheklovlar | 🟡 backend tekshiruvi bor, ro'yxat ham yopiq | — | `collections` ro'yxatini ochish, `saved` qarori | Qulf holatlari + `/tariflar` |
+| 7 | Imtihon topshirish (30/30, bepul 1, server vaqti) | 🟡 random/final asos bor | `MockExamAttempt` (userId, startedAt, deadlineAt, finishedAt, total, correct, durationSec, optionOrder JSON, questionIds), `MockExamAnswer`, `UserMistake` (userId+questionId unique, wrongCount, lastWrongAt, source, resolvedAt) | `mock-exam/*`: start, savollar (javobsiz), javob (feedbacksiz), finish (tasdiq + natija), bepul limit `AppSetting` | Imtihon sahifasi: watermark, `user-select:none`, `@media print`, copy/contextmenu bloki |
+| 8 | Qoidalar, belgilar, jarimalar (lex.uz) | ❌ | `RuleChapter`/`RuleItem`, `RoadSignGroup`/`RoadSign`, `Fine` (3 til, `sourceUrl`, `sourceDate`) | `GET /rules`, `/road-signs`, `/fines?q=` + admin CRUD | 3 sahifa + qidiruv |
+| 9 | Imtihonda tushgan savol | ❌ | `ExamReportedQuestion` (userId, til, toifa, examDate, text, options JSON, correctIndex null = "bilmayman", izoh, status, adminNote) | `POST/GET /me/exam-reports`, `admin/exam-reports` | Forma, "Mening yuborgan savollarim" (yangi tab), admin bo'limi |
+| 10 | Obuna: tariflar, to'lov tarixi, murojaat | 🟡 tariflar va Payme/Click bor | — | `GET /payments/history` (Order + Payment) | Kabinet bo'limi |
+| 11 | Profil: avatar, holat, obuna, seanslar | 🟡 `GET /me` bor | `User.avatarKey String?` | `POST /me/avatar`, `GET /me/sessions`, `POST /me/sessions/:id/revoke` | Profil sahifasi |
+| 12 | Referal | ❌ | `User.referralCode String? @unique`; `Referral` (referrerId, referredUserId @unique, createdAt, firstPaidAt?, bonusStatus?, bonusAmount?) | `GET /me/referral`; ro'yxatdan o'tishda `ref` kodi; to'lov tasdiqlanganda `firstPaidAt` | Referal sahifasi |
+| 13 | Bilimlar jangi | ❌ | `UserStats` (userId PK, solvedTests, timeSpentSec, correct, updatedAt; score bo'yicha indeks) | `GET /leaderboard?top=10\|100` (CDN kesh) | Reyting sahifasi |
+| 14 | Reset yangi natijalarga tegmaydi; ma'lumot yo'qolmaydi; dizayn | 🟡 | yangi jadvallar resetga qo'shilmaydi | `weekly-reset` o'zgarmaydi | `src/app/globals.css`: hozir primary `#ff5e00` (olovrang), dark accent `#00e5ff` (moviy) — oltin aksentga o'tish **qaror kerak** |
+
+---
+
+## E) Preview muhiti va xavfsiz sinov muhiti
+
+**Hozirgi holat:**
+- Backend (`pravatayyor-backend`): `DATABASE_URL`, `DATABASE_URL_UNPOOLED` va Neon/Postgres o'zgaruvchilari **Production va Preview uchun bir xil** (Neon integratsiyasi). Preview backend deploy **production bazasiga ulanadi** va `vercel-build` (`prisma migrate deploy && nest build && npm run seed`) **production'ga migratsiya qo'llaydi**.
+- `PAYMENT_ENFORCED`, `CRON_SECRET` Preview'da ham bor. Payme/Click kalitlari faqat Production'da.
+- Frontend (`pravatayyor`): `NEXT_PUBLIC_API_URL` Production'da va faqat eski branch'lar (`day1-tests`…`day6-tests`, `admin-panel`) uchun. `feature/v2` uchun yo'q — preview'da API manzili bo'sh (`?? ""`), sahifa backend'siz qoladi.
+- Cron'lar faqat production deploy'da ishlaydi.
+
+**Taklif (production'ga tegmaydigan staging):**
+1. **Neon branch** `v2-staging` (production'dan copy-on-write). Ikki variant — qaror kerak:
+   - (a) production nusxasi + darhol anonimlashtirish skripti (telefon, ism, IP, sessiya tokenlari almashtiriladi);
+   - (b) bo'sh sxema + seed (`npm run seed` + test foydalanuvchilar). Shaxsiy ma'lumot nusxalanmaydi.
+   - Neon'da avtomatik uxlash (autosuspend) yoqiladi — CU-soat sarfi kam bo'ladi (2026-11-24 dagi Neon kvotasi tugashi kabi xavfni kamaytiradi).
+2. **Alohida backend Vercel loyihasi** (`pravatayyor-backend-staging`) — o'z env'i bilan: Neon branch URL, Payme/Click yo'q yoki sandbox, cron yo'q, alohida Telegram test bot tokeni. Bu Preview env'ni production bazadan ajratishdan xavfsizroq: asosiy loyihaning sozlamalariga tegilmaydi.
+   - Muqobil: asosiy backend loyihasida `feature/v2` branch'i uchun maxsus Preview env (`DATABASE_URL` → Neon branch). Lekin boshqa branch'lar avvalgidek production bazaga ulanib qoladi.
+3. **Frontend** `feature/v2` branch env: `NEXT_PUBLIC_API_URL` → staging backend. Push'dan **oldin** qo'shiladi (aks holda build uni olmaydi).
+4. Staging backend'da `ALLOWED_ORIGIN` — faqat preview domeni.
+
+---
+
+## F) Onlayn holat va reyting — xarajatni oshirmaslik
+
+**Onlayn/oflayn:**
+- Yangi heartbeat yoki WebSocket **qo'shilmaydi**.
+- `SessionMiddleware` allaqachon `Session.lastSeenAt` va `User.lastActiveAt`ni 5 daqiqada ko'pi bilan bir marta yozadi (`ACTIVITY_WRITE_INTERVAL_MS`, `auth.service.ts`).
+- "Onlayn" = `lastActiveAt > now − 5 daq` (o'qishda hisoblanadi). Qo'shimcha yozuv ham, so'rov ham yo'q.
+
+**Reyting (Top 10 / Top 100):**
+- `AnswerLog` (322 ming+ qator) bo'yicha har so'rovda hisoblanmaydi.
+- `UserStats` — test yoki imtihon **tugaganda** bitta `upsert` (yechilgan testlar +1, vaqt +N). Haftalik reset unga tegmaydi.
+- `GET /leaderboard` — indeks bo'yicha `LIMIT 100`, javob shaxsiy emas (ism + familiya bosh harfi + sonlar). Shuning uchun `Cache-Control: public, s-maxage=120, stale-while-revalidate=600` bilan **Vercel CDN keshlaydi**: daqiqasiga ko'pi bilan ~1 funksiya chaqiruvi, Neon kam uyg'onadi.
+- Onlayn belgisi shu kesh ichida (≤2 daq kechikish bilan).
+- Kabinet hisoblagichlari: "saytdagi jami savollar" ham CDN keshli ommaviy endpoint; shaxsiy sonlar (`saved`, `mistakes`) bitta `GET /me/summary`da.
+- Tez-tez poll qiladigan klient kodi yozilmaydi.
+
+---
+
+## G) Xavflar, bosqichlar va orqaga qaytarish
+
+### Xavflar
+1. **Preview = production bazasi.** v2 migratsiyali har qanday preview production'ni o'zgartiradi. Birinchi navbatda staging (E) kerak.
+2. **Markaz o'quvchilari (69, faol 38):** kirish usuli o'zgaradi ("Men shu yerda o'qiyman" yo'qoladi). Telefon + parol bilan kirish ularga ham ishlashi shart; yagona qurilma qoidasi buzilmasligi kerak.
+3. **19 ta ro'yxatdan o'tgan SELF parolsiz** — ularga parol qo'yish yo'li kerak, aks holda yangi qurilmadan kira olmaydi.
+4. **Rate limit:** `@nestjs/throttler` xotirada (`backend/src/app.module.ts`) — Vercel'da har instansiya alohida, ishonchsiz. Login va ro'yxatdan o'tish limiti DB'da bo'lishi kerak (`UserLoginAttempt` naqshi). Captcha yo'qligi sababli bu muhim.
+5. **Telegram'da parol yozish:** bot xabarni darhol o'chirsa ham, u Telegram serverida va foydalanuvchi qurilmasida qisqa vaqt turadi. Webhook so'rovi tanasi loglarga yozilmasligi kerak (Nest/Vercel logida body chiqarilmaydi — buni tekshirish shart).
+   - Xavfsizroq muqobil: bot parol so'ramaydi, saytga **bir martalik "parol o'rnatish" havolasi**ni yuboradi — qaror kerak.
+6. **A'zolik tekshiruvi:** `getChatMember` uchun bot guruh va kanalda **admin** bo'lishi va ularning chat ID'si kerak (taklif havolasi `+…` ID emas).
+7. **Skrinshotga qarshi himoya** to'liq bo'lmaydi (telefon kamerasi, OS skrinshoti). Watermark + nusxalash/chop etish bloki faqat to'siq — mijozga shunday aytish kerak.
+8. **lex.uz kontenti:** rasmiy hujjat matnlari (qoidalar, MJtK) odatda mualliflik huquqi obyekti emas. Lekin matn va belgilar rasmlarini qo'lda, manba havolasi va sanasi bilan kiritish kerak. Jarimalar BHM (bazaviy hisoblash miqdori) da va o'zgaradi — sanasi ko'rsatilishi kerak.
+9. **Biletlar ro'yxatini ochish** — faqat ro'yxat (nom, son); savollar va javoblar hozirgi tekshiruvda qoladi.
+10. **Referal suiiste'moli:** o'zini o'zi taklif qilish, bitta IP'dan ko'p akkaunt. Hozir bonus yo'q, shuning uchun xavf past; `Referral.referredUserId` UNIQUE.
+11. **Katta o'zgarish birdaniga chiqsa** qaytarish qiyin → har bo'lim bayroq (flag) ortida.
+
+### Bosqichlar (har biri alohida PR, alohida deploy, alohida tasdiq)
+| # | Bosqich | Migratsiya | Orqaga qaytarish |
+|---|---|---|---|
+| 0 | Staging: Neon branch + staging backend + frontend branch env | yo'q (production'da) | staging'ni o'chirish |
+| 1 | Kirish backend: `POST /auth/register`, `POST /auth/login` (SELF + CENTER telefon+parol), DB rate limit, `GET /me/sessions`, sessiyani yopish. Eski endpointlar ishlayveradi | **yo'q** | oldingi deploy; yangi endpointlar ishlatilmaydi |
+| 2 | Bosh sahifa v2 + yagona kirish oynasi (flag `NEXT_PUBLIC_V2_AUTH`) | yo'q | flag o'chiriladi |
+| 3 | Kabinet qobig'i: yon menyu, til, tema, hisoblagichlar; mavjud sahifalar ichida | yo'q | flag |
+| 4 | Obunasiz cheklovlar (biletlar ro'yxati ochiq, qulflar), `saved` qarori | yo'q | oldingi deploy |
+| 5 | Imtihon topshirish + Mening natijalarim + xato savollar | `MockExam*`, `UserMistake` | flag; jadvallar qoladi (zararsiz) |
+| 6 | Profil: avatar, seanslar; obuna bo'limi va to'lov tarixi | `User.avatarKey` | flag |
+| 7 | Telegram bot (ro'yxatdan o'tish, tiklash, bir martalik havola) | `TelegramBotState`, `TelegramLoginToken`, `User.telegramUserId` | webhook'ni o'chirish (`deleteWebhook`) |
+| 8 | Referal | `Referral`, `User.referralCode` | flag |
+| 9 | Bilimlar jangi | `UserStats` | flag |
+| 10 | Imtihonda tushgan savol + admin bo'limi | `ExamReportedQuestion` | flag |
+| 11 | Qoidalar, belgilar, jarimalar | `Rule*`, `RoadSign*`, `Fine` | flag |
+
+Har bosqichda:
+- production zaxirasi (`pg_dump`) migratsiyadan oldin;
+- migratsiya faqat qo'shuvchi — qaytarishda kod oldingi deploy'ga qaytadi, jadvallar zararsiz qoladi;
+- tartib: backend → frontend (`main`);
+- e2e testlar, haftalik reset testlari va 1280/375 px brauzer tekshiruvi.
+
+---
+
+## Kerakli qarorlar (mijozdan)
+1. **Markaz o'quvchilari:** v2'da yagona oynadan telefon + parol bilan kirishadimi (login maydonisiz)? Yagona qurilma qoidasi qoladimi? `centerAccess` obuna bilan tengmi (kurs, imtihon, biletlar)?
+2. **19 ta parolsiz SELF:** parolni Telegram bot orqali tiklashadimi, yoki admin qo'yib beradimi?
+3. **Anonim progress** (faqat 1 akkaunt): ko'chirilmasin — tasdiqlaysizmi?
+4. **Telegram'da parol:** chatda yozish (talabdagidek) yoki bot yuboradigan bir martalik "parol o'rnatish" havolasi (tavsiya)?
+5. **Telegram:** bot tokeni, guruh va kanal chat ID'lari; bot ikkalasida admin qilinadimi?
+6. **Imtihon topshirish:** savollar qaysi bazadan (biletlar / kurs / hammasi)? Obunachilarga cheksizmi? "Toifa" ro'yxati (A, B, C, …)?
+7. **Bilimlar jangi:** reyting nimaga qarab (yechilgan testlar, to'g'ri javoblar, imtihon bali)? Davr (hafta / hamma vaqt)? Markaz o'quvchilari ham kiradimi?
+8. **Qoidalar va belgilar:** matnni kim tayyorlaydi (biz lex.uz'dan qo'lda), belgilar rasmlarini rasmiy ilovadan olish ma'qulmi?
+9. **Staging:** anonimlashtirilgan production nusxasi yoki bo'sh seed? Alohida backend loyihasi (tavsiya) yoki Preview env?
+10. **Avatar:** rasm yuklash (moderatsiya kerak) yoki tayyor avatarlardan tanlash?
+11. **Saqlangan savollar** obuna tugagach ochiq qoladimi (hozir javoblari ko'rinadi)?
+12. **Dizayn:** hozirgi aksent — olovrang `#ff5e00` va moviy `#00e5ff`. "Oltin/olovrang" uchun moviyni oltinga almashtiramizmi?
+13. **Eski oqim:** "Kursga yozilish" orqali qo'lda to'lov so'rovi (`POST /payments/request`) olib tashlanadimi?
+
+## Birinchi kod bosqichi taklifi
+**Bosqich 0 + 1** — production bazaga va foydalanuvchilarga ko'rinadigan hech narsaga tegmaydi:
+1. Staging (E): Neon branch + alohida staging backend + `feature/v2` frontend env (sizning tasdig'ingiz va Neon/Vercel'dagi harakatlaringiz bilan).
+2. Backend, **migratsiyasiz** (`passwordHash` va `UserLoginAttempt` bor):
+   - `POST /auth/register` — ism, telefon (+998), parol (8+, katta/kichik harf, raqam), tasdiq, imtihon holati, rozilik; DB rate limit (IP va telefon); band raqam → 409 `PHONE_TAKEN`; muvaffaqiyatda sessiya tokeni.
+   - `POST /auth/login` — telefon + parol; SELF va CENTER (CENTER uchun yagona qurilma va `siteAccessBlocked` saqlanadi); xato urinishlar `UserLoginAttempt`da.
+   - `GET /me/sessions`, `POST /me/sessions/:id/revoke`.
+   - E2E testlar: parol qoidalari, rate limit, band raqam, CENTER kirishi, bloklangan akkaunt, eski `center/login` va anonim oqim buzilmaganligi.
+3. Frontend o'zgarmaydi (bosqich 2 da flag bilan ulanadi).
