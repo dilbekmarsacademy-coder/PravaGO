@@ -85,7 +85,7 @@ export default function KabinetPage() {
   }
 
   useEffect(() => {
-    // Mount vaqtida bir martalik mock so'rov — natija keyinchalik (`await`dan
+    // Mount vaqtida bir martalik so'rov — natija keyinchalik (`await`dan
     // so'ng) setState qilinadi, shuning uchun kaskad render xavfi yo'q.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
