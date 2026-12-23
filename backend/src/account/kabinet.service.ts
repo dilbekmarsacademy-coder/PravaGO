@@ -1,3 +1,4 @@
+import { MockExamService } from "../mock-exam/mock-exam.service";
 // v2 kabinet: bosh ekran hisoblagichlari, profil (faqat o'qish) va to'lov tarixi.
 // Hammasi faqat joriy foydalanuvchining o'z ma'lumoti; obunasiz ham ochiq
 // (pullik kontent — savollar, javoblar, videolar — bu yerda qaytmaydi).
@@ -24,7 +25,7 @@ export interface ContentStatsDto {
 
 export interface KabinetSummaryDto {
   savedCount: number;
-  /** "Mening xato savollarim" — alohida jadval keyingi bosqichda; hozircha 0. */
+  /** "Mening xato savollarim": yakunlangan imtihonlardagi xato va javobsiz savollar (takrorsiz). */
   mistakesCount: number;
   /** Saytdagi jami chiqarilgan savollar. */
   totalQuestions: number;
@@ -68,7 +69,10 @@ export class KabinetService {
     return value;
   }
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mockExam: MockExamService,
+  ) {}
 
   private async totalQuestions(): Promise<number> {
     if (this.total && Date.now() - this.total.at < TOTAL_CACHE_MS) return this.total.value;
@@ -78,11 +82,13 @@ export class KabinetService {
   }
 
   async summary(userId: string): Promise<KabinetSummaryDto> {
-    const [savedCount, totalQuestions] = await Promise.all([
+    await this.mockExam.expireOverdue(userId);
+    const [savedCount, totalQuestions, mistakesCount] = await Promise.all([
       this.prisma.savedQuestion.count({ where: { userId, question: { deletedAt: null } } }),
       this.totalQuestions(),
+      this.mockExam.mistakesCount(userId),
     ]);
-    return { savedCount, mistakesCount: 0, totalQuestions };
+    return { savedCount, mistakesCount, totalQuestions };
   }
 
   async profile(userId: string): Promise<KabinetProfileDto> {
