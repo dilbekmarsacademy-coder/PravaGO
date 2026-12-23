@@ -200,6 +200,10 @@ export async function authFetch<T>(path: string, init?: RequestInit): Promise<T>
     if (res.status === 503 && code === SITE_MAINTENANCE) notifySiteMaintenance();
     // Obuna yo'q (yoki tugagan) — kabinetdagi "obuna kerak" oynasi (/tolov ga majburan emas).
     if (res.status === 403 && code === "PAYMENT_REQUIRED") requestSubscriptionGate("subscription");
+    // Vaqtinchalik parol bilan kirilgan — kabinetdagi "Yangi parol qo'ying" ekraniga.
+    if (res.status === 403 && code === "PASSWORD_CHANGE_REQUIRED" && typeof window !== "undefined" && window.location.pathname !== "/kabinet") {
+      window.location.assign("/kabinet");
+    }
     // VIDEO_NOT_INCLUDED (Standart) — oyna avtomatik ochilmaydi: dars sahifasi video o'rnida
     // tugma ko'rsatadi, bosilganda "Bu bo'lim Premium tarifida" (LessonView).
     throw new ApiError(res.status, code, details);

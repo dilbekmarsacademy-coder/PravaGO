@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import {
   ArrowLeftIcon,
-  BookmarkIcon,
+  HeartIcon,
   ChevronDownIcon,
   ListChecksIcon,
   RotateCcwIcon,
@@ -458,7 +458,7 @@ function EmptyState() {
         aria-hidden="true"
       />
       <span className="glow-orange relative flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand to-brand-2 text-brand-foreground">
-        <BookmarkIcon className="size-7" />
+        <HeartIcon className="size-7" />
       </span>
       <div className="relative">
         <h2 className="font-display text-xl font-bold text-foreground">{labels.emptyTitle}</h2>

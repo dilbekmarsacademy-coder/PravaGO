@@ -8,7 +8,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { KeyRoundIcon, LaptopIcon, ShieldCheckIcon, SmartphoneIcon } from "lucide-react";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { formatDateTime } from "@/lib/test/timer";
-import { formatPhoneDigits, extractDigits } from "@/lib/auth/phone";
+import { formatPhone } from "@/lib/phone";
 import { isPasswordValid } from "@/lib/auth/password";
 import { ApiError } from "@/lib/api/session";
 import { changePassword, getKabinetProfile, listSessions, revokeSession, type KabinetProfile, type SessionItem } from "@/lib/api/kabinet";
@@ -21,9 +21,16 @@ export default function ProfilPage() {
   const [profile, setProfile] = useState<KabinetProfile | null>(null);
   const [error, setError] = useState(false);
   const [sessions, setSessions] = useState<SessionItem[] | null>(null);
+  // Davomiylik ro'yxat yuklangan paytdagi vaqtga nisbatan (render toza bo'lishi uchun).
+  const [now, setNow] = useState(0);
 
   const loadSessions = useCallback(() => {
-    listSessions().then(setSessions).catch(() => setSessions([]));
+    listSessions()
+      .then((rows) => {
+        setNow(Date.now());
+        setSessions(rows);
+      })
+      .catch(() => setSessions([]));
   }, []);
 
   useEffect(() => {
@@ -44,7 +51,7 @@ export default function ProfilPage() {
 
   const examLabel = profile?.examStatus ? t.examStatusOptions.find((o) => o.value === profile.examStatus)?.title : null;
   const sub = profile?.subscription;
-  const phone = profile?.phone ? `+998 ${formatPhoneDigits(extractDigits(profile.phone).slice(-9))}` : null;
+  const phone = profile?.phone ? formatPhone(profile.phone) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -84,20 +91,26 @@ export default function ProfilPage() {
         <ul className="mt-4 flex flex-col gap-2" data-testid="session-list">
           {!sessions && <li className="skeleton-shimmer h-14 rounded-xl" aria-hidden />}
           {sessions?.map((s) => {
-            const mobile = /android|iphone|ipad|telefon|mobile/i.test(s.device);
-            const Icon = mobile ? SmartphoneIcon : LaptopIcon;
+            const Icon = s.deviceType === "desktop" ? LaptopIcon : SmartphoneIcon;
+            const device = s.os ? [s.os, s.browser].filter(Boolean).join(" · ") : t.kv2.profile.unknownDevice;
+            const minutes = Math.floor((now - new Date(s.createdAt).getTime()) / 60_000);
             return (
               <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border px-4 py-3" data-testid="session" data-current={s.current}>
                 <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">
-                    {s.device}
+                {/* Telefonda tugma alohida qatorga tushadi — matn siqilmaydi. */}
+                <div className="min-w-0 basis-[calc(100%-2rem)] sm:basis-0 sm:flex-1">
+                  <p className="text-sm font-semibold text-foreground" data-testid="session-device">
+                    {device}
                     {s.current && <span className="ml-2 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">{t.kv2.profile.thisDevice}</span>}
                   </p>
-                  {s.lastSeenAt && <p className="text-xs text-muted-foreground">{t.kv2.profile.lastSeen(formatDateTime(s.lastSeenAt))}</p>}
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground" data-testid="session-times">
+                    <span>{t.kv2.profile.signedIn(formatDateTime(s.createdAt))}</span>
+                    <span>{t.kv2.profile.activeFor(t.kv2.profile.duration(minutes))}</span>
+                    <span>{t.kv2.profile.lastSeen(s.current || !s.lastSeenAt ? t.kv2.profile.justNow : formatDateTime(s.lastSeenAt))}</span>
+                  </p>
                 </div>
                 {!s.current && (
-                  <Button variant="secondary" size="sm" onClick={() => handleRevoke(s.id)} data-testid="session-revoke">
+                  <Button variant="secondary" size="sm" onClick={() => handleRevoke(s.id)} className="ml-8 sm:ml-0" data-testid="session-revoke">
                     {t.kv2.profile.revoke}
                   </Button>
                 )}

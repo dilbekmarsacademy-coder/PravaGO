@@ -17,6 +17,8 @@ export interface SessionUser {
   /** Session.id — markaz o'quvchisining yagona faol sessiyasi shu bilan solishtiriladi. */
   sessionId: string;
   type: "SELF" | "CENTER";
+  /** Admin bergan vaqtinchalik parol — yangi parol qo'yilmaguncha boshqa bo'limlar yopiq. */
+  mustChangePassword?: boolean;
 }
 
 /**
@@ -74,7 +76,7 @@ export class AuthService {
         userId: true,
         expiresAt: true,
         lastSeenAt: true,
-        user: { select: { type: true, isActive: true, activeSessionId: true, siteAccessBlocked: true } },
+        user: { select: { type: true, isActive: true, activeSessionId: true, siteAccessBlocked: true, passwordMustChange: true } },
       },
     });
     if (!session || session.expiresAt.getTime() <= Date.now()) return null;
@@ -93,7 +95,7 @@ export class AuthService {
         this.prisma.user.update({ where: { id: session.userId }, data: { lastActiveAt: now } }),
       ]).catch(() => undefined);
     }
-    return { user: { id: session.userId, sessionId: session.id, type: user.type } };
+    return { user: { id: session.userId, sessionId: session.id, type: user.type, mustChangePassword: user.passwordMustChange } };
   }
 
   /** Chiqish: shu qurilma sessiyasi o'chiriladi (markaz o'quvchisida faol sessiya ham bo'shaydi). */

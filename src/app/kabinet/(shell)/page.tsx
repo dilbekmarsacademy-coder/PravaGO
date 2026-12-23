@@ -14,6 +14,7 @@ import {
   HeartIcon,
   LaptopIcon,
   LayersIcon,
+  LifeBuoyIcon,
   LockIcon,
   MonitorIcon,
   PlayIcon,
@@ -86,20 +87,7 @@ export default function KabinetHome() {
         </div>
       </section>
 
-      <Link
-        href="/kabinet/kurs"
-        className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-neon-orange/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        data-testid="home-course"
-      >
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-neon-orange to-gold text-on-orange">
-          <GraduationCapIcon className="size-6" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display font-bold text-foreground">{t.kv2.home.course}</span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">{t.kv2.home.courseDesc}</span>
-        </span>
-        <ArrowRightIcon className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-neon-orange motion-reduce:transition-none" aria-hidden />
-      </Link>
+      <CourseCard locked={!access.tests} />
 
       <section className="grid gap-3 md:grid-cols-2">
         {QA_GROUP_URL && (
@@ -112,7 +100,11 @@ export default function KabinetHome() {
             testId="home-qa-group"
           />
         )}
-        <ActionCard href="/kabinet/obuna" icon={<CrownIcon className="size-5" aria-hidden />} title={t.kv2.home.buy} desc={t.kv2.home.buyDesc} testId="home-buy" accent />
+        {access.tier === "center" ? (
+          <ActionCard href="/kabinet/yordam" icon={<LifeBuoyIcon className="size-5" aria-hidden />} title={t.kv2.home.help} desc={t.kv2.home.helpDesc} testId="home-help" accent />
+        ) : (
+          <ActionCard href="/kabinet/obuna" icon={<CrownIcon className="size-5" aria-hidden />} title={access.tier === "premium" || access.tier === "mentor" ? t.kv2.nav.mySubscription : t.kv2.home.buy} desc={t.kv2.home.buyDesc} testId="home-buy" accent />
+        )}
       </section>
 
       <section aria-labelledby="apps-section" className="rounded-2xl border border-border bg-card p-5">
@@ -206,6 +198,48 @@ function ActionCard({ href, external = false, icon, title, desc, testId, accent 
     </a>
   ) : (
     <Link href={href} className={className} data-testid={testId}>
+      {body}
+    </Link>
+  );
+}
+
+/** "7 kunlik kurs": obunasizga qulf bilan — bosilsa "obuna kerak" oynasi. */
+function CourseCard({ locked }: { locked: boolean }) {
+  const { t } = useLocale();
+  const className = cn(
+    "group flex w-full items-center gap-4 rounded-2xl border border-border bg-card p-5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+    locked ? "hover:border-gold/50" : "hover:border-neon-orange/50",
+  );
+  const body = (
+    <>
+      <span
+        className={cn(
+          "flex size-12 shrink-0 items-center justify-center rounded-2xl",
+          locked ? "bg-muted text-muted-foreground" : "bg-gradient-to-br from-neon-orange to-gold text-on-orange",
+        )}
+      >
+        <GraduationCapIcon className="size-6" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display font-bold text-foreground">{t.kv2.home.course}</span>
+        <span className="mt-0.5 block text-sm text-muted-foreground">{t.kv2.home.courseDesc}</span>
+      </span>
+      {locked ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-xs font-semibold text-gold">
+          <LockIcon className="size-3" aria-hidden />
+          {t.kv2.home.locked}
+        </span>
+      ) : (
+        <ArrowRightIcon className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-neon-orange motion-reduce:transition-none" aria-hidden />
+      )}
+    </>
+  );
+  return locked ? (
+    <button type="button" className={className} onClick={() => requestSubscriptionGate("subscription")} data-testid="home-course" data-locked="true">
+      {body}
+    </button>
+  ) : (
+    <Link href="/kabinet/kurs" className={className} data-testid="home-course">
       {body}
     </Link>
   );

@@ -50,11 +50,8 @@ export function formatDuration(sec: number | null | undefined): string {
 }
 
 /** +998901234567 → +998 90 123 45 67 */
-export function formatPhone(phone: string | null | undefined): string {
-  if (!phone) return "—";
-  const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(phone);
-  return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : phone;
-}
+// Yagona ko'rsatish funksiyasi (kabinet bilan bir xil).
+export { formatPhone } from "@/lib/phone";
 
 /**
  * Telefon maydoni: kiritilgan matndan +998 dan keyingi 9 ta raqam.

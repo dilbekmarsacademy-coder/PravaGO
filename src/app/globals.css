@@ -422,3 +422,10 @@ body::before {
     transition: none !important;
   }
 }
+
+/* Kirill (o'zbek): JetBrains Mono'da Ў va Ҳ yo'q — brauzer ularni boshqa shrift bilan
+   (kattaroq) chizardi. Kirillda mono matnlar Onest'da (ў/қ/ғ/ҳ bor), raqamlar teng kenglikda. */
+html[data-locale="uz-cyrl"] .font-mono {
+  font-family: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}

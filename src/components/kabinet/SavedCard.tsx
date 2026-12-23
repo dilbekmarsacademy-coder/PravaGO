@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRightIcon, BookmarkIcon } from "lucide-react";
+import { ArrowRightIcon, HeartIcon } from "lucide-react";
 import { Card } from "@/components/shared/Card";
 import { buttonClasses } from "@/components/shared/Button";
 import { topicDayNumber } from "@/data/curriculum";
@@ -45,7 +45,7 @@ export default function SavedCard() {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 items-center justify-center rounded-full bg-brand/10 text-brand">
-            <BookmarkIcon className="size-4" />
+            <HeartIcon className="size-4" />
           </span>
           <h2 className="font-display text-base font-bold text-foreground">{t.saved.card.eyebrow}</h2>
         </div>

@@ -4,26 +4,32 @@
 // tarixi (faqat o'ziniki — backend sessiyadan), taklif va murojaat, savol-javob guruhi.
 
 import { useEffect, useState } from "react";
-import { CrownIcon, MessageSquareIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CrownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { formatNumber } from "@/lib/i18n/localized";
 import { formatDateTime } from "@/lib/test/timer";
 import { getKabinetProfile, getPaymentHistory, type KabinetProfile, type PaymentHistoryItem } from "@/lib/api/kabinet";
-import { ADMIN_TELEGRAM_URL, QA_GROUP_URL } from "@/config/business";
 import TariffCards from "@/components/tariffs/TariffCards";
-import { TelegramIcon } from "@/components/shared/TelegramIcon";
 import { buttonClasses } from "@/components/shared/Button";
 import { useKabinet } from "@/components/kabinet/v2/KabinetContext";
+import { SupportCards } from "@/components/kabinet/v2/SupportCards";
 
 const STATUS_TONE = { paid: "text-success bg-success/10", pending: "text-warning bg-warning/10", cancelled: "text-muted-foreground bg-muted" } as const;
 
 export default function ObunaPage() {
   const { t, locale } = useLocale();
   const { access } = useKabinet();
+  const router = useRouter();
   const [profile, setProfile] = useState<KabinetProfile | null>(null);
   const [history, setHistory] = useState<PaymentHistoryItem[] | null>(null);
   const [historyError, setHistoryError] = useState(false);
+
+  // Markaz o'quvchisiga tarif sotilmaydi — "Yordam" sahifasi.
+  useEffect(() => {
+    if (access.tier === "center") router.replace("/kabinet/yordam");
+  }, [access.tier, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,7 +48,7 @@ export default function ObunaPage() {
   return (
     <div className="flex flex-col gap-8">
       <header>
-        <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">{t.kv2.subscription.title}</h1>
+        <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">{access.tier === "premium" || access.tier === "mentor" ? t.kv2.nav.mySubscription : t.kv2.subscription.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t.kv2.subscription.desc}</p>
       </header>
 
@@ -105,34 +111,7 @@ export default function ObunaPage() {
         </div>
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="support-card">
-          <div className="flex items-center gap-2">
-            <MessageSquareIcon className="size-5 text-neon-orange" aria-hidden />
-            <h2 className="font-display font-bold text-foreground">{t.kv2.subscription.support}</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">{t.kv2.subscription.supportDesc}</p>
-          <a href={ADMIN_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "secondary", size: "md", className: "self-start" })} data-testid="support-admin">
-            <TelegramIcon className="size-4" />
-            {t.kv2.subscription.supportCta}
-            <span className="sr-only">{t.auth.opensInNewTab}</span>
-          </a>
-        </div>
-        {QA_GROUP_URL && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5" data-testid="qa-card">
-            <div className="flex items-center gap-2">
-              <TelegramIcon className="size-5 text-[#229ED9]" />
-              <h2 className="font-display font-bold text-foreground">{t.kv2.subscription.qa}</h2>
-            </div>
-            <p className="text-sm text-muted-foreground">{t.kv2.subscription.qaDesc}</p>
-            <a href={QA_GROUP_URL} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "secondary", size: "md", className: "self-start" })}>
-              <TelegramIcon className="size-4" />
-              {t.kv2.subscription.qaCta}
-              <span className="sr-only">{t.auth.opensInNewTab}</span>
-            </a>
-          </div>
-        )}
-      </section>
+      <SupportCards />
     </div>
   );
 }

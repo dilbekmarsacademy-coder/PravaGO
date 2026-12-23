@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { BookmarkIcon } from "lucide-react";
+import { HeartIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 
@@ -41,7 +41,7 @@ export function BookmarkButton({ saved, onToggle, className }: BookmarkButtonPro
         animate={{ scale: 1 }}
         transition={{ type: "spring", stiffness: 520, damping: 14 }}
       >
-        <BookmarkIcon className="size-5" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
+        <HeartIcon className="size-5" fill={saved ? "currentColor" : "none"} aria-hidden="true" />
       </motion.span>
     </button>
   );

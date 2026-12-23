@@ -27,6 +27,8 @@ export interface Me {
   topicFlowGating?: boolean;
   /** Javobni tasdiqlash paneli o'tkazib yuboriladi (serverda hisoblanadi). Yo'q — panel chiqadi. */
   skipAnswerConfirm?: boolean;
+  /** Admin bergan vaqtinchalik parol bilan kirilgan — yangi parol qo'yilmaguncha kabinet yopiq. */
+  mustChangePassword?: boolean;
 }
 
 export interface RegisterInput {

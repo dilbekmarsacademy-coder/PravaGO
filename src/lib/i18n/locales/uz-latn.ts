@@ -39,7 +39,7 @@ export const uzLatn: Dictionary = {
     titlePost: " topshiring!",
     subtitle: (c: ContentCounts | null) =>
       c
-        ? `${num(c.tickets)} ta bilet, ${num(c.ticketQuestions)} ta interaktiv savol va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.`
+        ? `${num(c.tickets)} ta bilet, ${num(c.totalQuestions)} ta interaktiv savol va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.`
         : "Imtihon biletlari, interaktiv savollar va 7 kunlik avtotest simulyatsiyasi — tizimli tayyorgarlik uchun barchasi bitta joyda.",
     ctaPrimary: "Tayyorlanishni boshlash",
     ctaSecondary: "Qanday ishlashini ko'rish",
@@ -96,7 +96,7 @@ export const uzLatn: Dictionary = {
     desc: "Video darsdan tortib yakuniy ichki imtihongacha — butun tayyorgarlik jarayoni bitta shaxsiy kabinetda, aniq bosqichlar bilan boshqariladi.",
     checklist: (c: ContentCounts | null) => [
       "Mavzuli video darslar",
-      c ? `YHXBB savollari asosida ${num(c.ticketQuestions)} ta savol` : "YHXBB savollari asosidagi savollar",
+      c ? `YHXBB savollari asosida ${num(c.totalQuestions)} ta savol` : "YHXBB savollari asosidagi savollar",
       "Avtomatik natija nazorati",
       "Qayta ishlash imkoniyati",
       "Yakuniy ichki imtihon",
@@ -153,7 +153,7 @@ export const uzLatn: Dictionary = {
   finalCta: {
     heading: "Bugundan boshlab, tizimli tayyorlaning",
     desc: (c: ContentCounts | null) =>
-      `${c ? `${num(c.tickets)} ta bilet, ${num(c.ticketQuestions)} ta savol` : "Imtihon biletlari, savollar"} va 7 kunlik nazorat dasturi — hoziroq ro'yxatdan o'ting va tayyorgarlikni bugun boshlang.`,
+      `${c ? `${num(c.tickets)} ta bilet, ${num(c.totalQuestions)} ta savol` : "Imtihon biletlari, savollar"} va 7 kunlik nazorat dasturi — hoziroq ro'yxatdan o'ting va tayyorgarlikni bugun boshlang.`,
     cta: "Tayyorlanishni boshlash",
   },
 
@@ -454,8 +454,8 @@ export const uzLatn: Dictionary = {
     showHint: "Izohni koʻrish",
     hideHint: "Izohni yashirish",
     videoLesson: "Mavzu boʻyicha video dars",
-    bookmark: "Savolni saqlash",
-    unbookmark: "Saqlanganlardan olib tashlash",
+    bookmark: "Sevimlilarga qoʻshish",
+    unbookmark: "Sevimlilardan olib tashlash",
     zoomImage: "Rasmni kattalashtirish",
     closeImage: "Rasmni yopish",
     shrinkImage: "Rasmni kichiklashtirish",
@@ -469,8 +469,8 @@ export const uzLatn: Dictionary = {
     questionAria: (index, state, bookmarked) =>
       `${index}-savol${
         state === "correct" ? ", toʻgʻri javob berilgan" : state === "incorrect" ? ", notoʻgʻri javob berilgan" : state === "answered" ? ", javob berilgan" : ""
-      }${bookmarked ? ", saqlangan" : ""}`,
-    kbdSave: "saqlash",
+      }${bookmarked ? ", sevimlilarda" : ""}`,
+    kbdSave: "sevimlilarga",
   },
 
   lesson: {
@@ -538,22 +538,22 @@ export const uzLatn: Dictionary = {
   },
 
   saved: {
-    title: "Saqlanganlar",
+    title: "Sevimli savollar",
     total: (count) => `${num(count)} ta savol`,
-    headerAria: (count) => `Saqlanganlar: ${num(count)} ta savol`,
+    headerAria: (count) => `Sevimli savollar: ${num(count)} ta savol`,
     toast: {
-      saved: "Saqlanganlarga qoʻshildi",
-      removed: "Saqlanganlardan olib tashlandi",
+      saved: "Sevimli savollarga qoʻshildi",
+      removed: "Sevimli savollardan olib tashlandi",
       view: "Koʻrish",
       undo: "Bekor qilish",
       error: "Amalni bajarib boʻlmadi. Qayta urinib koʻring.",
-      limit: (limit) => `Koʻpi bilan ${num(limit)} ta savol saqlash mumkin. Avval keraksizlarini olib tashlang.`,
+      limit: (limit) => `Sevimlilarga koʻpi bilan ${num(limit)} ta savol qoʻshish mumkin. Avval keraksizlarini olib tashlang.`,
       dismiss: "Yopish",
     },
     card: {
-      eyebrow: "Saqlanganlar",
-      desc: (count) => `${num(count)} ta savol takrorlash uchun saqlangan`,
-      empty: "Test yechayotganda qiyin savollarni 🔖 bilan saqlang — ular shu yerda toʻplanadi.",
+      eyebrow: "Sevimli savollar",
+      desc: (count) => `${num(count)} ta savol takrorlash uchun sevimlilarda`,
+      empty: "Test yechayotganda qiyin savollarni ♡ belgisi bilan sevimlilarga qoʻshing — ular shu yerda toʻplanadi.",
       viewAll: "Hammasini koʻrish",
     },
     page: {
@@ -568,18 +568,18 @@ export const uzLatn: Dictionary = {
       modeView: "Koʻrish",
       modeReview: "Takrorlash",
       filtersTitle: "Filtrlar",
-      practice: "Saqlanganlarni test qilib ishlash",
+      practice: "Sevimli savollarni test qilib ishlash",
       practiceTopic: "Shu mavzudagilarni test qilish",
-      practiceTitle: "Saqlangan savollar testi",
+      practiceTitle: "Sevimli savollar testi",
       loadMore: "Yana yuklash",
       loading: "Yuklanmoqda...",
-      emptyTitle: "Hali saqlangan savol yoʻq",
-      emptyDesc: "Test yechayotganda qiyin savollarni 🔖 bilan saqlang",
+      emptyTitle: "Hali sevimli savol yoʻq",
+      emptyDesc: "Test yechayotganda qiyin savollarni ♡ belgisi bilan sevimlilarga qoʻshing",
       emptyCta: "Testlarga oʻtish",
       noResultsTitle: "Hech narsa topilmadi",
       noResultsDesc: "Boshqa soʻz bilan qidirib koʻring yoki filtrni tozalang.",
       clearFilters: "Filtrni tozalash",
-      errorTitle: "Saqlanganlarni yuklab boʻlmadi",
+      errorTitle: "Sevimli savollarni yuklab boʻlmadi",
       errorDesc: "Internet aloqasini tekshirib, qayta urinib koʻring.",
       retry: "Qayta urinish",
     },
@@ -668,25 +668,27 @@ export const uzLatn: Dictionary = {
   kv2: {
     nav: {
       home: "Bosh sahifa", course: "7 kunlik kurs", training: "Mavzu bo'yicha trenirovka", random: "Random test", tickets: "Biletlar", saved: "Sevimli savollar",
-      finalExam: "Yakuniy imtihon", certificates: "Sertifikatlar", subscription: "Obuna sotib olish", profile: "Profil",
+      finalExam: "Yakuniy imtihon", certificates: "Sertifikatlar", subscription: "Obuna sotib olish", profile: "Profil", mySubscription: "Mening obunam", help: "Yordam",
       groupLearn: "O'qish", groupAccount: "Hisob",
       menu: "Menyu", closeMenu: "Menyuni yopish", soon: "Tez orada",
       upcoming: { exam: "Imtihon", results: "Natijalar", mistakes: "Xatolar", rules: "Qoidalar", examQuestions: "Imtihonda tushgan savol", referral: "Do'stni taklif qilish", battle: "Bilimlar jangi" },
     },
+    forcePassword: { title: "Yangi parol qo'ying", desc: "Siz admin bergan vaqtinchalik parol bilan kirdingiz. Davom etish uchun o'zingizning yangi parolingizni qo'ying.", done: "Yangi parol saqlandi" },
+    help: { title: "Yordam", desc: "Savol yoki muammo bo'lsa — adminga yozing yoki savol-javob guruhida so'rang." },
     bottom: { language: "Til", theme: "Rejim", light: "Kun", dark: "Tun", logout: "Chiqish" },
     tier: { none: "Obunasiz", standart: "Standart", premium: "Premium", mentor: "Mentor", center: "Markaz o'quvchisi" },
     home: {
       hello: (name) => `Salom, ${name}!`,
       subtitle: "Bugun nimadan boshlaymiz?",
       qaGroup: "Savol-javob guruhi", qaGroupDesc: "Savollaringizni yozing — mutaxassis va o'quvchilar javob beradi",
-      buy: "Obuna sotib olish", buyDesc: "Tariflar: testlar, biletlar va videodarslar",
+      buy: "Obuna sotib olish", buyDesc: "Tariflar: testlar, biletlar va videodarslar", help: "Yordam", helpDesc: "Adminga yozish va savol-javob guruhi",
       apps: "Ilovalar", appsDesc: "Telefon va kompyuter uchun", notLaunched: "Hozircha ishga tushmagan",
       counters: { saved: "Sevimli savollar", mistakes: "Xato savollar", total: "Saytdagi savollar" },
       testSection: "Mavzu bo'yicha bilimimni sinash",
       training: "Mavzu bo'yicha trenirovka", trainingDesc: "Har bir mavzu testi alohida",
       random: "Random test", randomDesc: "Barcha mavzulardan aralash savollar",
       tickets: "Biletlar", ticketsDesc: "Imtihon biletlari bo'yicha mashq",
-      saved: "Sevimli savollar", savedDesc: "Saqlab qo'ygan savollaringiz",
+      saved: "Sevimli savollar", savedDesc: "Sevimlilarga qo'shgan savollaringiz",
       locked: "Obuna kerak",
       course: "7 kunlik kurs", courseDesc: "Video darslar, kalit so'zlar, testlar va yakuniy imtihon", courseOpen: "Kursni ochish",
     },
@@ -697,7 +699,7 @@ export const uzLatn: Dictionary = {
       premiumDesc: "Videodarslar Premium va Mentor tariflarida. Standart tarifda testlar va biletlar ochiq.",
       toTariffs: "Tariflarga o'tish", close: "Yopish",
     },
-    tickets: { title: "Biletlar", desc: "Imtihon biletlari — har birida haqiqiy imtihon savollari.", empty: "Hozircha chiqarilgan bilet yo'q.", questions: (n) => `${n} ta savol`, passed: "O'tilgan", best: (p) => `Eng yaxshi: ${p}%`, open: "Boshlash", loadError: "Biletlarni yuklab bo'lmadi.", retry: "Qayta urinish" },
+    tickets: { title: "Biletlar", desc: "Biletlar bo'yicha mashq qiling.", empty: "Hozircha chiqarilgan bilet yo'q.", questions: (n) => `${n} ta savol`, passed: "O'tilgan", best: (p) => `Eng yaxshi: ${p}%`, open: "Boshlash", loadError: "Biletlarni yuklab bo'lmadi.", retry: "Qayta urinish" },
     training: { title: "Mavzu bo'yicha trenirovka", desc: "Istalgan mavzu testini alohida ishlang — kun tartibi kutilmaydi.", day: (n) => `${n}-kun`, needsVideo: "Avval videodarsni ko'ring", toLesson: "Darsga o'tish", start: "Testni boshlash", empty: "Hozircha test yo'q.", videoFree: "Tarifingizda testlar video shartisiz ochiq." },
     subscription: {
       title: "Obuna sotib olish", desc: "Tarifni tanlang, to'lovlaringizni kuzating va biz bilan bog'laning.", tariffs: "Tariflar", current: "Joriy holat", expires: (d) => `${d} gacha`, unlimited: "Muddatsiz",
@@ -714,7 +716,8 @@ export const uzLatn: Dictionary = {
       firstName: "Ism", lastName: "Familiya", phone: "Telefon", examStatus: "Imtihon holati", subscription: "Obuna", expires: "Tugash sanasi",
       unlimited: "Muddatsiz", none: "—",
       statuses: { active: "Faol", expired: "Muddati tugagan", none: "Obuna yo'q", center: "O'quv markazi orqali" },
-      sessions: "Faol seanslar", sessionsDesc: "Akkauntingizga kirilgan qurilmalar.", thisDevice: "Shu qurilma", lastSeen: (d) => `Oxirgi faollik: ${d}`, revoke: "Seansni yopish", revoked: "Seans yopildi", revokeError: "Seansni yopib bo'lmadi",
+      sessions: "Faol seanslar", sessionsDesc: "Akkauntingizga kirilgan qurilmalar.", thisDevice: "Shu qurilma", lastSeen: (d) => `Oxirgi faollik: ${d}`, unknownDevice: "Noma'lum qurilma", signedIn: (d) => `Kirgan: ${d}`, activeFor: (d) => `Faol: ${d}dan beri`, justNow: "hozirgina",
+      duration: (m) => (m < 60 ? `${Math.max(1, m)} daqiqa` : m < 1440 ? `${Math.floor(m / 60)} soat` : `${Math.floor(m / 1440)} kun`), revoke: "Seansni yopish", revoked: "Seans yopildi", revokeError: "Seansni yopib bo'lmadi",
       password: "Parolni almashtirish", passwordDesc: "Yangi parol saqlangach, boshqa qurilmalardagi seanslar yopiladi.", current: "Joriy parol", next: "Yangi parol", confirm: "Yangi parolni takrorlang", save: "Parolni saqlash", saving: "Saqlanmoqda…",
       changed: (n) => (n > 0 ? `Parol almashtirildi. Boshqa ${n} ta seans yopildi.` : "Parol almashtirildi."), noPassword: "Akkauntingizda parol yo'q. Vaqtinchalik parol uchun adminga murojaat qiling.",
       errors: { currentInvalid: "Joriy parol noto'g'ri", mismatch: "Parollar mos kelmadi", weak: "Yangi parol talablarga javob bermaydi", same: "Yangi parol eskisidan farq qilishi kerak", rateLimited: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring.", generic: "Parolni saqlab bo'lmadi. Qayta urinib ko'ring.", required: "Maydonni to'ldiring" },

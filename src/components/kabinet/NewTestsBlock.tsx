@@ -15,7 +15,8 @@ export default function NewTestsBlock() {
 
   useEffect(() => {
     listCollectionGroups()
-      .then(setGroups)
+      // Biletlar guruhi — alohida "Biletlar" sahifasida; bu yerda faqat boshqa to'plamlar.
+      .then((all) => setGroups(all.filter((g) => !g.isTickets)))
       .catch(() => setGroups([]));
   }, []);
 

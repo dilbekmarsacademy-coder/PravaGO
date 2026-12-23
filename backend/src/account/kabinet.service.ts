@@ -7,25 +7,18 @@ import type { Prisma, Tariff } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { STUDENT_QUESTION_WHERE } from "../common/question-content";
 import { computeCourseAccess } from "../access/access.service";
+import { PUBLISHED_QUESTION_WHERE, distinctQuestions } from "../common/published-questions";
+import { PUBLISHED_TICKET_WHERE } from "../common/tickets";
 
-/** Saytda ko'rinadigan (chiqarilgan) savol: kurs mavzusida yoki nashr qilingan biletda. */
-export const PUBLISHED_QUESTION_WHERE = {
-  ...STUDENT_QUESTION_WHERE,
-  topic: { deletedAt: null, OR: [{ kind: "course" }, { kind: "collection", published: true }] },
-} satisfies Prisma.QuestionWhereInput;
+export { PUBLISHED_QUESTION_WHERE };
 
 const TOTAL_CACHE_MS = 5 * 60 * 1000;
 
-/** Bilet: nashr qilingan, o'chirilmagan to'plam ("collection"). */
-const PUBLISHED_TICKET_WHERE = { kind: "collection", published: true, deletedAt: null } satisfies Prisma.TopicWhereInput;
-
 /** Bosh sahifa va meta matnlar uchun haqiqiy sonlar (ommaviy, keshlangan). */
 export interface ContentStatsDto {
-  /** Kamida bitta ko'rinadigan savoli bor nashr qilingan biletlar. */
+  /** "Biletlar" guruhidagi (TestGroup.isTickets) kamida bitta ko'rinadigan savoli bor nashr qilingan biletlar. */
   tickets: number;
-  /** Shu biletlardagi ko'rinadigan savollar. */
-  ticketQuestions: number;
-  /** Saytdagi jami chiqarilgan savollar (kurs mavzulari + biletlar). */
+  /** Saytdagi barcha chiqarilgan savollar, takrorlarsiz — kabinetdagi "Saytdagi savollar" bilan bir xil son. */
   totalQuestions: number;
 }
 
@@ -66,13 +59,11 @@ export class KabinetService {
 
   async contentStats(): Promise<ContentStatsDto> {
     if (this.stats && Date.now() - this.stats.at < TOTAL_CACHE_MS) return this.stats.value;
-    const ticketQuestionWhere = { ...STUDENT_QUESTION_WHERE, topic: PUBLISHED_TICKET_WHERE } satisfies Prisma.QuestionWhereInput;
-    const [tickets, ticketQuestions, totalQuestions] = await Promise.all([
+    const [tickets, totalQuestions] = await Promise.all([
       this.prisma.topic.count({ where: { ...PUBLISHED_TICKET_WHERE, questions: { some: STUDENT_QUESTION_WHERE } } }),
-      this.prisma.question.count({ where: ticketQuestionWhere }),
       this.totalQuestions(),
     ]);
-    const value = { tickets, ticketQuestions, totalQuestions };
+    const value = { tickets, totalQuestions };
     this.stats = { value, at: Date.now() };
     return value;
   }
@@ -81,7 +72,7 @@ export class KabinetService {
 
   private async totalQuestions(): Promise<number> {
     if (this.total && Date.now() - this.total.at < TOTAL_CACHE_MS) return this.total.value;
-    const value = await this.prisma.question.count({ where: PUBLISHED_QUESTION_WHERE });
+    const value = (await distinctQuestions(this.prisma, PUBLISHED_QUESTION_WHERE)).length;
     this.total = { value, at: Date.now() };
     return value;
   }

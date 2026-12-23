@@ -9,6 +9,13 @@ export function deviceType(ua: string | null | undefined): DeviceType {
   return "desktop";
 }
 
+/** Qurilma qismlari: aniqlanmasa — null (klient "Noma'lum qurilma" deb o'z tilida yozadi). */
+export function deviceParts(ua: string | null | undefined): { os: string | null; browser: string | null; type: DeviceType } {
+  const label = deviceLabel(ua);
+  const [os, browser] = label.split(" · ");
+  return { os: os === "Noma'lum" ? null : os, browser: browser ?? null, type: deviceType(ua) };
+}
+
 export function deviceLabel(ua: string | null | undefined): string {
   const s = ua ?? "";
   const os = /iPhone/.test(s)

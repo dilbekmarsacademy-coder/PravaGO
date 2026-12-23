@@ -645,10 +645,13 @@ export interface Dictionary {
     nav: {
       home: string; course: string; training: string; random: string; tickets: string; saved: string;
       finalExam: string; certificates: string; subscription: string; profile: string;
+      mySubscription: string; help: string;
       groupLearn: string; groupAccount: string;
       menu: string; closeMenu: string; soon: string;
       upcoming: { exam: string; results: string; mistakes: string; rules: string; examQuestions: string; referral: string; battle: string };
     };
+    help: { title: string; desc: string };
+    forcePassword: { title: string; desc: string; done: string };
     bottom: { language: string; theme: string; light: string; dark: string; logout: string };
     tier: { none: string; standart: string; premium: string; mentor: string; center: string };
     home: {
@@ -656,6 +659,7 @@ export interface Dictionary {
       subtitle: string;
       qaGroup: string; qaGroupDesc: string;
       buy: string; buyDesc: string;
+      help: string; helpDesc: string;
       apps: string; appsDesc: string; notLaunched: string;
       counters: { saved: string; mistakes: string; total: string };
       testSection: string;
@@ -684,7 +688,7 @@ export interface Dictionary {
       firstName: string; lastName: string; phone: string; examStatus: string; subscription: string; expires: string;
       unlimited: string; none: string;
       statuses: { active: string; expired: string; none: string; center: string };
-      sessions: string; sessionsDesc: string; thisDevice: string; lastSeen: (date: string) => string; revoke: string; revoked: string; revokeError: string;
+      sessions: string; sessionsDesc: string; thisDevice: string; lastSeen: (date: string) => string; unknownDevice: string; signedIn: (date: string) => string; activeFor: (duration: string) => string; duration: (minutes: number) => string; justNow: string; revoke: string; revoked: string; revokeError: string;
       password: string; passwordDesc: string; current: string; next: string; confirm: string; save: string; saving: string;
       changed: (n: number) => string; noPassword: string;
       errors: { currentInvalid: string; mismatch: string; weak: string; same: string; rateLimited: string; generic: string; required: string };

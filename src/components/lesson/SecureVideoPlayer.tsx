@@ -60,6 +60,7 @@ import { track } from "@/lib/analytics";
 import { PlayerState, embedSrc, loadEmbedApi, type EmbedPlayer } from "./embedApi";
 import { useCaptureGuard } from "./captureGuard";
 import { setVideoPlaying } from "@/lib/playback-activity";
+import { formatPhone } from "@/lib/phone";
 
 interface SecureVideoPlayerProps {
   lessonId: string;
@@ -1000,7 +1001,7 @@ export function SecureVideoPlayer({
 function Watermark() {
   const record = useRegistration();
   const [spot, setSpot] = useState({ x: 12, y: 14 });
-  const who = record?.phone || [record?.firstName, record?.lastName].filter(Boolean).join(" ");
+  const who = (record?.phone ? formatPhone(record.phone) : "") || [record?.firstName, record?.lastName].filter(Boolean).join(" ");
   const label = who ? `${who} · ${new Date().toLocaleDateString()}` : "";
 
   useEffect(() => {

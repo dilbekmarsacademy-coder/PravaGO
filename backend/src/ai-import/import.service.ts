@@ -37,9 +37,9 @@ const MAX_ATTEMPTS = 2;
 export const WATERMARK_SAMPLE_KEY = "import.watermark_sample";
 
 /** Saytda bor bo'lgani uchun chetga olingan (dublikat emas) savollar. */
-/** "Biletlar" to'plami (nomida bilet/билет): biletlar o'z savollarini to'liq saqlaydi. */
-export function isTicketGroup(name: string | null | undefined): boolean {
-  return Boolean(name && /bilet|билет/iu.test(name));
+/** "Biletlar" to'plami — barqaror belgi `TestGroup.isTickets` (nomga qarab emas): biletlar o'z savollarini to'liq saqlaydi. */
+export function isTicketGroup(group: { isTickets: boolean } | null | undefined): boolean {
+  return Boolean(group?.isTickets);
 }
 
 const EXISTING_HIDDEN = { deleted: true, existingQuestionId: { not: null }, duplicateOfId: null } satisfies Prisma.ImportQuestionWhereInput;
@@ -527,9 +527,9 @@ export class ImportService {
 
   // 3. Guruhlash, moslashtirish, dublikat va mavjudlar (AI'siz)
   async buildDrafts(batch: ImportBatch): Promise<void> {
-    const group = batch.groupId ? await this.prisma.testGroup.findUnique({ where: { id: batch.groupId }, select: { name: true } }) : null;
+    const group = batch.groupId ? await this.prisma.testGroup.findUnique({ where: { id: batch.groupId }, select: { isTickets: true } }) : null;
     // "Biletlar": bilet faqat o'z faylidagi dublikatlarni birlashtiradi, "Saytda bor" savollar ham biletda qoladi.
-    const ticketGroup = isTicketGroup(group?.name);
+    const ticketGroup = isTicketGroup(group);
     const allFiles = await this.prisma.importFile.findMany({ where: { batchId: batch.id, status: "classified" }, orderBy: { createdAt: "asc" } });
     const approvedTests = await this.prisma.importTest.findMany({ where: { batchId: batch.id, status: "approved" }, select: { id: true } });
     let files = allFiles;

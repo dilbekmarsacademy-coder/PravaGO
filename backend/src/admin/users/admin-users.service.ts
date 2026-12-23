@@ -304,7 +304,7 @@ export class AdminUsersService {
     const passwordHash = await hashSecret(password);
     const phone = user.phone;
     const sessionsRevoked = await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { passwordHash, activeSessionId: null } });
+      await tx.user.update({ where: { id }, data: { passwordHash, activeSessionId: null, passwordMustChange: true } });
       const removed = await tx.session.deleteMany({ where: { userId: id } });
       await tx.userLoginAttempt.deleteMany({ where: { login: phoneKey(phone, phone) } });
       await this.audit.log(admin, ip, { action: "user.temp_password_set", entityType: "user", entityId: id, after: { sessionsRevoked: removed.count } }, tx);

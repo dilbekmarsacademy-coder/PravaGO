@@ -15,5 +15,7 @@ export interface TestGroup {
   id: string;
   name: string;
   sortOrder: number;
+  /** Kabinetdagi "Biletlar" sahifasi va imtihon savollari shu belgili guruhdan. */
+  isTickets: boolean;
   testCount: number;
 }

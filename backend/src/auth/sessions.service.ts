@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { deviceLabel } from "../common/device";
+import { deviceLabel, deviceParts, type DeviceType } from "../common/device";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SessionUser } from "./auth.service";
 
@@ -8,6 +8,10 @@ export interface SessionItemDto {
   id: string;
   /** Masalan "Android · Chrome" (User-Agent'dan, shaxsiy ma'lumotsiz). */
   device: string;
+  /** Operatsion tizim va brauzer (aniqlanmasa null). */
+  os: string | null;
+  browser: string | null;
+  deviceType: DeviceType;
   /** Kirgan vaqt. */
   createdAt: Date;
   /** Oxirgi faollik (5 daqiqa aniqlikda). */
@@ -38,7 +42,10 @@ export class SessionsService {
       take: MAX_SESSIONS,
       select: { id: true, userAgent: true, createdAt: true, lastSeenAt: true },
     });
-    return rows.map((s) => ({ id: s.id, device: deviceLabel(s.userAgent), createdAt: s.createdAt, lastSeenAt: s.lastSeenAt, current: s.id === user.sessionId }));
+    return rows.map((s) => {
+      const parts = deviceParts(s.userAgent);
+      return { id: s.id, device: deviceLabel(s.userAgent), os: parts.os, browser: parts.browser, deviceType: parts.type, createdAt: s.createdAt, lastSeenAt: s.lastSeenAt, current: s.id === user.sessionId };
+    });
   }
 
   /** O'z seansini yopish (shu yoki boshqa qurilma). Boshqa foydalanuvchining seansi — 404. */

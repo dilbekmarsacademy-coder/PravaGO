@@ -152,6 +152,19 @@ function GroupCard({
     }
   }
 
+  async function toggleTickets() {
+    try {
+      await adminFetch(`test-groups/${group.id}/tickets`, { json: { isTickets: !group.isTickets } });
+      showToast({
+        message: group.isTickets ? "Endi oddiy to'plam — \"Yangi testlar\"da ko'rinadi" : "\"Biletlar\" guruhi — kabinetdagi \"Biletlar\" va imtihon savollari shu yerdan",
+        tone: "success",
+      });
+      onChange();
+    } catch (err) {
+      toastError(err, "Belgini saqlab bo'lmadi");
+    }
+  }
+
   async function removeGroup() {
     await adminFetch(`test-groups/${group.id}/delete`, { json: { withTests: true } });
     showToast({ message: `"${group.name}" to'plami o'chirildi`, tone: "success" });
@@ -232,6 +245,7 @@ function GroupCard({
             <FolderIcon className="size-4 text-brand" />
             {group.name}
             <Badge>{tests.length} test</Badge>
+            {group.isTickets && <Badge tone="brand">Biletlar guruhi</Badge>}
           </span>
         )
       }
@@ -242,6 +256,16 @@ function GroupCard({
           </Button>
           <Button size="icon-sm" variant="ghost" onClick={() => onMove(1)} disabled={last} aria-label="To'plamni pastga">
             <ArrowDownIcon className="size-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={toggleTickets}
+            aria-pressed={group.isTickets}
+            title="Kabinetdagi &quot;Biletlar&quot; sahifasi va imtihon savollari faqat shu belgili guruhdan olinadi"
+            data-testid="group-tickets-toggle"
+          >
+            {group.isTickets ? "Biletlar belgisini olish" : "Biletlar guruhi qilish"}
           </Button>
           <Button size="icon-sm" variant="ghost" onClick={() => setEditing(true)} aria-label="Nomini o'zgartirish" title="Nomini o'zgartirish">
             <PencilIcon className="size-4" />

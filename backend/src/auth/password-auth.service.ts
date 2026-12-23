@@ -176,9 +176,10 @@ export class PasswordAuthService {
     const failures = await loginFailures(this.prisma, key, ip);
     if (failures.key >= PHONE_LOGIN_MAX_FAILURES || failures.ip >= IP_LOGIN_MAX_FAILURES) throw rateLimited("LOGIN_RATE_LIMITED");
 
-    const row = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+    const row = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, passwordMustChange: true } });
     if (!row.passwordHash) throw new BadRequestException({ statusCode: 400, code: "NO_PASSWORD", message: "Akkauntda parol yo'q — admin bilan bog'laning" });
-    if (!(await verifySecret(row.passwordHash, input.currentPassword))) {
+    // Majburiy almashtirish: foydalanuvchi hozirgina vaqtinchalik parol bilan kirgan — joriy parol so'ralmaydi.
+    if (!row.passwordMustChange && !(await verifySecret(row.passwordHash, input.currentPassword ?? ""))) {
       await this.prisma.userLoginAttempt.create({ data: { login: key, ip, success: false, reason: "bad_credentials", userAgent: ua } });
       // 401 emas: klient 401 ni "seans tugagan" deb tushunib, foydalanuvchini anonim seansga o'tkazib yuboradi.
       throw new BadRequestException({ statusCode: 400, code: "CURRENT_PASSWORD_INVALID", message: "Joriy parol noto'g'ri" });
@@ -193,7 +194,7 @@ export class PasswordAuthService {
     }
     const passwordHash = await hashSecret(input.newPassword);
     const removed = await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+      await tx.user.update({ where: { id: user.id }, data: { passwordHash, passwordMustChange: false } });
       const r = await tx.session.deleteMany({ where: { userId: user.id, id: { not: user.sessionId } } });
       await tx.userLoginAttempt.create({ data: { login: key, ip, success: true, reason: "ok", userAgent: ua } });
       return r.count;

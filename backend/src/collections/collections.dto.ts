@@ -28,6 +28,11 @@ export class CreateCollectionDto {
   groupId: string;
 }
 
+export class GroupTicketsDto {
+  @IsBoolean()
+  isTickets: boolean;
+}
+
 export class GroupNameDto {
   @IsString()
   @MinLength(1)

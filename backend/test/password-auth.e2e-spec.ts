@@ -338,7 +338,7 @@ describe("faol seanslar", () => {
     expect(list.filter((s) => s.current)).toHaveLength(1);
     expect(list.map((s) => s.device).sort()).toEqual(["Android · Chrome", "iPhone · Safari"]);
     // Faqat shu maydonlar: token, xesh, IP va User-Agent qaytmaydi.
-    for (const s of list) expect(Object.keys(s).sort()).toEqual(["createdAt", "current", "device", "id", "lastSeenAt"]);
+    for (const s of list) expect(Object.keys(s).sort()).toEqual(["browser", "createdAt", "current", "device", "deviceType", "id", "lastSeenAt", "os"]);
 
     const other = list.find((s) => !s.current)!;
     await http().post(`/auth/sessions/${other.id}/revoke`).set(bearer(a)).expect(204);
@@ -441,7 +441,26 @@ describe("admin: oddiy foydalanuvchiga vaqtinchalik parol", () => {
     expect(passwordProblems(password)).toEqual([]);
     expect(sessionsRevoked).toBe(1);
     await http().get("/me").set(bearer(device)).expect(401);
-    await http().post("/auth/login").send({ phone, password }).expect(200);
+    const login = await http().post("/auth/login").send({ phone, password }).expect(200);
+    const temp = bearer((login.body as { token: string }).token);
+
+    // Vaqtinchalik parol bilan: yangi parol qo'yilmaguncha faqat /me, parol almashtirish va chiqish ochiq.
+    expect(((await http().get("/me").set(temp).expect(200)).body as { mustChangePassword: boolean }).mustChangePassword).toBe(true);
+    for (const path of ["/me/summary", "/me/profile", "/saved", "/collections/groups", "/auth/sessions"]) {
+      expect((await http().get(path).set(temp).expect(403)).body.code, path).toBe("PASSWORD_CHANGE_REQUIRED");
+    }
+    await http().get("/meta/content-stats").set(temp).expect(200);
+    // Joriy parol so'ralmaydi, lekin yangi parol talablari va tasdig'i tekshiriladi.
+    expect((await http().post("/auth/password").set(temp).send({ newPassword: "qisqa", newPasswordConfirm: "qisqa" }).expect(400)).body.code).toBe("PASSWORD_WEAK");
+    expect((await http().post("/auth/password").set(temp).send({ newPassword: password, newPasswordConfirm: password }).expect(400)).body.code).toBe("PASSWORD_SAME");
+    await http().post("/auth/password").set(temp).send({ newPassword: "Yangi-Doimiy9", newPasswordConfirm: "Yangi-Doimiy9" }).expect(200);
+    expect(((await http().get("/me").set(temp).expect(200)).body as { mustChangePassword: boolean }).mustChangePassword).toBe(false);
+    await http().get("/me/summary").set(temp).expect(200);
+    // Endi oddiy almashtirish — joriy parolsiz bo'lmaydi.
+    expect((await http().post("/auth/password").set(temp).send({ newPassword: "Boshqa-Parol8", newPasswordConfirm: "Boshqa-Parol8" }).expect(400)).body.code).toBe("CURRENT_PASSWORD_INVALID");
+    await http().post("/auth/login").send({ phone, password }).expect(401);
+    // O'zi ro'yxatdan o'tib qo'ygan parol (bot havolasi kabi) majburiy almashtirishga tushmaydi.
+    expect((await prisma.user.findUniqueOrThrow({ where: { phone } })).passwordMustChange).toBe(false);
 
     const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "user.temp_password_set", entityId: user.id } });
     expect(JSON.stringify(log)).not.toContain(password);

@@ -3,11 +3,9 @@
 // matnlar sonsiz variantda chiqadi (hech qachon qo'lda yozilgan son emas).
 
 export interface ContentCounts {
-  /** Nashr qilingan biletlar. */
+  /** "Biletlar" guruhidagi nashr qilingan biletlar. */
   tickets: number;
-  /** Shu biletlardagi savollar. */
-  ticketQuestions: number;
-  /** Saytdagi jami chiqarilgan savollar. */
+  /** Saytdagi barcha chiqarilgan savollar, takrorlarsiz (kabinetdagi son bilan bir xil). */
   totalQuestions: number;
 }
 
@@ -18,8 +16,8 @@ export function validCounts(value: unknown): ContentCounts | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
   const ok = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n > 0;
-  if (!ok(v.tickets) || !ok(v.ticketQuestions) || !ok(v.totalQuestions)) return null;
-  return { tickets: v.tickets as number, ticketQuestions: v.ticketQuestions as number, totalQuestions: v.totalQuestions as number };
+  if (!ok(v.tickets) || !ok(v.totalQuestions)) return null;
+  return { tickets: v.tickets as number, totalQuestions: v.totalQuestions as number };
 }
 
 /** Server komponentlarda: keshlangan so'rov, 3 soniya kutish. */

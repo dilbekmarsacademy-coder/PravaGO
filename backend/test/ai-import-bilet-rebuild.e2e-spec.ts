@@ -66,6 +66,8 @@ async function stepUntil(batchId: string, done: (status: string) => boolean, max
 
 async function uploadMany(group: string, files: { name: string; data: Buffer }[]): Promise<{ batchId: string; fileIds: string[] }> {
   const created = (await http().post("/admin/ai-imports").set(admin).send({ newGroupName: group, removeWatermarks: false, files: files.map((f) => ({ name: f.name, size: f.data.length })) }).expect(201)).body;
+  // "Biletlar" guruhi nomidan emas, belgidan aniqlanadi (admin "Biletlar guruhi" deb belgilaydi).
+  if (group.startsWith(TICKETS)) await prisma.testGroup.updateMany({ where: { name: group, deletedAt: null }, data: { isTickets: true } });
   for (let i = 0; i < files.length; i++) {
     await http().post(`/admin/ai-imports/${created.batchId}/files/${created.uploads[i].fileId}/upload`).set(admin).attach("file", files[i].data, files[i].name).expect(204);
   }
@@ -180,10 +182,9 @@ describe("dublikat qoidasi: rasm va to'g'ri javob (birlik testlar)", () => {
     expect(findExisting(site, GENERIC, GENERIC_OPTIONS)?.questionId).toBe("q1");
   });
 
-  it("Biletlar to'plamini nomidan aniqlash", () => {
-    expect(isTicketGroup("Biletlar")).toBe(true);
-    expect(isTicketGroup("Билетлар")).toBe(true);
-    expect(isTicketGroup("Yangi testlar")).toBe(false);
+  it("Biletlar to'plami nomidan emas, barqaror belgidan aniqlanadi", () => {
+    expect(isTicketGroup({ isTickets: true })).toBe(true);
+    expect(isTicketGroup({ isTickets: false })).toBe(false);
     expect(isTicketGroup(null)).toBe(false);
   });
 });

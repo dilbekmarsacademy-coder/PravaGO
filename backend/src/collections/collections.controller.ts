@@ -6,7 +6,7 @@ import { AdminGuard, CurrentAdmin, RequestIp, RequirePermission } from "../admin
 import type { AdminUser } from "../admin/admin-request";
 import { QuestionInputDto } from "../admin/content/question-input.dto";
 import { AiService } from "../ai/ai.service";
-import { CreateCollectionDto, DeleteGroupDto, GroupNameDto, ReorderDto, SimilarDto, TranslateDto, UpdateCollectionDto } from "./collections.dto";
+import { CreateCollectionDto, DeleteGroupDto, GroupNameDto, GroupTicketsDto, ReorderDto, SimilarDto, TranslateDto, UpdateCollectionDto } from "./collections.dto";
 import { CollectionsService } from "./collections.service";
 
 @Controller("admin/collections")
@@ -81,6 +81,13 @@ export class AdminTestGroupsController {
     return this.collections.renameGroup(admin, ip, id, body.name);
   }
 
+  /** "Biletlar" belgisi — kabinetdagi "Biletlar" sahifasi va imtihon savollari shu guruhdan. */
+  @Post(":id/tickets")
+  @HttpCode(200)
+  setTickets(@Param("id", ParseUUIDPipe) id: string, @Body() body: GroupTicketsDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    return this.collections.setGroupTickets(admin, ip, id, body.isTickets);
+  }
+
   @Post(":id/delete")
   @HttpCode(204)
   async remove(@Param("id", ParseUUIDPipe) id: string, @Body() body: DeleteGroupDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
@@ -137,7 +144,7 @@ export class CollectionsController {
 
   @Get()
   list(@CurrentUser() user: SessionUser) {
-    return this.collections.published(user.id);
+    return this.collections.published(user.id).then((rows) => rows.map(({ sortOrder: _s, rawTitle: _r, ...t }) => t));
   }
 
   /** "Yangi testlar": to'plamlar → testlar. */

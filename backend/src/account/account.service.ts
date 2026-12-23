@@ -34,6 +34,8 @@ export interface MeDto {
   topicFlowGating: boolean;
   /** Javobni tasdiqlash paneli ko'rsatilmaydi (ANSWER_CONFIRM_SKIP_USERS ro'yxati, serverda hisoblanadi). */
   skipAnswerConfirm: boolean;
+  /** Admin bergan vaqtinchalik parol bilan kirilgan — yangi parol qo'yilmaguncha boshqa bo'limlar yopiq. */
+  mustChangePassword: boolean;
 }
 
 @Injectable()
@@ -71,6 +73,7 @@ export class AccountService {
       videosUnlocked: user.videosUnlocked,
       topicFlowGating: user.topicFlowGatingEnabled,
       skipAnswerConfirm: skipsAnswerConfirm(user),
+      mustChangePassword: user.passwordMustChange,
     };
   }
 

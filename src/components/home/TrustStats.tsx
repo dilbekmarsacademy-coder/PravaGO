@@ -24,7 +24,7 @@ export default function TrustStats() {
     ...(counts
       ? [
           { value: formatNumber(counts.tickets, locale), ...t.trustStats.tickets },
-          { value: formatNumber(counts.ticketQuestions, locale), ...t.trustStats.questions },
+          { value: formatNumber(counts.totalQuestions, locale), ...t.trustStats.questions },
         ]
       : []),
     ...t.trustStats.items,

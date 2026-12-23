@@ -4,7 +4,7 @@
 // Parol serverda yaratiladi va faqat shu oynada bir marta ko'rinadi.
 
 import { useState } from "react";
-import { TriangleAlertIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, TriangleAlertIcon } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/admin/api";
 import { formatPhone } from "@/lib/admin/format";
 import { Button } from "@/components/shared/Button";
@@ -21,6 +21,8 @@ export function TempPasswordDialog({
   onDone: () => void;
 }) {
   const [password, setPassword] = useState<string | null>(null);
+  // Parol standart yashirin — admin yonida boshqalar bo'lsa ko'rinib qolmasin.
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = user !== null;
@@ -28,6 +30,7 @@ export function TempPasswordDialog({
   function close() {
     const issued = password !== null;
     setPassword(null);
+    setVisible(false);
     setError(null);
     setBusy(false);
     onClose();
@@ -85,12 +88,28 @@ export function TempPasswordDialog({
             Parol faqat hozir ko&apos;rinadi. Oyna yopilgach uni qayta ko&apos;rib bo&apos;lmaydi — faqat yangisini berish mumkin.
           </p>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
-            <span className="font-mono text-lg tracking-wide text-foreground" data-testid="temp-password-value">
-              {password}
+            <span className="min-w-0 break-all font-mono text-lg tracking-wide text-foreground" data-testid="temp-password-value" data-visible={visible}>
+              {visible ? password : "•".repeat(password.length)}
             </span>
-            <CopyButton text={password} label="Parolni nusxalash" />
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setVisible((v) => !v)}
+                aria-label={visible ? "Parolni yashirish" : "Parolni ko'rsatish"}
+                aria-pressed={visible}
+                title={visible ? "Parolni yashirish" : "Parolni ko'rsatish"}
+                className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                data-testid="temp-password-toggle"
+              >
+                {visible ? <EyeOffIcon className="size-4" aria-hidden /> : <EyeIcon className="size-4" aria-hidden />}
+              </button>
+              <CopyButton text={password} label="Parolni nusxalash" />
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">Parolni faqat akkaunt egasiga bering va uni hech kimga aytmasligini eslating.</p>
+          <p className="text-sm text-muted-foreground">
+            Parolni faqat akkaunt egasiga bering. U shu parol bilan kirgach, darhol o&apos;zining yangi parolini qo&apos;yishi kerak — ungacha
+            kabinet ochilmaydi.
+          </p>
           <div className="flex justify-end">
             <Button size="sm" onClick={close} data-testid="temp-password-close">
               Tayyor

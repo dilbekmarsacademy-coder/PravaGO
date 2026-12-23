@@ -39,6 +39,10 @@ export interface PaymentHistoryItem {
 export interface SessionItem {
   id: string;
   device: string;
+  /** Aniqlanmasa null — "Noma'lum qurilma". */
+  os: string | null;
+  browser: string | null;
+  deviceType: "mobile" | "tablet" | "desktop";
   createdAt: string;
   lastSeenAt: string | null;
   current: boolean;
@@ -50,6 +54,8 @@ export const getPaymentHistory = () => authFetch<PaymentHistoryItem[]>("/me/paym
 export const listSessions = () => authFetch<SessionItem[]>("/auth/sessions");
 export const revokeSession = (id: string) => authFetch<void>(`/auth/sessions/${encodeURIComponent(id)}/revoke`, { method: "POST" });
 
-export function changePassword(currentPassword: string, newPassword: string, newPasswordConfirm: string): Promise<{ sessionsRevoked: number }> {
-  return authFetch("/auth/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword, newPasswordConfirm }) });
+/** `currentPassword` null — majburiy almashtirish (admin bergan vaqtinchalik parol bilan kirilgan). */
+export function changePassword(currentPassword: string | null, newPassword: string, newPasswordConfirm: string): Promise<{ sessionsRevoked: number }> {
+  const body = currentPassword === null ? { newPassword, newPasswordConfirm } : { currentPassword, newPassword, newPasswordConfirm };
+  return authFetch("/auth/password", { method: "POST", body: JSON.stringify(body) });
 }

@@ -20,6 +20,8 @@ import {
   HeartIcon,
   HomeIcon,
   LayersIcon,
+  LifeBuoyIcon,
+  SparklesIcon,
   LockIcon,
   LogOutIcon,
   MenuIcon,
@@ -47,6 +49,7 @@ import { requestSubscriptionGate } from "@/lib/subscription-gate";
 import { V2_UPCOMING_SECTIONS } from "@/config/features";
 import type { Dictionary } from "@/lib/i18n/dictionary";
 import { KabinetContext, type KabinetContextValue } from "./KabinetContext";
+import ForcePasswordChange from "@/components/kabinet/v2/ForcePasswordChange";
 import CenterBlocked from "./CenterBlocked";
 
 /** Menyu bandi: `needs` — qaysi huquq kerak (yo'q bo'lsa qulf va oyna). */
@@ -60,19 +63,26 @@ interface NavItem {
 
 const LEARN: NavItem[] = [
   { href: "/kabinet", icon: HomeIcon, label: (t) => t.kv2.nav.home, testId: "nav-home" },
-  { href: "/kabinet/kurs", icon: GraduationCapIcon, label: (t) => t.kv2.nav.course, testId: "nav-course" },
+  { href: "/kabinet/kurs", icon: GraduationCapIcon, label: (t) => t.kv2.nav.course, needs: "tests", testId: "nav-course" },
   { href: "/kabinet/trenirovka", icon: TargetIcon, label: (t) => t.kv2.nav.training, needs: "tests", testId: "nav-training" },
   { href: "/kabinet/random", icon: DicesIcon, label: (t) => t.kv2.nav.random, needs: "tests", testId: "nav-random" },
   { href: "/kabinet/biletlar", icon: LayersIcon, label: (t) => t.kv2.nav.tickets, testId: "nav-tickets" },
+  { href: "/kabinet/yangi-testlar", icon: SparklesIcon, label: (t) => t.kabinet.newTests.title, testId: "nav-new-tests" },
   { href: "/kabinet/saqlanganlar", icon: HeartIcon, label: (t) => t.kv2.nav.saved, testId: "nav-saved" },
   { href: "/kabinet/imtihon", icon: FlagIcon, label: (t) => t.kv2.nav.finalExam, needs: "tests", testId: "nav-final-exam" },
   { href: "/kabinet/sertifikatlar", icon: AwardIcon, label: (t) => t.kv2.nav.certificates, needs: "tests", testId: "nav-certificates" },
 ];
 
-const ACCOUNT: NavItem[] = [
-  { href: "/kabinet/obuna", icon: CrownIcon, label: (t) => t.kv2.nav.subscription, testId: "nav-subscription" },
-  { href: "/kabinet/profil", icon: UserIcon, label: (t) => t.kv2.nav.profile, testId: "nav-profile" },
-];
+/**
+ * "Hisob" bo'limi tarifga qarab: markaz o'quvchisida "Obuna sotib olish" yo'q — o'rniga
+ * "Yordam"; faol Premium/Mentor egasida — "Mening obunam".
+ */
+function accountItems(access: KabinetAccess): NavItem[] {
+  const profile: NavItem = { href: "/kabinet/profil", icon: UserIcon, label: (t) => t.kv2.nav.profile, testId: "nav-profile" };
+  if (access.tier === "center") return [{ href: "/kabinet/yordam", icon: LifeBuoyIcon, label: (t) => t.kv2.nav.help, testId: "nav-help" }, profile];
+  const mine = access.tier === "premium" || access.tier === "mentor";
+  return [{ href: "/kabinet/obuna", icon: CrownIcon, label: (t) => (mine ? t.kv2.nav.mySubscription : t.kv2.nav.subscription), testId: "nav-subscription" }, profile];
+}
 
 /** Hali tayyor bo'lmagan bo'limlar — faqat V2_UPCOMING_SECTIONS yoqilganda ("Tez orada", bosilmaydi). */
 const UPCOMING: { icon: LucideIcon; label: (t: Dictionary) => string }[] = [
@@ -147,6 +157,8 @@ export default function KabinetShell({ children }: { children: ReactNode }) {
   }
 
   if (centerBlocked) return <CenterBlocked onLogout={handleLogout} />;
+  // Vaqtinchalik parol: yangi parol qo'yilmaguncha kabinet yopiq (backend ham 403).
+  if (me?.mustChangePassword) return <ForcePasswordChange onDone={refresh} onLogout={handleLogout} />;
 
   if (!loaded && !registration) {
     return (
@@ -229,7 +241,7 @@ function SidebarBody({ pathname, access, name, onLogout }: { pathname: string; a
       </div>
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label={t.kv2.nav.menu}>
         <NavGroup title={t.kv2.nav.groupLearn} items={LEARN} pathname={pathname} access={access} />
-        <NavGroup title={t.kv2.nav.groupAccount} items={ACCOUNT} pathname={pathname} access={access} />
+        <NavGroup title={t.kv2.nav.groupAccount} items={accountItems(access)} pathname={pathname} access={access} />
         {V2_UPCOMING_SECTIONS && (
           <ul className="mt-4 flex flex-col gap-0.5 border-t border-sidebar-border pt-4" data-testid="nav-upcoming">
             {UPCOMING.map((item) => (

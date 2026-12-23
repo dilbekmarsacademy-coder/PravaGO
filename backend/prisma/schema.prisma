@@ -176,6 +176,9 @@ model User {
   /// Faqat CENTER: kirish logini (kichik harf, unique) va parol xeshi (argon2id).
   login                  String?               @unique @db.VarChar(40)
   passwordHash           String?
+  /// Admin bergan vaqtinchalik parol bilan: kirgach darhol yangi parol qo'yishi shart
+  /// (ungacha backend faqat parol almashtirish va chiqishga ruxsat beradi).
+  passwordMustChange     Boolean               @default(false)
   /// Faolsiz akkaunt kira olmaydi, eski sessiyalari ham 401 oladi.
   isActive               Boolean               @default(true)
   /// Faqat CENTER: kursga to'liq kirish (to'lov qilgan bilan teng). Admin o'chirib-yoqadi.
@@ -623,6 +626,9 @@ model TestGroup {
   id          String        @id @default(uuid())
   name        String        @db.VarChar(200)
   sortOrder   Int           @default(0)
+  /// "Biletlar" guruhi — barqaror belgi (nomga qarab EMAS). Kabinetdagi "Biletlar" sahifasi,
+  /// imtihon savollari va importning qat'iy rejimi shu belgi bilan aniqlanadi.
+  isTickets   Boolean       @default(false)
   createdById String?
   deletedAt   DateTime?     @db.Timestamptz(3)
   topics      Topic[]
@@ -1127,3 +1133,4 @@ model Subscription {
 
   @@index([userId])
 }
+

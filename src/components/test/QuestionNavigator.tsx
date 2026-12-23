@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { HeartIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonClasses } from "@/components/shared/Button";
 import { useLocale } from "@/lib/i18n/useLocale";
@@ -111,7 +111,7 @@ export function QuestionNavigator({
               )}
               {bookmarked && (
                 // Saqlangan: tugma ichidagi burchak lentasi — ramkadan chiqmaydi.
-                <BookmarkIcon
+                <HeartIcon
                   aria-hidden="true"
                   className="absolute top-0.5 right-0.5 size-3 text-brand"
                   fill="currentColor"

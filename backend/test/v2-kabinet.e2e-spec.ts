@@ -6,7 +6,8 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashSecret } from "../src/admin/password";
 import { AppModule } from "../src/app.module";
-import { PUBLISHED_QUESTION_WHERE } from "../src/account/kabinet.service";
+import { PUBLISHED_QUESTION_WHERE, distinctQuestions } from "../src/common/published-questions";
+import { PUBLISHED_TICKET_WHERE } from "../src/common/tickets";
 import { PrismaService } from "../src/prisma/prisma.service";
 
 // v2, 3-bosqich: obunasiz kabinet (ochiq bo'limlar), tarif bo'yicha huquqlar
@@ -203,11 +204,10 @@ describe("ommaviy kontent sonlari", () => {
   it("sessiyasiz ochiq, keshlanadi, faqat chiqarilgan biletlar va savollar", async () => {
     const res = await http().get("/meta/content-stats").expect(200);
     expect(res.headers["cache-control"]).toContain("s-maxage");
-    const stats = res.body as { tickets: number; ticketQuestions: number; totalQuestions: number };
-    expect(Object.keys(stats).sort()).toEqual(["ticketQuestions", "tickets", "totalQuestions"]);
-    expect(stats.tickets).toBe(await prisma.topic.count({ where: { kind: "collection", published: true, deletedAt: null, questions: { some: { deletedAt: null, answerPending: false, options: { some: { isCorrect: true } } } } } }));
-    expect(stats.totalQuestions).toBe(await prisma.question.count({ where: PUBLISHED_QUESTION_WHERE }));
-    expect(stats.ticketQuestions).toBeLessThanOrEqual(stats.totalQuestions);
+    const stats = res.body as { tickets: number; totalQuestions: number };
+    expect(Object.keys(stats).sort()).toEqual(["tickets", "totalQuestions"]);
+    expect(stats.tickets).toBe(await prisma.topic.count({ where: { ...PUBLISHED_TICKET_WHERE, questions: { some: { deletedAt: null, answerPending: false, options: { some: { isCorrect: true } } } } } }));
+    expect(stats.totalQuestions).toBe((await distinctQuestions(prisma, PUBLISHED_QUESTION_WHERE)).length);
   });
 });
 

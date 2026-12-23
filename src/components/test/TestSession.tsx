@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeftIcon, BookmarkIcon, RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, HeartIcon, RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { checkAnswer, getTopicQuestions, submitTestAttempt, type ApiQuestion, type CheckAnswerResult } from "@/lib/api/test";
 import { getSavedPracticeQuestions } from "@/lib/api/saved";
@@ -462,7 +462,7 @@ export function TestSession({ source, onlyQuestionIds, onRestart, onRetryWrong, 
         {isEmpty && (
           <Card className="mx-auto flex w-full max-w-md flex-col items-center gap-4 p-8 text-center sm:p-10">
             <span className="flex size-14 items-center justify-center rounded-full bg-brand/10 text-brand">
-              <BookmarkIcon className="size-6" />
+              <HeartIcon className="size-6" />
             </span>
             <div>
               <h2 className="font-display text-lg font-bold text-foreground">{t.saved.page.emptyTitle}</h2>

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { BookmarkIcon } from "lucide-react";
+import { HeartIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonClasses } from "@/components/shared/Button";
 import { useLocale } from "@/lib/i18n/useLocale";
@@ -27,7 +27,7 @@ export function SavedHeaderLink({ className }: { className?: string }) {
       title={t.saved.title}
       className={buttonClasses({ variant: "secondary", size: "icon", className: cn("relative md:size-10", className) })}
     >
-      <BookmarkIcon className="size-4.5" aria-hidden="true" />
+      <HeartIcon className="size-4.5" aria-hidden="true" />
       {total > 0 && (
         <span
           aria-hidden="true"

@@ -1,3 +1,4 @@
+import { compareTickets } from "../common/tickets";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -41,7 +42,15 @@ export class CollectionsService {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
       include: { _count: { select: { topics: { where: { kind: COLLECTION, deletedAt: null } } } } },
     });
-    return rows.map((g) => ({ id: g.id, name: g.name, sortOrder: g.sortOrder, testCount: g._count.topics, createdAt: g.createdAt }));
+    return rows.map((g) => ({ id: g.id, name: g.name, sortOrder: g.sortOrder, isTickets: g.isTickets, testCount: g._count.topics, createdAt: g.createdAt }));
+  }
+
+  /** "Biletlar" belgisi (kabinetdagi "Biletlar" sahifasi va imtihon savollari shu guruhdan). */
+  async setGroupTickets(admin: AdminUser, ip: string, id: string, isTickets: boolean) {
+    const before = await this.findGroup(id);
+    const after = await this.prisma.testGroup.update({ where: { id }, data: { isTickets } });
+    await this.audit.log(admin, ip, { action: "test_group.tickets", entityType: "test_group", entityId: id, before: { isTickets: before.isTickets }, after: { isTickets } });
+    return this.groups();
   }
 
   async createGroup(admin: AdminUser, ip: string, name: string) {
@@ -232,6 +241,8 @@ export class CollectionsService {
         return {
           slug: t.slug,
           groupId: t.groupId,
+          sortOrder: t.sortOrder,
+          rawTitle: t.title,
           title: { ...toLocalizedText(t.titleCyrl ?? t.title, t.titleRu, t.title) },
           questionCount: t._count.questions,
           attempts: t.testAttempts.length,
@@ -251,10 +262,20 @@ export class CollectionsService {
       this.prisma.testGroup.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
     ]);
     const out = groups
-      .map((g) => ({ id: g.id, name: g.name, tests: tests.filter((t) => t.groupId === g.id) }))
+      .map((g) => {
+        const own = tests.filter((t) => t.groupId === g.id);
+        // Biletlar raqami bo'yicha: 1, 2, … 10 (matn tartibida "10" "2" dan oldin tushmaydi).
+        if (g.isTickets) own.sort((a, b) => compareTickets({ title: a.rawTitle, sortOrder: a.sortOrder }, { title: b.rawTitle, sortOrder: b.sortOrder }));
+        return { id: g.id, name: g.name, isTickets: g.isTickets, tests: own };
+      })
       .filter((g) => g.tests.length > 0);
     const orphans = tests.filter((t) => !t.groupId || !groups.some((g) => g.id === t.groupId));
-    if (orphans.length) out.push({ id: "general", name: "Umumiy", tests: orphans });
-    return out.map((g) => ({ ...g, testCount: g.tests.length, passedCount: g.tests.filter((t) => t.passed).length }));
+    if (orphans.length) out.push({ id: "general", name: "Umumiy", isTickets: false, tests: orphans });
+    return out.map((g) => ({
+      ...g,
+      tests: g.tests.map(({ sortOrder: _s, rawTitle: _r, ...t }) => t),
+      testCount: g.tests.length,
+      passedCount: g.tests.filter((t) => t.passed).length,
+    }));
   }
 }

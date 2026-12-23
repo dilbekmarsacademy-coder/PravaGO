@@ -9,9 +9,34 @@ export type Theme = "light" | "dark";
 
 const listeners = new Set<() => void>();
 
+// Tugma har doim HAQIQIY rejimni ko'rsatadi: <html> klassi qayerdan o'zgarmasin
+// (setTheme, <head> skripti, boshqa vkladka) — kuzatuvchi xabar beradi.
+let observer: MutationObserver | null = null;
+
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key !== "theme") return;
+  document.documentElement.classList.toggle("dark", event.newValue !== "light");
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  if (!observer && typeof MutationObserver !== "undefined") {
+    observer = new MutationObserver(notify);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("storage", onStorage);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && observer) {
+      observer.disconnect();
+      observer = null;
+      window.removeEventListener("storage", onStorage);
+    }
+  };
 }
 
 function getSnapshot(): Theme {
@@ -30,7 +55,7 @@ export function setTheme(theme: Theme) {
   } catch {
     // localStorage mavjud bo'lmasa (masalan, shaxsiy oynada) e'tiborsiz qoldiramiz.
   }
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
 interface ThemeToggleProps {

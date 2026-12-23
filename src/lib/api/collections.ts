@@ -22,6 +22,8 @@ export function listCollections(): Promise<CollectionSummary[]> {
 export interface CollectionGroup {
   id: string;
   name: string;
+  /** "Biletlar" guruhi (barqaror belgi) — kabinetdagi "Biletlar" sahifasida; qolganlari "Yangi testlar"da. */
+  isTickets: boolean;
   testCount: number;
   passedCount: number;
   tests: CollectionSummary[];
