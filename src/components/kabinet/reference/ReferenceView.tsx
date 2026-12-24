@@ -12,7 +12,7 @@ import {
   getReferenceMeta,
   getRules,
   getSigns,
-  signSheetUrl,
+  signImageUrl, signSheetUrl,
   type FinesData,
   type RefMeta,
   type RefSource,
@@ -195,6 +195,32 @@ function RulesTab({ locale, L, chapter, setChapter }: { locale: Locale; L: Refer
 }
 
 // ─────────────────────────── Belgilar ───────────────────────────
+/** Belgi rasmlari: ro'yxatda bittasi (kichik), ochilganda barcha raqam va ko'rinishlari. */
+function SignImages({ nums, images, alt, thumb }: { nums: string[]; images: SignsData["images"]; alt: string; thumb?: boolean }) {
+  const all = nums.flatMap((n) => (images?.[n] ?? []).map((img) => ({ n, ...img })));
+  if (thumb) {
+    const img = all[0];
+    return (
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-white p-1" aria-hidden={!img} data-testid="ref-sign-thumb" data-has-image={Boolean(img)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {img ? <img src={signImageUrl(img.file)} width={img.w} height={img.h} alt={alt} loading="lazy" className="max-h-full w-auto max-w-full object-contain" /> : <span className="text-neutral-400">—</span>}
+      </span>
+    );
+  }
+  if (!all.length) return null;
+  return (
+    <ul className="mb-3 flex flex-wrap gap-2">
+      {all.map((img) => (
+        <li key={img.file} className="flex flex-col items-center gap-1 rounded-lg bg-white p-2 text-xs font-semibold text-neutral-700">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={signImageUrl(img.file)} width={img.w} height={img.h} alt={`${alt} — ${img.n}`} loading="lazy" className="h-auto max-w-full" />
+          {nums.length > 1 && img.n}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function SignsTab({ locale, L }: { locale: Locale; L: ReferenceTexts }) {
   const { data, error, retry } = useData<SignsData>(getSigns);
   const [q, setQ] = useState("");
@@ -237,12 +263,14 @@ function SignsTab({ locale, L }: { locale: Locale; L: ReferenceTexts }) {
                 return (
                   <li key={key} className="rounded-xl border border-border bg-card" data-testid="ref-sign">
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)} className="flex w-full items-start gap-3 p-3 text-left text-sm">
+                      <SignImages nums={s.nums} images={data.images} alt={s.name[locale === "ru" ? "ru" : locale === "uz-cyrl" ? "cyrl" : "latn"] ?? s.name.cyrl ?? s.spec} thumb />
                       <span className="min-w-14 font-semibold text-primary">{s.spec}</span>
                       <Official as="span" text={s.name} locale={locale} L={L} className="flex-1 font-medium text-foreground" />
                       <ChevronRightIcon className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} aria-hidden />
                     </button>
                     {isOpen && (
                       <div className="border-t border-border px-3 pt-2 pb-3 text-sm text-muted-foreground" data-testid="ref-sign-desc">
+                        <SignImages nums={s.nums} images={data.images} alt={s.spec} />
                         {Object.keys(s.desc).length ? <Official text={s.desc} locale={locale} L={L} /> : <p>{L.noDesc}</p>}
                       </div>
                     )}

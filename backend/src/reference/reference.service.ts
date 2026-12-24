@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/commo
 import { PrismaService } from "../prisma/prisma.service";
 import rules from "./data/rules.json";
 import signs from "./data/signs.json";
+import signImages from "./data/sign-images.json";
 import fines from "./data/fines.json";
 import { BHM, POPULAR_FINE_ARTICLES, tabEnabled } from "./reference.config";
 
@@ -32,7 +33,8 @@ export class ReferenceService {
 
   signs() {
     if (!tabEnabled("signs")) throw new NotFoundException({ statusCode: 404, code: "NOT_AVAILABLE", message: "Bo'lim hali ochilmagan" });
-    return signs;
+    // Alohida belgi rasmlari — `scripts/reference/sign-crops.mjs` (lex.uz varaqlaridan kesilgan).
+    return { ...signs, images: signImages.images };
   }
 
   fines() {

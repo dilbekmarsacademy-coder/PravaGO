@@ -24,7 +24,16 @@ export interface RulesData {
   chapters: { num: string; title: RefText; intro: RefText; items: { num: string; text: RefText }[] }[];
 }
 
+/** Kesilgan belgi rasmi: fayl nomi (kengaytmasiz) va o'lchami. */
+export interface SignImage {
+  file: string;
+  w: number;
+  h: number;
+}
+
 export interface SignsData {
+  /** Raqam → rasmlar. Rasmi yo'q (varaqda yo'q, mos emas yoki sifatsiz) raqamlar bu yerda bo'lmaydi. */
+  images?: Record<string, SignImage[]>;
   source: RefSource & { sheets: Record<string, string> };
   groups: { num: string; title: RefText; intro: RefText; sheets: string[]; signs: { spec: string; nums: string[]; name: RefText; desc: RefText }[] }[];
 }
@@ -48,4 +57,5 @@ export const getSigns = () => authFetch<SignsData>("/reference/signs");
 export const getFines = () => authFetch<FinesData>("/reference/fines");
 
 /** lex.uz rasmiy jadval rasmi (backend public/lex-signs). */
+export const signImageUrl = (file: string) => `${API_BASE_URL}/lex-signs/s/${file}.png`;
 export const signSheetUrl = (id: string) => `${API_BASE_URL}/lex-signs/${id}.jpg`;

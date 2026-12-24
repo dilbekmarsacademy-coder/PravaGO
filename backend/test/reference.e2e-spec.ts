@@ -74,6 +74,14 @@ describe("Qoidalar va belgilar", () => {
     const sheet = body.groups[0].sheets[0];
     // Varaqlar backend'ning statik public/ papkasidan beriladi (main.ts useStaticAssets).
     expect(existsSync(join(process.cwd(), "public", "lex-signs", `${sheet}.jpg`))).toBe(true);
+    // Kesilgan rasmlar: raqamlar matndagi bilan bir xil, fayllar joyida; rasmsizlar — aniq ro'yxat.
+    const images = (res.body as { images: Record<string, { file: string; w: number; h: number }[]> }).images;
+    const nums = new Set(body.groups.flatMap((g) => g.signs.flatMap((s) => s.nums)));
+    for (const [num, list] of Object.entries(images)) {
+      expect(nums.has(num), num).toBe(true);
+      for (const img of list) expect(existsSync(join(process.cwd(), "public", "lex-signs", "s", `${img.file}.png`)), img.file).toBe(true);
+    }
+    expect([...nums].filter((n) => !images[n]).sort()).toEqual(["3.35", "5.15.2", "5.15.3", "5.15.4", "5.8.4", "5.8.6"]);
     delete process.env.REFERENCE_SIGNS_ENABLED;
     if (prevStaging !== undefined) process.env.STAGING = prevStaging;
   });
