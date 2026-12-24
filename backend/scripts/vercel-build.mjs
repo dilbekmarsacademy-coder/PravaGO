@@ -24,6 +24,8 @@ const isMain = import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
   const migrate = shouldMigrate(process.env);
   if (migrate) {
+    // Staging loyihasi: avval baza haqiqatan staging ekanini tekshirish (scripts/staging-db-guard.mjs).
+    if (process.env.STAGING === "true") run("node scripts/staging-db-guard.mjs");
     run("prisma migrate deploy");
     run("nest build");
     run("npm run seed");
