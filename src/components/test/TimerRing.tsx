@@ -25,7 +25,7 @@ export function TimerRing({ remainingSec, limitSec, urgency, className }: TimerR
       aria-label={`${t.testSession.timeLeft}: ${formatClock(remainingSec)}`}
       title={t.testSession.timeLeft}
       className={cn(
-        "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-3 font-mono text-sm font-bold tabular-nums transition-colors",
+        "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 font-mono min-[400px]:gap-2 min-[400px]:px-3 text-sm font-bold tabular-nums transition-colors",
         urgency === "normal" && "border-border text-foreground",
         urgency === "warning" && "border-warning/60 bg-warning/10 text-warning",
         urgency === "critical" && "animate-pulse border-danger/60 bg-danger/10 text-danger [animation-duration:1.6s]",

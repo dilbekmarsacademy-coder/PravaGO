@@ -93,7 +93,8 @@ export function TestHeader({
             className={buttonClasses({ variant: "secondary", size: "sm", className: "h-11 px-3 md:hidden" })}
             data-testid="finish-mobile"
           >
-            <FlagIcon className="size-4 text-brand" />
+            {/* Tor telefonda (360 px) belgi yashiriladi — hammasi bir qatorga sig'ishi uchun. */}
+            <FlagIcon className="hidden size-4 text-brand min-[400px]:block" />
             {t.testSession.finishShort}
           </button>
         )}

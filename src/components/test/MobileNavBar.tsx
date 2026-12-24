@@ -23,10 +23,10 @@ export function MobileNavBar({ currentIndex, total, onPrev, onNext, onOpenSheet,
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/85 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden">
       {status && <div className="mx-auto mb-2 flex max-w-xl justify-center">{status}</div>}
-      <div className="mx-auto grid max-w-xl grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="mx-auto grid max-w-xl grid-cols-[1fr_auto_1fr] items-center gap-1 min-[400px]:gap-2">
         <button
           type="button"
-          className={buttonClasses({ variant: "secondary", size: "md", className: "justify-self-start px-4" })}
+          className={buttonClasses({ variant: "secondary", size: "md", className: "justify-self-start px-3 min-[400px]:px-4" })}
           disabled={currentIndex === 0}
           onClick={onPrev}
         >
@@ -38,14 +38,14 @@ export function MobileNavBar({ currentIndex, total, onPrev, onNext, onOpenSheet,
           onClick={onOpenSheet}
           aria-label={t.testSession.openNavigator}
           aria-haspopup="dialog"
-          className={buttonClasses({ variant: "ghost", size: "md", className: "font-mono whitespace-nowrap tabular-nums text-foreground" })}
+          className={buttonClasses({ variant: "ghost", size: "md", className: "px-2 font-mono whitespace-nowrap tabular-nums text-foreground" })}
         >
           {currentIndex + 1} / {total}
           <ChevronUpIcon className="size-4" />
         </button>
         <button
           type="button"
-          className={buttonClasses({ variant: "secondary", size: "md", className: "justify-self-end px-4" })}
+          className={buttonClasses({ variant: "secondary", size: "md", className: "justify-self-end px-3 min-[400px]:px-4" })}
           disabled={currentIndex >= total - 1}
           onClick={onNext}
         >

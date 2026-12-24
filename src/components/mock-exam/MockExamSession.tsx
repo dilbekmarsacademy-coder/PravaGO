@@ -235,13 +235,17 @@ export function MockExamSession({
             className="font-mono text-sm font-semibold text-foreground tabular-nums sm:font-sans sm:text-xs sm:font-normal sm:text-muted-foreground"
             data-testid="mock-exam-progress"
           >
-            {L.answeredOf(answered, total)}
+            {/* Telefonda qisqa: taymer va tugma bilan bir qatorga sig'ishi kerak. */}
+            <span className="whitespace-nowrap sm:hidden" aria-label={L.answeredOf(answered, total)}>
+              {answered} / {total}
+            </span>
+            <span className="hidden sm:inline">{L.answeredOf(answered, total)}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div
             className={cn(
-              "flex items-center gap-1.5 rounded-xl px-2.5 py-1 font-mono text-base font-bold tabular-nums sm:gap-2 sm:px-3 sm:py-1.5 sm:text-lg",
+              "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1 font-mono text-base font-bold tabular-nums sm:gap-2 sm:px-3 sm:py-1.5 sm:text-lg",
               urgency === "critical"
                 ? "bg-danger/15 text-danger"
                 : urgency === "warning"
@@ -252,7 +256,7 @@ export function MockExamSession({
             role="timer"
             data-testid="mock-exam-timer"
           >
-            <TimerIcon className="size-4" aria-hidden />
+            <TimerIcon className="size-4 shrink-0" aria-hidden />
             {formatClock(remainingSec)}
           </div>
           <Button

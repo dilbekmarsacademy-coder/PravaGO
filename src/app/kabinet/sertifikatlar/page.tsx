@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeftIcon, AwardIcon } from "lucide-react";
 import { EXAM_TYPE_LABEL, formatCertDate, formatPercent, listCertificates, type Certificate } from "@/lib/api/final-exam";
 import { AppHeader } from "@/components/shared/AppHeader";
-import { Button, buttonClasses } from "@/components/shared/Button";
+import { buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
 import { LoadErrorCard, toLoadError, type LoadError } from "@/components/shared/LoadErrorCard";
 
