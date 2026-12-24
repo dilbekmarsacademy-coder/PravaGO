@@ -89,16 +89,16 @@ model Question {
 }
 
 model Option {
-  id         String   @id @default(uuid())
-  questionId String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  id           String    @id @default(uuid())
+  questionId   String
+  question     Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
   /// Manbadagi tartib (F1, F2, ...) — 1 dan.
-  order      Int      @default(0)
-  text       String // o'zbek kirill
-  textLatn   String?
-  textRu     String?
-  isCorrect  Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  order        Int       @default(0)
+  text         String // o'zbek kirill
+  textLatn     String?
+  textRu       String?
+  isCorrect    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
   /// Yumshoq o'chirish (arxiv): o'quvchiga va admin ro'yxatlariga chiqmaydi — PrismaService'dagi
   /// markaziy filtr (src/prisma/active-options.extension.ts). Id saqlanadi: eski urinishlardagi
   /// optionOrder/selectedOptionId va audit tarixi buzilmaydi. Arxivda `order` manfiy (UNIQUE bo'shaydi).
@@ -154,68 +154,68 @@ model KeywordReview {
 /// Bitta foydalanuvchi — bir nechta qurilma sessiyasi (Session).
 /// Ustun nomlari telefon OTP (Eskiz) branch'i bilan bir xil.
 model User {
-  id                     String                @id @default(uuid())
+  id                     String                 @id @default(uuid())
   /// +998XXXXXXXXX (normallashtirilgan). Faqat admin API'da qaytariladi.
-  phone                  String?               @unique
+  phone                  String?                @unique
   firstName              String?
   lastName               String?
   age                    Int?
   /// "first-time" | "failed-before" | "license-revoked"
   examStatus             String?
   /// Telefon SMS-kod bilan tasdiqlangan vaqt (OTP branch'i to'ldiradi).
-  phoneVerifiedAt        DateTime?             @db.Timestamptz(3)
+  phoneVerifiedAt        DateTime?              @db.Timestamptz(3)
   /// "uz-latn" | "uz-cyrl" | "ru"
-  preferredLanguage      String?               @db.VarChar(10)
-  registeredAt           DateTime?             @db.Timestamptz(3)
-  lastActiveAt           DateTime?             @db.Timestamptz(3)
+  preferredLanguage      String?                @db.VarChar(10)
+  registeredAt           DateTime?              @db.Timestamptz(3)
+  lastActiveAt           DateTime?              @db.Timestamptz(3)
   /// To'lovlar jadvalidan hisoblanadi (PaymentsService.syncUserPaymentStatus).
-  paymentStatus          UserPaymentStatus     @default(NONE)
-  accessGrantedAt        DateTime?             @db.Timestamptz(3)
+  paymentStatus          UserPaymentStatus      @default(NONE)
+  accessGrantedAt        DateTime?              @db.Timestamptz(3)
   /// SELF — o'zi ro'yxatdan o'tgan; CENTER — o'quv markaz o'quvchisi (admin yaratadi, login + parol).
-  type                   UserType              @default(SELF)
+  type                   UserType               @default(SELF)
   /// Faqat CENTER: kirish logini (kichik harf, unique) va parol xeshi (argon2id).
-  login                  String?               @unique @db.VarChar(40)
+  login                  String?                @unique @db.VarChar(40)
   passwordHash           String?
   /// Admin bergan vaqtinchalik parol bilan: kirgach darhol yangi parol qo'yishi shart
   /// (ungacha backend faqat parol almashtirish va chiqishga ruxsat beradi).
-  passwordMustChange     Boolean               @default(false)
+  passwordMustChange     Boolean                @default(false)
   /// Faolsiz akkaunt kira olmaydi, eski sessiyalari ham 401 oladi.
-  isActive               Boolean               @default(true)
+  isActive               Boolean                @default(true)
   /// Faqat CENTER: kursga to'liq kirish (to'lov qilgan bilan teng). Admin o'chirib-yoqadi.
-  centerAccess           Boolean               @default(true)
+  centerAccess           Boolean                @default(true)
   /// Admin yoqadi (alohida o'quvchiga): barcha kun va mavzular ochiq, test videoni
   /// ko'rmasdan va kalit so'zlar bilan tanishmasdan yechiladi. Standart — o'chiq.
-  unlockAll              Boolean               @default(false)
+  unlockAll              Boolean                @default(false)
   /// Admin yoqadi (alohida o'quvchiga): barcha kunlardagi videodarslar ochiq (tarifda
   /// video bo'lmasa ham, mavzu tartibini kutmasdan). Test sharti (video → kalit so'zlar → test) o'zgarmaydi.
-  videosUnlocked         Boolean               @default(false)
+  videosUnlocked         Boolean                @default(false)
   createdByAdminId       String?
-  lastLoginAt            DateTime?             @db.Timestamptz(3)
+  lastLoginAt            DateTime?              @db.Timestamptz(3)
   /// Faqat CENTER: yagona faol sessiya (Session.id). Boshqa sessiyalar 401 SESSION_REPLACED oladi.
-  activeSessionId        String?               @db.VarChar(64)
+  activeSessionId        String?                @db.VarChar(64)
   /// Oxirgi kirgan qurilma, masalan "Android · Chrome".
-  lastDevice             String?               @db.VarChar(80)
+  lastDevice             String?                @db.VarChar(80)
   /// Haftalik (dushanba 22:00) natijalar yangilanishi bu akkauntga tegmaydi. Admin yoqadi.
   /// Bir martalik "initial-launch" yangilanishi buni hisobga olmaydi.
-  weeklyResetExempt      Boolean               @default(false)
+  weeklyResetExempt      Boolean                @default(false)
   /// Ro'yxatdan o'tishda oferta va maxfiylik siyosatiga rozilik vaqti va oferta versiyasi.
-  consentAt              DateTime?             @db.Timestamptz(3)
-  offerVersion           String?               @db.VarChar(20)
+  consentAt              DateTime?              @db.Timestamptz(3)
+  offerVersion           String?                @db.VarChar(20)
   /// Ro'yxatdan o'tgan IP (SMS tasdig'isiz ro'yxatdan o'tishga IP bo'yicha limit uchun).
-  registrationIp         String?               @db.VarChar(100)
+  registrationIp         String?                @db.VarChar(100)
   /// Kunlik mavzu oqimi majburiy: video → kalit so'zlar ("Tanishib chiqdim") → test.
   /// Yangi foydalanuvchilarda true; migratsiyadan oldingilarda false — ular navbatdagi
   /// haftalik yangilanishda (exempt bo'lmasa) true bo'ladi.
-  topicFlowGatingEnabled Boolean               @default(true)
+  topicFlowGatingEnabled Boolean                @default(true)
   /// Shu foydalanuvchining progressi alohida nollangan vaqt (admin "Progressni to'liq
   /// nolga tushirish" yoki "tester-reset") — ochiq sahifa jonli yangilanishi uchun.
-  progressResetAt        DateTime?             @db.Timestamptz(3)
+  progressResetAt        DateTime?              @db.Timestamptz(3)
   /// Admin saytni shu foydalanuvchi uchun yopgan: kirish (login) rad etiladi, mavjud
   /// sessiyalar har so'rovda 403 SITE_CLOSED oladi. Natijalar, to'lov va haftalik
   /// yangilanishga ta'sir qilmaydi.
-  siteAccessBlocked      Boolean               @default(false)
-  blockedAt              DateTime?             @db.Timestamptz(3)
-  blockReason            String?               @db.VarChar(300)
+  siteAccessBlocked      Boolean                @default(false)
+  blockedAt              DateTime?              @db.Timestamptz(3)
+  blockReason            String?                @db.VarChar(300)
   sessions               Session[]
   transferCodes          SessionTransferCode[]
   examAttempts           ExamAttempt[]
@@ -229,35 +229,36 @@ model User {
   randomTestAttempts     RandomTestAttempt[]
   finalExamAttempts      FinalExamAttempt[]
   certificates           Certificate[]
+  leaderboardCredits     LeaderboardCredit[]
   finalExamGrants        FinalExamAccessGrant[]
   finalExamCountResets   FinalExamCountReset[]
   /// Onlayn obuna: Subscription yozuvlaridan hisoblanadi (OrdersService.replaySubscriptions).
   /// Qo'lda tasdiqlangan to'lov (paymentStatus=PAID) bundan mustaqil — muddatsiz.
   subscriptionTariff     Tariff?
   /// Standart (muddatli) kirish tugashi.
-  subscriptionUntil      DateTime?             @db.Timestamptz(3)
+  subscriptionUntil      DateTime?              @db.Timestamptz(3)
   /// Premium/Mentor — muddatsiz kirish.
-  subscriptionUnlimited  Boolean               @default(false)
+  subscriptionUnlimited  Boolean                @default(false)
   orders                 Order[]
   subscriptions          Subscription[]
-  createdAt              DateTime              @default(now()) @db.Timestamptz(3)
+  createdAt              DateTime               @default(now()) @db.Timestamptz(3)
+  mockExamAttempts       MockExamAttempt[]
+  /// Shaxsiy referal kodi (tasodifiy; birinchi so'rovda yaratiladi).
+  referralCode           String?                @unique @db.VarChar(16)
+  /// Avatar — MediaAsset.id (kind "avatar", 256×256 WebP). Yo'q bo'lsa ism bosh harfi.
+  avatarAssetId          String?                @db.VarChar(36)
+  /// "Reytingda ko'rinmaslik" — Bilimlar jangi ro'yxatida chiqmaydi.
+  leaderboardHidden      Boolean                @default(false)
+  examReports            ExamReportedQuestion[]
+  referralsMade          Referral[]             @relation("ReferralsMade")
+  referredBy             Referral?              @relation("ReferredBy")
+  leaderboardStat        LeaderboardStat?
 
   @@index([registeredAt])
   @@index([lastActiveAt])
   @@index([type])
   @@index([registrationIp, registeredAt])
   @@index([siteAccessBlocked])
-  mockExamAttempts       MockExamAttempt[]
-  /// Shaxsiy referal kodi (tasodifiy; birinchi so'rovda yaratiladi).
-  referralCode           String?               @unique @db.VarChar(16)
-  /// Avatar — MediaAsset.id (kind "avatar", 256×256 WebP). Yo'q bo'lsa ism bosh harfi.
-  avatarAssetId          String?               @db.VarChar(36)
-  /// "Reytingda ko'rinmaslik" — Bilimlar jangi ro'yxatida chiqmaydi.
-  leaderboardHidden      Boolean               @default(false)
-  examReports            ExamReportedQuestion[]
-  referralsMade          Referral[]            @relation("ReferralsMade")
-  referredBy             Referral?             @relation("ReferredBy")
-  leaderboardStat        LeaderboardStat?
 }
 
 enum UserType {
@@ -401,6 +402,10 @@ model TopicTestAttempt {
   correct        Int
   total          Int
   percent        Int
+  /// Javob berilgan (mavzuga tegishli, takrorsiz) savollar soni. Eski yozuvlarda null.
+  answered       Int?
+  /// Server bo'yicha davomiylik: shu mavzudagi birinchi check-answer'dan natija yuborilguncha. Eski yozuvlarda null.
+  durationSec    Int?
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   /// Haftalik yangilanishda arxivlangan: foydalanuvchiga ko'rinmaydi, admin uchun saqlanadi.
   archivedAt     DateTime? @db.Timestamptz(3)
@@ -1153,24 +1158,24 @@ model Subscription {
 /// Bitta imtihon urinishi. Vaqt faqat serverda (startedAt, deadlineAt); sozlamalar
 /// (savol soni, vaqt, o'tish chegarasi) boshlanganda nusxalanadi — keyin o'zgarsa ham natija buzilmaydi.
 model MockExamAttempt {
-  id           String         @id @default(uuid())
-  userId       String
-  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// in_progress | finished | expired
-  status       String         @default("in_progress") @db.VarChar(20)
-  startedAt    DateTime       @default(now()) @db.Timestamptz(3)
-  deadlineAt   DateTime       @db.Timestamptz(3)
-  finishedAt   DateTime?      @db.Timestamptz(3)
-  total        Int
+  status      String         @default("in_progress") @db.VarChar(20)
+  startedAt   DateTime       @default(now()) @db.Timestamptz(3)
+  deadlineAt  DateTime       @db.Timestamptz(3)
+  finishedAt  DateTime?      @db.Timestamptz(3)
+  total       Int
   /// Boshlanganda belgilangan vaqt (daqiqa) va o'tish uchun kerakli to'g'ri javoblar.
-  minutes      Int
-  passCorrect  Int
+  minutes     Int
+  passCorrect Int
   /// Obunasiz (bepul) urinish edi.
-  free         Boolean        @default(false)
-  answered     Int            @default(0)
-  correct      Int            @default(0)
-  passed       Boolean?
-  items        MockExamItem[]
+  free        Boolean        @default(false)
+  answered    Int            @default(0)
+  correct     Int            @default(0)
+  passed      Boolean?
+  items       MockExamItem[]
 
   @@index([userId, startedAt])
   @@index([status, deadlineAt])
@@ -1246,6 +1251,26 @@ model Referral {
 
 /// Bilimlar jangi uchun yig'ma jadval: yakunlangan imtihonlardan qayta hisoblanadi
 /// (MockExamService). Haftalik reset tegmaydi.
+/// Bilimlar jangi hisobiga kirgan bitta test. Haftalik reset va arxiv bu jadvalga TEGMAYDI —
+/// manba urinish arxivlansa yoki o'chirilsa ham reyting kamaymaydi.
+/// Bitta test kuniga (Toshkent) bir marta: bilet/mavzu — refId = mavzu; sinov imtihoni va random
+/// test har safar yangi savollar to'plami, refId = urinish.
+model LeaderboardCredit {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// mock | random | topic | ticket
+  kind      String   @db.VarChar(10)
+  refId     String   @db.VarChar(64)
+  day       DateTime @db.Date
+  correct   Int
+  timeSec   Int
+  sourceId  String   @db.VarChar(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([userId, kind, refId, day])
+}
+
 model LeaderboardStat {
   userId    String   @id
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1259,8 +1284,8 @@ model LeaderboardStat {
 
 /// Telegram webhook: qayta ishlangan update_id — takror kelgan update ikki marta bajarilmaydi.
 model TelegramUpdate {
-  updateId    BigInt   @id
-  receivedAt  DateTime @default(now()) @db.Timestamptz(3)
+  updateId   BigInt   @id
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([receivedAt])
 }
@@ -1268,39 +1293,39 @@ model TelegramUpdate {
 /// Bot bilan shaxsiy suhbat holati (serverless'da xotirada emas, bazada).
 model TelegramChat {
   /// Shaxsiy chat id (= Telegram foydalanuvchi id).
-  chatId      BigInt    @id
+  chatId       BigInt   @id
   /// "uz-latn" | "uz-cyrl" | "ru"; null — til hali tanlanmagan.
-  language    String?   @db.VarChar(10)
+  language     String?  @db.VarChar(10)
   /// register | reset
-  flow        String?   @db.VarChar(20)
+  flow         String?  @db.VarChar(20)
   /// lang | membership | phone | first_name | last_name | exam_status | consent | done
-  step        String    @default("lang") @db.VarChar(20)
+  step         String   @default("lang") @db.VarChar(20)
   /// Oqim ma'lumoti: ism, familiya, imtihon holati, tasdiqlangan telefon, referal kodi.
-  data        Json      @default("{}")
+  data         Json     @default("{}")
   /// Foydalanuvchi bo'yicha so'rov cheklovi (daqiqalik oyna).
   rateWindowAt DateTime @default(now()) @db.Timestamptz(3)
-  rateCount   Int       @default(0)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  rateCount    Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 }
 
 /// Saytda parol o'rnatish uchun bir martalik havola (10 daqiqa). Bazada faqat SHA-256 xeshi.
 /// Faqat parol saqlanganda ishlatilgan hisoblanadi (havolani oldindan ko'rish uni sarflamaydi).
 model TelegramLinkToken {
-  id         String    @id @default(uuid())
-  tokenHash  String    @unique @db.VarChar(64)
+  id        String    @id @default(uuid())
+  tokenHash String    @unique @db.VarChar(64)
   /// register | reset
-  purpose    String    @db.VarChar(20)
+  purpose   String    @db.VarChar(20)
   /// reset uchun — mavjud foydalanuvchi; register uchun — parol saqlangach yaratilgan foydalanuvchi.
-  userId     String?
+  userId    String?
   /// +998XXXXXXXXX — Telegram kontakt orqali tasdiqlangan.
-  phone      String    @db.VarChar(16)
-  chatId     BigInt
+  phone     String    @db.VarChar(16)
+  chatId    BigInt
   /// register: ism, familiya, imtihon holati, til, rozilik vaqti, referal kodi.
-  data       Json      @default("{}")
-  expiresAt  DateTime  @db.Timestamptz(3)
-  usedAt     DateTime? @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  data      Json      @default("{}")
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([chatId, createdAt])
   @@index([expiresAt])
@@ -1330,15 +1355,15 @@ model FinalExamAccessGrant {
 /// Admin "Urinishlarni yangilash": shu vaqtdan oldin boshlangan urinishlar yangi hisobga kirmaydi.
 /// Urinishlar o'chirilmaydi va archivedAt'ga tegilmaydi — haftalik arxiv ularni avvalgidek bir marta oladi.
 model FinalExamCountReset {
-  id          String        @id @default(uuid())
-  userId      String
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type        FinalExamType
-  resetAt     DateTime      @default(now()) @db.Timestamptz(3)
-  adminId     String?
+  id           String        @id @default(uuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         FinalExamType
+  resetAt      DateTime      @default(now()) @db.Timestamptz(3)
+  adminId      String?
   /// Yangilashdan oldin hisobdagi urinishlar soni (audit va tarix uchun).
-  previousUsed Int          @default(0)
-  requestId   String?       @db.VarChar(64)
+  previousUsed Int           @default(0)
+  requestId    String?       @db.VarChar(64)
 
   @@unique([requestId, type])
   @@index([userId, type, resetAt])

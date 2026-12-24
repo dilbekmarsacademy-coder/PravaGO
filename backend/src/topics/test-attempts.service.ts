@@ -2,8 +2,12 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { STUDENT_QUESTION_WHERE } from "../common/question-content";
 import { PASS_PERCENT } from "../common/rules";
+import { recomputeLeaderboard } from "../community/leaderboard";
 import { PrismaService } from "../prisma/prisma.service";
 import type { AttemptAnswerDto, TestAttemptDto } from "./dto/test-attempt.dto";
+
+/** Mavzu testi davomiyligini qidirishda shundan eski check-answer olinmaydi. */
+export const TOPIC_ATTEMPT_LOOKBACK_MS = 3 * 60 * 60 * 1000;
 
 @Injectable()
 export class TestAttemptsService {
@@ -32,9 +36,26 @@ export class TestAttemptsService {
     }
     const total = topic.questions.length;
     const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
-    const row = await this.prisma.topicTestAttempt.create({
-      data: { userId, topicId: topic.id, correct, total, percent },
+    // Davomiylik — faqat server vaqti: shu mavzu savollariga birinchi check-answer (oldingi urinishdan
+    // keyin, ko'pi bilan 3 soat oldin) dan hozirgacha. Klient yuborgan vaqtga ishonilmaydi.
+    const now = new Date();
+    const previous = await this.prisma.topicTestAttempt.findFirst({
+      where: { userId, topicId: topic.id },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
     });
+    const from = new Date(Math.max(now.getTime() - TOPIC_ATTEMPT_LOOKBACK_MS, previous?.createdAt.getTime() ?? 0));
+    const first = await this.prisma.answerLog.findFirst({
+      where: { userId, questionId: { in: [...seen] }, createdAt: { gt: from, lte: now } },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    });
+    const durationSec = first ? Math.max(0, Math.floor((now.getTime() - first.createdAt.getTime()) / 1000)) : 0;
+    const row = await this.prisma.topicTestAttempt.create({
+      data: { userId, topicId: topic.id, correct, total, percent, answered: seen.size, durationSec, createdAt: now },
+    });
+    // Bilimlar jangi (bilet/mavzu testi kuniga bir marta).
+    await recomputeLeaderboard(this.prisma, [userId]);
     return { topicSlug: slug, correct, total, percent, createdAt: row.createdAt };
   }
 

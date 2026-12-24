@@ -46,6 +46,8 @@ interface QuestionEditorProps {
   /** Dublikat ogohlantiruvi kabi qo'shimcha blok (savol matni ostida). */
   textFooter?: (draft: QuestionDraft) => ReactNode;
   saveLabel?: string;
+  /** Yaratishda ochiladigan yozuv (masalan, imtihon savolining haqiqiy yozuvi). Sukut — kirill. */
+  initialScript?: Script | "ru";
 }
 
 function convert(value: string, to: Script): string {
@@ -55,10 +57,10 @@ function convert(value: string, to: Script): string {
 /** "Kalit so'zlar" bo'limining tartib raqami (yaratish rejimidagi qadamlar). */
 const KEYWORDS_STEP = 3;
 
-export default function QuestionEditor({ initial, mode, onSave, onTranslate, aiConfigured, actions, textFooter, saveLabel }: QuestionEditorProps) {
+export default function QuestionEditor({ initial, mode, onSave, onTranslate, aiConfigured, actions, textFooter, saveLabel, initialScript }: QuestionEditorProps) {
   const [draft, setDraft] = useState<QuestionDraft>(initial);
-  const [lang, setLang] = useState<KwLang>("cyrl");
-  const [primary, setPrimary] = useState<Script>("cyrl");
+  const [lang, setLang] = useState<KwLang>(initialScript === "latn" ? "uz" : initialScript === "ru" ? "ru" : "cyrl");
+  const [primary, setPrimary] = useState<Script>(initialScript === "latn" ? "latn" : "cyrl");
   // Yangi savolda: bitta yozuvda yoziladi, ikkinchisi avtomatik transliteratsiya.
   const [autoTranslit, setAutoTranslit] = useState(mode === "create");
   const [step, setStep] = useState(0);

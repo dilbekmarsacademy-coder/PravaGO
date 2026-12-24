@@ -5,6 +5,7 @@ import { toLocalizedText, type LocalizedTextDto } from "../common/localized-text
 import { OPTION_ORDER, STUDENT_QUESTION_WHERE, approvedExplanation, optionText, questionText, toKeywordsDto, type QuestionKeywordsDto } from "../common/question-content";
 import { parseCourseSlug } from "../common/rules";
 import { userSearch } from "../payments/payments.service";
+import { recomputeLeaderboard } from "../community/leaderboard";
 import { PrismaService } from "../prisma/prisma.service";
 import { WeeklyResetService } from "../weekly-reset/weekly-reset.service";
 import { initialOrder, isOrderLocked } from "../common/option-order";
@@ -132,10 +133,13 @@ export class RandomTestsService {
    * chaqiriladi — fon vazifasi yo'q.
    */
   async expireOverdue(userId?: string): Promise<void> {
-    await this.prisma.$executeRaw`
+    const expired = await this.prisma.$queryRaw<{ userId: string }[]>`
       UPDATE "RandomTestAttempt"
       SET "status" = 'expired', "finishedAt" = "deadlineAt"
-      WHERE "status" = 'in_progress' AND "deadlineAt" < now() ${userId ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty}`;
+      WHERE "status" = 'in_progress' AND "deadlineAt" < now() ${userId ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty}
+      RETURNING "userId"`;
+    // Bilimlar jangi yig'masi (haftalik reset tegmaydi).
+    await recomputeLeaderboard(this.prisma, expired.map((r) => r.userId));
   }
 
   /** Testda qatnashadigan savollar: 1–7-kun mavzulari (kurs), o'quvchiga ko'rinadiganlari. */
@@ -322,6 +326,7 @@ export class RandomTestsService {
       if (fresh.status === "expired") throw conflict("RANDOM_TEST_TIME_UP", "Vaqt tugadi");
       throw conflict("RANDOM_TEST_ALREADY_ANSWERED", "Bu savolga javob berilgan");
     }
+    if (state.status !== "in_progress") await recomputeLeaderboard(this.prisma, [userId]);
     // Statistika (eng ko'p xato qilinadigan savollar) — javobni sekinlatmaydi.
     this.prisma.answerLog.create({ data: { userId, questionId: row.questionId, correct: option.isCorrect } }).catch(() => undefined);
     return { review: review(row.question, optionId), state: this.state(state) };
@@ -333,6 +338,7 @@ export class RandomTestsService {
     const attempt = await this.load(userId, id);
     if (attempt.status === "in_progress") {
       await this.prisma.randomTestAttempt.updateMany({ where: { id, status: "in_progress" }, data: { status: "finished", finishedAt: new Date() } });
+      await recomputeLeaderboard(this.prisma, [userId]);
     }
     return this.state(await this.load(userId, id));
   }

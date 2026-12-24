@@ -11,6 +11,7 @@ import DuplicateWarning from "@/components/admin/DuplicateWarning";
 import QuestionEditor from "@/components/admin/question/QuestionEditor";
 import { emptyDraft, type QuestionDraft } from "@/components/admin/question/draft";
 import { cyrillicToLatin, latinToCyrillic } from "@/lib/i18n/translit";
+import { detectUzScript } from "@/lib/i18n/detect-script";
 import { PageHeader } from "@/components/admin/ui";
 
 interface ReportDraft {
@@ -20,19 +21,30 @@ interface ReportDraft {
   correctIndex: number | null;
 }
 
-/** Yuborilgan savol tilidagi matn; o'zbekcha bo'lsa ikkinchi yozuv transliteratsiya bilan. */
-function texts(language: string, value: string) {
-  if (language === "ru") return { cyrl: "", latn: "", ru: value };
-  if (language === "uz-cyrl") return { cyrl: value, latn: cyrillicToLatin(value), ru: "" };
+type ReportScript = "cyrl" | "latn" | "ru";
+
+/**
+ * Savolning haqiqiy yozuvi: ruscha — "ru"; o'zbekcha — matn va variantlardagi harflarga qarab
+ * (foydalanuvchi tanlagan til boshqa bo'lishi mumkin), aniqlab bo'lmasa — tanlangan til.
+ */
+function reportScript(r: ReportDraft): ReportScript {
+  if (r.language === "ru") return "ru";
+  return detectUzScript(r.text, ...r.options) ?? (r.language === "uz-cyrl" ? "cyrl" : "latn");
+}
+
+/** Yuborilgan savol matni o'z yozuvida; o'zbekcha bo'lsa ikkinchi yozuv transliteratsiya bilan. */
+function texts(script: ReportScript, value: string) {
+  if (script === "ru") return { cyrl: "", latn: "", ru: value };
+  if (script === "cyrl") return { cyrl: value, latn: cyrillicToLatin(value), ru: "" };
   return { latn: value, cyrl: latinToCyrillic(value), ru: "" };
 }
 
-function draftFromReport(r: ReportDraft): QuestionDraft {
+function draftFromReport(r: ReportDraft, script: ReportScript): QuestionDraft {
   const base = emptyDraft();
   return {
     ...base,
-    text: texts(r.language, r.text),
-    options: r.options.map((o) => ({ text: texts(r.language, o) })),
+    text: texts(script, r.text),
+    options: r.options.map((o) => ({ text: texts(script, o) })),
     correctIndex: r.correctIndex,
   };
 }
@@ -44,13 +56,18 @@ export default function AdminNewQuestionPage({ params }: { params: Promise<{ id:
   // "Imtihonda tushgan savol"dan ochilgan bo'lsa (?report=<id>) — qoralama shundan to'ldiriladi.
   const [reportId, setReportId] = useState<string | null>(null);
   const [initial, setInitial] = useState<QuestionDraft | null>(null);
+  const [script, setScript] = useState<ReportScript | undefined>(undefined);
 
   useEffect(() => {
     getAiConfigured().then(setAi);
     const rid = new URLSearchParams(window.location.search).get("report");
     const draft = rid
       ? adminFetch<ReportDraft>(`exam-reports/${rid}`)
-          .then(draftFromReport)
+          .then((r) => {
+            const sc = reportScript(r);
+            setScript(sc);
+            return draftFromReport(r, sc);
+          })
           .catch(() => {
             showToast({ message: "Yuborilgan savol topilmadi — bo'sh shakl ochildi", tone: "danger" });
             return emptyDraft();
@@ -78,6 +95,7 @@ export default function AdminNewQuestionPage({ params }: { params: Promise<{ id:
       <QuestionEditor
         mode="create"
         initial={initial}
+        initialScript={script}
         aiConfigured={ai}
         onTranslate={translateDraft}
         textFooter={(d) => <DuplicateWarning text={d.text.latn || d.text.cyrl} />}
