@@ -1254,3 +1254,52 @@ model LeaderboardStat {
 
   @@index([tests(sort: Desc), correct(sort: Desc), timeSec])
 }
+
+/// Telegram webhook: qayta ishlangan update_id — takror kelgan update ikki marta bajarilmaydi.
+model TelegramUpdate {
+  updateId    BigInt   @id
+  receivedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([receivedAt])
+}
+
+/// Bot bilan shaxsiy suhbat holati (serverless'da xotirada emas, bazada).
+model TelegramChat {
+  /// Shaxsiy chat id (= Telegram foydalanuvchi id).
+  chatId      BigInt    @id
+  /// "uz-latn" | "uz-cyrl" | "ru"; null — til hali tanlanmagan.
+  language    String?   @db.VarChar(10)
+  /// register | reset
+  flow        String?   @db.VarChar(20)
+  /// lang | membership | phone | first_name | last_name | exam_status | consent | done
+  step        String    @default("lang") @db.VarChar(20)
+  /// Oqim ma'lumoti: ism, familiya, imtihon holati, tasdiqlangan telefon, referal kodi.
+  data        Json      @default("{}")
+  /// Foydalanuvchi bo'yicha so'rov cheklovi (daqiqalik oyna).
+  rateWindowAt DateTime @default(now()) @db.Timestamptz(3)
+  rateCount   Int       @default(0)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+/// Saytda parol o'rnatish uchun bir martalik havola (10 daqiqa). Bazada faqat SHA-256 xeshi.
+/// Faqat parol saqlanganda ishlatilgan hisoblanadi (havolani oldindan ko'rish uni sarflamaydi).
+model TelegramLinkToken {
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique @db.VarChar(64)
+  /// register | reset
+  purpose    String    @db.VarChar(20)
+  /// reset uchun — mavjud foydalanuvchi; register uchun — parol saqlangach yaratilgan foydalanuvchi.
+  userId     String?
+  /// +998XXXXXXXXX — Telegram kontakt orqali tasdiqlangan.
+  phone      String    @db.VarChar(16)
+  chatId     BigInt
+  /// register: ism, familiya, imtihon holati, til, rozilik vaqti, referal kodi.
+  data       Json      @default("{}")
+  expiresAt  DateTime  @db.Timestamptz(3)
+  usedAt     DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([chatId, createdAt])
+  @@index([expiresAt])
+}

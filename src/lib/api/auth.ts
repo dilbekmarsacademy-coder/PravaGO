@@ -110,3 +110,20 @@ export async function signOut(): Promise<void> {
   clearSessionToken();
   resetSavedStore();
 }
+
+// ---- Telegram bot havolasi (parol o'rnatish) ----
+
+export type TelegramLinkInfo = { purpose: "register" | "reset"; firstName: string | null; expiresAt: string };
+
+/** Havolani tekshiradi — SARFLAMAYDI. Eskirgan/ishlatilgan — ApiError(410, LINK_INVALID). */
+export async function inspectTelegramLink(token: string): Promise<TelegramLinkInfo> {
+  const res = await fetch(`${API_BASE_URL}/auth/telegram-link/inspect`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), referrerPolicy: "no-referrer" });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new ApiError(res.status, typeof body.code === "string" ? body.code : undefined);
+  return body as unknown as TelegramLinkInfo;
+}
+
+/** Parolni saqlaydi (havola shu yerda sarflanadi) va yangi seansni qabul qiladi. */
+export async function completeTelegramLink(token: string, password: string, passwordConfirm: string): Promise<void> {
+  adopt(await post("/auth/telegram-link/complete", { token, password, passwordConfirm }));
+}

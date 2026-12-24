@@ -1,3 +1,4 @@
+import { tgLinkUzLatn } from "./tg-link";
 import { communityUzLatn } from "./community";
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
@@ -8,6 +9,7 @@ const num = (value: number) => formatNumber(value, "uz-latn");
 
 export const uzLatn: Dictionary = {
   community: communityUzLatn,
+  tgLink: tgLinkUzLatn,
   meta: {
     title: "PravaIshonch — Haydovchilik imtihoniga tayyorgarlik",
     description:

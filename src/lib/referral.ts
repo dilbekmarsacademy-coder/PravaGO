@@ -50,3 +50,8 @@ export function clearReferralCode(): void {
 export function referralLink(origin: string, code: string): string {
   return `${origin.replace(/\/$/, "")}/?ref=${encodeURIComponent(code)}`;
 }
+
+/** Bot orqali ro'yxatdan o'tish havolasi: referal kodi bo'lsa `?start=register-KOD` (bot uni saqlaydi). */
+export function botRegisterUrl(botRegisterUrl: string, code: string | null): string {
+  return code ? `${botRegisterUrl}-${code}` : botRegisterUrl;
+}

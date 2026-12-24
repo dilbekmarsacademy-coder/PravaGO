@@ -28,7 +28,9 @@
     "postinstall": "prisma generate",
     "lint": "eslint \"src/**/*.ts\"",
     "test:e2e": "vitest run",
-    "staging:copy-content": "ts-node scripts/staging-copy-content.ts"
+    "staging:copy-content": "ts-node scripts/staging-copy-content.ts",
+    "telegram:chat-ids": "ts-node scripts/telegram-chat-ids.ts",
+    "telegram:webhook": "ts-node scripts/telegram-webhook.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

@@ -1,3 +1,4 @@
+import { tgLinkRu } from "./tg-link";
 import { communityRu } from "./community";
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
@@ -27,6 +28,7 @@ function questionWord(count: number): string {
 
 export const ru: Dictionary = {
   community: communityRu,
+  tgLink: tgLinkRu,
   meta: {
     title: "PravaIshonch — Подготовка к экзамену на права",
     description:

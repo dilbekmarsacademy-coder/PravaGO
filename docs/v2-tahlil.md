@@ -468,3 +468,49 @@ Migratsiya `20261224100000_v2_reports_referral_leaderboard`, faqat qo'shuvchi: `
   `/media/<id>.webp` (avatar uchun kesh 5 daqiqa, o'chirish tez ta'sir qilsin). Almashtirishda eski fayl o'chadi. Admin
   foydalanuvchi sahifasidan o'chiradi (audit). 4 MB dan katta rasm brauzerda kichraytiriladi (Vercel so'rov limiti ~4.5 MB).
 - Menyu: "Hamjamiyat" guruhi (Imtihonda tushgan savol, Bilimlar jangi, Do'stlarni taklif qilish); "Tez orada" da faqat qoidalar.
+
+## 6-bosqich — Telegram bot (lokal, 2026-12-24)
+Migratsiya `20261224120000_telegram_bot` (faqat qo'shuvchi): `TelegramUpdate` (qayta ishlangan update_id), `TelegramChat`
+(suhbat holati bazada — serverless'da ham to'g'ri), `TelegramLinkToken` (bir martalik havola; faqat SHA-256 xeshi).
+Kod: `backend/src/telegram/`, sahifa `/parol-ornatish`.
+
+### Backend env (`pravatayyor-backend` / `-staging`)
+| Nomi | Izoh |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Secret. BotFather tokeni |
+| `TELEGRAM_WEBHOOK_SECRET` | Secret. 16–256 belgi `A-Za-z0-9_-`; webhook sarlavhasi bilan solishtiriladi |
+| `TELEGRAM_CHANNEL_ID` | Kanal chat ID (`-100…`) |
+| `TELEGRAM_GROUP_ID` | Guruh chat ID (`-100…`) |
+| `TELEGRAM_CHANNEL_INVITE_URL` | https://t.me/+lOb0V7gZkgpjMDdi |
+| `TELEGRAM_GROUP_INVITE_URL` | https://t.me/+94zkRUIu-X5kODBi |
+| `SITE_URL` | Frontend manzili (staging yoki production), parol havolasi shundan quriladi |
+
+Biror qiymat yo'q yoki formati noto'g'ri — bot o'chiq: `POST /telegram/webhook` 404, qolgan sayt ishlaydi.
+Frontend: `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED=true` — kirish oynasidagi "Telegram orqali" tugmalari (aks holda yashirin).
+
+### Chat ID'larni aniqlash
+Kanalga va guruhga bittadan xabar yozing, keyin: `cd backend && npm run -s telegram:chat-ids`
+(token yashirin kiritiladi, hech narsa saqlanmaydi; webhook o'rnatilgan bo'lsa ogohlantiradi va to'xtaydi).
+
+### Oqim va himoya
+- /start → til → kanal **va** guruh a'zoligi (`getChatMember`; xato bo'lsa "Birozdan keyin", o'tkazib yuborilmaydi) →
+  faqat "Raqamni yuborish" tugmasi (`contact.user_id = from.id`, +998) → register: ism, familiya, imtihon holati, oferta →
+  havola. reset: raqam bor bo'lsa havola, yo'q bo'lsa ro'yxatdan o'tish taklifi; bloklangan/sayti yopilgan — havola yo'q.
+- Havola: `SITE_URL/parol-ornatish#t=<token>` — token fragmentda (serverga, loglarga, Referer'ga tushmaydi), 10 daqiqa,
+  chatning yangi havolasi eskisini bekor qiladi. Sahifa ochilishi (`inspect`) sarflamaydi; faqat parol saqlanganda atomik
+  UPDATE bilan sarflanadi. Register — akkaunt shu paytda yaratiladi; reset — barcha eski seanslar yopiladi.
+- Bot parol so'ramaydi; parolga o'xshash xabar o'chiriladi va ogohlantiriladi. Webhook: maxfiy sarlavha, takror `update_id`
+  bajarilmaydi, foydalanuvchiga daqiqasiga 20 update. Referal: sayt tugmasi `?start=register-KOD`, kod suhbatda saqlanadi.
+
+### Webhookni staging'dan production'ga ko'chirish
+Bitta botda bitta webhook bo'ladi — staging va production bir vaqtda ishlay olmaydi.
+1. Staging sinovi: staging backend env'ga 7 ta qiymat, `SITE_URL` = staging frontend; deploy;
+   `npm run -s telegram:webhook -- set https://pravatayyor-backend-staging.vercel.app` (token va secret yashirin kiritiladi);
+   `npm run -s telegram:webhook -- info` — xatosiz.
+2. Production'ga o'tish: production backend env'ga 7 ta qiymat (`SITE_URL` = production sayt; webhook secret yangi bo'lgani
+   ma'qul), backend deploy (migratsiya `vercel-build` da qo'llanadi), so'ng
+   `npm run -s telegram:webhook -- set https://pravatayyor-backend.vercel.app`. Shu paytdan staging update olmaydi.
+3. Frontend production'da `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED=true`, redeploy.
+4. Staging'dan bot env'larini olib tashlash (yoki qoldirish — webhook yo'q bo'lsa zarari yo'q). Staging'da ochiq qolgan
+   havolalar staging saytiga olib boradi va 10 daqiqada eskiradi.
+5. Qaytarish: `telegram:webhook -- set <staging>` yoki `delete`. Kutilayotgan update'lar `set` da tashlanadi (`drop_pending_updates`).

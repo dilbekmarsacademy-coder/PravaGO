@@ -30,6 +30,7 @@ import { ApiError, type KickReason } from "@/lib/api/session";
 import { syncAccount } from "@/lib/registration-store";
 import { PASSWORD_HELP_ADMIN_URL, TELEGRAM_BOT_REGISTER_URL, TELEGRAM_BOT_RESET_URL } from "@/config/business";
 import { TELEGRAM_BOT_ENABLED } from "@/config/features";
+import { botRegisterUrl, readReferralCode } from "@/lib/referral";
 import type { ExamStatus } from "@/components/home/types";
 
 export type AuthMode = "login" | "register" | "forgot";
@@ -604,7 +605,7 @@ function RegisterForm({
 
       {TELEGRAM_BOT_ENABLED && (
         <a
-          href={TELEGRAM_BOT_REGISTER_URL}
+          href={botRegisterUrl(TELEGRAM_BOT_REGISTER_URL, readReferralCode())}
           target="_blank"
           rel="noopener noreferrer"
           data-testid="auth-bot-register"

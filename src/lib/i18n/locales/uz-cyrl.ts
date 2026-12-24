@@ -1,3 +1,4 @@
+import { tgLinkUzCyrl } from "./tg-link";
 import { communityUzCyrl } from "./community";
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
@@ -7,6 +8,7 @@ const num = (value: number) => formatNumber(value, "uz-cyrl");
 
 export const uzCyrl: Dictionary = {
   community: communityUzCyrl,
+  tgLink: tgLinkUzCyrl,
   meta: {
     title: "PravaIshonch — Ҳайдовчилик имтиҳонига тайёргарлик",
     description:

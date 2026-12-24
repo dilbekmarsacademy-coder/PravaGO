@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearReferralCode, normalizeReferralCode, readReferralCode, referralLink, saveReferralCode } from "./referral";
+import { botRegisterUrl, clearReferralCode, normalizeReferralCode, readReferralCode, referralLink, saveReferralCode } from "./referral";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -37,5 +37,12 @@ describe("referal kodi", () => {
 
   it("havola", () => {
     expect(referralLink("https://www.pravaishonch.uz/", "ABCD2345")).toBe("https://www.pravaishonch.uz/?ref=ABCD2345");
+  });
+});
+
+describe("botRegisterUrl", () => {
+  it("kod bo'lsa start parametriga qo'shiladi", () => {
+    expect(botRegisterUrl("https://t.me/bot?start=register", "ABCDEFGH")).toBe("https://t.me/bot?start=register-ABCDEFGH");
+    expect(botRegisterUrl("https://t.me/bot?start=register", null)).toBe("https://t.me/bot?start=register");
   });
 });
