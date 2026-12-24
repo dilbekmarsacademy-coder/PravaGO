@@ -25,11 +25,13 @@ const FIELDS: { key: keyof Settings; label: string; hint: string; min: number; m
 
 export default function AdminMockExamPage() {
   const [form, setForm] = useState<Record<keyof Settings, string> | null>(null);
+  const [available, setAvailable] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    adminFetch<Settings>("mock-exam/settings")
+    adminFetch<Settings & { available: number }>("mock-exam/settings")
+      .then((s) => (setAvailable(s.available), s))
       .then((s) => setForm({ questions: String(s.questions), minutes: String(s.minutes), passCorrect: String(s.passCorrect), freeAttempts: String(s.freeAttempts) }))
       .catch((err) => setError(err instanceof AdminApiError ? err.message : "Yuklab bo'lmadi"));
   }, []);
@@ -60,6 +62,19 @@ export default function AdminMockExamPage() {
       <PageHeader title="Imtihon topshirish" subtitle="Sinov imtihoni sozlamalari (kabinet → Imtihon topshirish)" />
       <Panel title="Sozlamalar">
         {!form && !error && <p className="text-sm text-muted-foreground">Yuklanmoqda…</p>}
+        {available !== null && (
+          <p className="mb-4 text-sm text-foreground" data-testid="admin-mock-exam-available">
+            Biletlardagi takrorsiz savollar: <b className="font-mono">{available}</b>
+            <span className="block text-xs text-muted-foreground">
+              Takror — matni, variantlari va rasmi bir xil savol (matni bir xil, rasmi boshqa — alohida). Savollar soni bundan oshsa, imtihon boshlanmaydi.
+            </span>
+          </p>
+        )}
+        {form && available !== null && Number(form.questions) > available && (
+          <p className="mb-4 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" role="alert">
+            Savollar soni ({form.questions}) takrorsiz savollardan ({available}) ko&apos;p — o&apos;quvchilar imtihonni boshlay olmaydi.
+          </p>
+        )}
         {form && (
           <form onSubmit={submit} className="grid max-w-xl gap-4 sm:grid-cols-2" data-testid="admin-mock-exam-form">
             {FIELDS.map((f) => (

@@ -7,6 +7,8 @@ import type { NextFunction, Request, Response } from "express";
 export class NoStoreMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     if (!req.originalUrl.startsWith("/media/")) res.setHeader("Cache-Control", "no-store");
+    // Sinov sayti — qidiruv tizimlariga yopiq.
+    if (process.env.STAGING === "true") res.setHeader("X-Robots-Tag", "noindex, nofollow");
     next();
   }
 }

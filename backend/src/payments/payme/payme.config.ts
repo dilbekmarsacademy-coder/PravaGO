@@ -1,7 +1,12 @@
 // Payme sozlamalari — env so'rov vaqtida o'qiladi. Kalitlar logga va javobga chiqmaydi.
 
+/** Sinov sayti (staging): to'lov doim o'chiq, javoblarda noindex. */
+export function isStaging(): boolean {
+  return process.env.STAGING === "true";
+}
+
 export function paymentsEnabled(): boolean {
-  return process.env.PAYMENTS_ENABLED === "true";
+  return !isStaging() && process.env.PAYMENTS_ENABLED === "true";
 }
 
 /**

@@ -659,7 +659,7 @@ export interface Dictionary {
       timeLeft: string; question: (n: number, total: number) => string; questionNo: (n: number) => string; answeredOf: (a: number, total: number) => string;
       prev: string; next: string; finish: string; finishing: string;
       finishTitle: string; finishUnanswered: (n: number) => string; finishAll: string; finishConfirm: string; backToExam: string;
-      blurred: string; saveError: string; timeUp: string;
+      blurred: string; saveError: string; timeUp: string; leaveTitle: string; leaveDesc: string; leaveConfirm: string;
       resultTitle: string; passed: string; failed: string;
       stats: { correct: string; wrong: string; unanswered: string; time: string };
       needCorrect: (pass: number, total: number) => string;

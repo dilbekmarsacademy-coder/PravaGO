@@ -1,7 +1,13 @@
 // Feature flag'lar (.env, build vaqtida o'rnatiladi). Faqat aniq "true" yoqadi.
 
-/** Onlayn to'lov (Payme, Click, keyinroq Uzum Bank) ulanganmi: "Sotib olish" tugmasi va to'lov logolari. */
-export const PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === "true";
+/**
+ * Sinov sayti (staging): tepada "SINOV SAYTI" yozuvi, qidiruv tizimlari uchun noindex,
+ * onlayn to'lov majburan o'chiq. Backend'da mos bayroq — STAGING=true.
+ */
+export const STAGING = process.env.NEXT_PUBLIC_STAGING === "true";
+
+/** Onlayn to'lov (Payme, Click, keyinroq Uzum Bank) ulanganmi: "Sotib olish" tugmasi va to'lov logolari. Sinov saytida doim o'chiq. */
+export const PAYMENTS_ENABLED = !STAGING && process.env.NEXT_PUBLIC_PAYMENTS_ENABLED === "true";
 
 
 /**

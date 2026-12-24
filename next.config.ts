@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
   // faqat asosiy domen (https://www.pravaishonch.uz) indekslanadi.
   async headers() {
     return [
+      // Sinov sayti — har qanday domenda qidiruvga yopiq.
+      ...(process.env.NEXT_PUBLIC_STAGING === "true" ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }] : []),
       {
         source: "/:path*",
         has: [{ type: "host", value: "(?<host>.+)\\.vercel\\.app" }],

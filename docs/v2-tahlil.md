@@ -256,6 +256,8 @@ Har bosqichda:
 - Eski yo'llar o'zgarmagan: `POST /auth/session`, `POST /auth/center/login`, `POST /me/register`, admin kirishi.
 
 ## Staging: foydalanuvchi bajaradigan amallar (faqat env nomlari)
+
+> **Eskirgan (2026-12-24):** frontend Git preview o'rniga alohida `pravatayyor-staging` loyihasi. Amaldagi tartib — pastdagi "Staging: yakuniy tartib" bo'limi.
 **Neon**
 1. Production loyihasida yangi branch, masalan `v2-staging`, **"Schema only"** rejimida (ma'lumotsiz).
    Muqobil — alohida Neon loyihasi (kvota va hisoblash to'liq ajraladi).
@@ -356,6 +358,8 @@ Har bosqichda:
 **Staging kontenti**: `backend/scripts/staging-copy-content.ts` (`npm run staging:copy-content`) — pastga qarang.
 
 ## Staging: birinchi deploy qadamlari (3-bosqichdan keyin; faqat nomlar va formatlar)
+
+> **Eskirgan (2026-12-24):** frontend Git preview o'rniga alohida `pravatayyor-staging` loyihasi. Amaldagi tartib — pastdagi "Staging: yakuniy tartib" bo'limi.
 1. **Neon**: staging bazasi — nomi aynan `staging` (skript boshqa nomda to'xtaydi). Schema only branch yoki alohida loyiha.
 2. **Vercel — yangi backend loyihasi** (Git'siz). Production muhitiga:
    - `DATABASE_URL` — `postgresql://<user>:<parol>@<host>-pooler.<region>.aws.neon.tech/staging?sslmode=require`
@@ -375,3 +379,68 @@ Har bosqichda:
    ixtiyoriy: `NEXT_PUBLIC_QA_GROUP_URL`, `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED`, `NEXT_PUBLIC_V2_UPCOMING_SECTIONS`.
 6. Eslatma: `backend/vercel.json` dagi cron'lar staging production deploy'ida ham ishlaydi (faqat staging bazasiga);
    `ANTHROPIC_API_KEY` bo'lmasa AI qismlari "sozlanmagan" holatda qoladi.
+
+## Staging: yakuniy tartib (2026-12-24)
+Ikki alohida Vercel loyihasi, ikkalasi ham Git'ga ulanmagan, faqat CLI bilan **Production** muhitiga chiqadi
+(staging loyihasining "Production"i — sinov sayti):
+- `pravatayyor-backend-staging` → `https://pravatayyor-backend-staging.vercel.app`
+- `pravatayyor-staging` (frontend) → `https://pravatayyor-staging.vercel.app`
+
+Asosiy loyihalar (`pravatayyor`, `pravatayyor-backend`) va hozirgi papkalardagi `.vercel` ulanishlari o'zgarmaydi.
+
+### Staging bayrog'i
+- Frontend `NEXT_PUBLIC_STAGING=true`: tepada "SINOV SAYTI" yozuvi; `robots.txt` — `Disallow: /`; sahifalarda
+  `noindex, nofollow` (meta va `X-Robots-Tag`); `NEXT_PUBLIC_PAYMENTS_ENABLED` qiymatidan qat'i nazar to'lov o'chiq.
+- Backend `STAGING=true`: `PAYMENTS_ENABLED=true` bo'lsa ham Payme/Click o'chiq; barcha javoblarda `X-Robots-Tag: noindex, nofollow`.
+
+### Env — backend (`pravatayyor-backend-staging`, Production)
+| Nomi | Format | Holat |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://<user>:<parol>@<host>-pooler.<region>.aws.neon.tech/staging?sslmode=require` | maxfiy, bor |
+| `DATABASE_URL_UNPOOLED` | xuddi shu, `-pooler` siz | maxfiy, bor |
+| `ADMIN_SESSION_SECRET` | 64 belgili hex; frontend staging bilan **bir xil** | maxfiy, bor |
+| `CRON_SECRET` | tasodifiy satr | maxfiy, bor |
+| `ADMIN_ACCESS_CODE_HASH` | argon2id xeshi, base64 (`npm run -s admin:hash-code`) | maxfiy, **yo'q** |
+| `ALLOWED_ORIGIN` | `https://pravatayyor-staging.vercel.app` (vergul bilan bir nechta) | bor — qiymatini tekshiring |
+| `PUBLIC_BASE_URL` | `https://pravatayyor-backend-staging.vercel.app` | bor |
+| `STAGING` | `true` | bor |
+| `PAYMENTS_ENABLED` | `false` | bor |
+| `PAYMENT_ENFORCED` | `true` | bor |
+| `ANTHROPIC_API_KEY` | AI import/tahlil sinovi kerak bo'lsa (alohida kalit, byudjet bilan) | maxfiy, ixtiyoriy |
+
+Qo'yilmaydi: `PAYME_*`, `CLICK_*`, `S3_*` (production bucket), `ESKIZ_*`, `WEEKLY_SCHEDULE_START`,
+`INITIAL_RESET_ON_DEPLOY`, `TESTER_RESET_ON_DEPLOY`, `RESET_CRON_SECRET`, `STORAGE_DRIVER` (Vercel'da standart `db`).
+
+### Env — frontend (`pravatayyor-staging`, Production)
+| Nomi | Format | Holat |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `https://pravatayyor-backend-staging.vercel.app` | bor |
+| `ADMIN_API_URL` | xuddi shu | bor |
+| `ADMIN_SESSION_SECRET` | backend staging bilan bir xil | maxfiy, bor |
+| `NEXT_PUBLIC_PAYMENTS_ENABLED` | `false` | bor |
+| `NEXT_PUBLIC_STAGING` | `true` | bor |
+| `NEXT_PUBLIC_QA_GROUP_URL` | `https://t.me/...` | bor |
+| `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED`, `NEXT_PUBLIC_V2_UPCOMING_SECTIONS` | `true`/yo'q | ixtiyoriy, yo'q |
+
+`ALLOWED_ORIGIN` frontend kodida ishlatilmaydi (loyihada bor — zarari yo'q).
+
+### Deploy tartibi (foydalanuvchi bajaradi)
+1. Alohida worktree: `git worktree add ~/dev/PravaGO-staging feature/v2` va `cd ~/dev/PravaGO-staging && npm ci && (cd backend && npm ci)`.
+2. Ulash (faqat shu worktree'da):
+   `cd ~/dev/PravaGO-staging/backend && vercel link --project pravatayyor-backend-staging --yes`
+   `cd ~/dev/PravaGO-staging && vercel link --project pravatayyor-staging --yes`
+   `vercel link` yaratgan `.env.local` fayllarini o'chiring (`rm .env.local backend/.env.local`).
+   Har deploy'dan oldin: `cat .vercel/project.json` — `projectName` staging ekanini tekshiring.
+3. Backend: `cd ~/dev/PravaGO-staging/backend && vercel deploy --prod` (build: migratsiya → nest build → seed, faqat staging bazasi).
+4. Kontent (lokal, `backend/` ichida): `STAGING_COPY_SOURCE_URL=<production, faqat o'qish> STAGING_COPY_TARGET_URL=<staging unpooled>
+   STAGING_COPY_IMAGE_BASE_URL=https://pravatayyor-backend.vercel.app npm run staging:copy-content` → sonlarni ko'ring → `-- --apply`.
+5. Frontend: `cd ~/dev/PravaGO-staging && vercel deploy --prod`.
+6. Tekshiruv: `curl -sI https://pravatayyor-staging.vercel.app | grep -i x-robots-tag` → `noindex, nofollow`;
+   sahifa tepasida "SINOV SAYTI"; `/kabinet/obuna` da to'lov tugmasi yo'q.
+7. Yangilash: worktree'da `git pull` (yoki `git merge feature/v2`), so'ng 3 va 5-qadamlar.
+
+### `ADMIN_ACCESS_CODE_HASH` ni lokal yasash (kod ekranda ko'rinmaydi, xesh buferga ko'chiriladi)
+```sh
+cd ~/dev/PravaGO-day1/backend && read -rs "KOD?Maxsus kod: " && echo && printf '%s' "$KOD" | npm run -s admin:hash-code | tr -d '\n' | pbcopy; unset KOD; echo "Xesh buferda"
+```
+So'ng: staging backend papkasida `vercel env add ADMIN_ACCESS_CODE_HASH production --sensitive` va buferdagini joylashtiring.

@@ -48,12 +48,14 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin", "cyrillic"],
 });
 
+import { STAGING } from "@/config/features";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: SITE_TITLE, template: `%s — ${BRAND_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: BRAND_NAME,
   keywords: SITE_KEYWORDS,
+  ...(STAGING ? { robots: { index: false, follow: false } } : {}),
   // Google qidiruv natijasidagi ikonka: kvadrat, 48 ning karralisi, o'zgarmas URL (public/).
   icons: {
     icon: [
@@ -104,6 +106,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Script id="locale-init" strategy="beforeInteractive">
           {LOCALE_INIT_SCRIPT}
         </Script>
+        {STAGING && (
+          <div role="note" className="sticky top-0 z-[60] bg-warning px-3 py-1 text-center font-mono text-xs font-bold tracking-[0.2em] text-background" data-testid="staging-banner">
+            SINOV SAYTI
+          </div>
+        )}
         <ResetWatcher />
         {children}
         <Toaster />

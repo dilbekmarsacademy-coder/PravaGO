@@ -177,12 +177,12 @@ export default function KabinetShell({ children }: { children: ReactNode }) {
     <KabinetContext.Provider value={value}>
       <div className="min-h-dvh bg-background" data-testid="kabinet-shell" data-tier={value.access.tier}>
         {/* Kompyuter: yon menyu */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-sidebar-border bg-sidebar lg:flex" data-testid="kabinet-sidebar">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-sidebar-border bg-sidebar lg:flex" data-testid="kabinet-sidebar" data-exam-hide>
           <SidebarBody pathname={pathname} access={value.access} name={`${value.firstName} ${value.lastName}`.trim()} onLogout={handleLogout} />
         </aside>
 
         {/* Telefon: yuqori panel */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden" data-exam-hide>
           <Link href="/kabinet" aria-label="PravaIshonch" className="flex items-center">
             <Logo className="h-7 w-auto" />
           </Link>
@@ -217,7 +217,7 @@ export default function KabinetShell({ children }: { children: ReactNode }) {
           </DialogPrimitive.Root>
         </header>
 
-        <div className="lg:pl-72">
+        <div className="lg:pl-72" data-exam-pad>
           <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</main>
         </div>
       </div>

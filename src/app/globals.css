@@ -441,3 +441,11 @@ html[data-locale="uz-cyrl"] .font-mono {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Imtihon rejimi (html[data-exam-mode]): yon menyu va telefon sarlavhasi yashirinadi. */
+html[data-exam-mode] [data-exam-hide] {
+  display: none !important;
+}
+html[data-exam-mode] [data-exam-pad] {
+  padding-left: 0 !important;
+}

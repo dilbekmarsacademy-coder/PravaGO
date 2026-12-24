@@ -669,6 +669,7 @@ export const uzLatn: Dictionary = {
       prev: "Oldingi", next: "Keyingi", finish: "Testni yakunlash", finishing: "Yakunlanmoqda…",
       finishTitle: "Testni yakunlaysizmi?", finishUnanswered: (n) => `${n} ta savolga javob berilmagan — ular xato hisoblanadi.`, finishAll: "Barcha savollarga javob berdingiz.", finishConfirm: "Ha, yakunlash", backToExam: "Imtihonga qaytish",
       blurred: "Imtihon sahifasiga qayting — savol vaqtincha yashirildi", saveError: "Javob saqlanmadi. Internetni tekshirib, qayta tanlang.", timeUp: "Vaqt tugadi — imtihon yakunlandi",
+      leaveTitle: "Imtihondan chiqasizmi?", leaveDesc: "Vaqt to'xtamaydi: imtihon davom etadi va vaqt tugasa avtomatik yakunlanadi.", leaveConfirm: "Ha, chiqish",
       resultTitle: "Imtihon natijasi", passed: "Imtihondan o'tdingiz", failed: "Imtihondan o'ta olmadingiz",
       stats: { correct: "To'g'ri", wrong: "Xato", unanswered: "Javobsiz", time: "Sarflangan vaqt" },
       needCorrect: (pass, total) => `O'tish uchun ${total} tadan ${pass} ta to'g'ri javob kerak`,
