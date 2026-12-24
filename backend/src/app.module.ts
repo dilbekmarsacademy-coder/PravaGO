@@ -23,6 +23,7 @@ import { CollectionsModule } from "./collections/collections.module";
 import { EventsModule } from "./events/events.module";
 import { RandomTestsModule } from "./random-tests/random-tests.module";
 import { MockExamModule } from "./mock-exam/mock-exam.module";
+import { CommunityModule } from "./community/community.module";
 import { FinalExamModule } from "./final-exam/final-exam.module";
 import { WeeklyResetModule } from "./weekly-reset/weekly-reset.module";
 
@@ -54,6 +55,7 @@ import { WeeklyResetModule } from "./weekly-reset/weekly-reset.module";
     CollectionsModule,
     RandomTestsModule,
     MockExamModule,
+    CommunityModule,
     FinalExamModule,
     WeeklyResetModule,
     EventsModule,

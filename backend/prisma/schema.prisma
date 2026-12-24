@@ -246,6 +246,16 @@ model User {
   @@index([registrationIp, registeredAt])
   @@index([siteAccessBlocked])
   mockExamAttempts       MockExamAttempt[]
+  /// Shaxsiy referal kodi (tasodifiy; birinchi so'rovda yaratiladi).
+  referralCode           String?               @unique @db.VarChar(16)
+  /// Avatar — MediaAsset.id (kind "avatar", 256×256 WebP). Yo'q bo'lsa ism bosh harfi.
+  avatarAssetId          String?               @db.VarChar(36)
+  /// "Reytingda ko'rinmaslik" — Bilimlar jangi ro'yxatida chiqmaydi.
+  leaderboardHidden      Boolean               @default(false)
+  examReports            ExamReportedQuestion[]
+  referralsMade          Referral[]            @relation("ReferralsMade")
+  referredBy             Referral?             @relation("ReferredBy")
+  leaderboardStat        LeaderboardStat?
 }
 
 enum UserType {
@@ -1182,4 +1192,65 @@ model MockExamItem {
 
   @@unique([attemptId, position])
   @@index([questionId])
+}
+
+/// "Imtihonda tushgan savol" — foydalanuvchi yuboradi, admin ko'rib chiqadi. Hech qachon
+/// avtomatik chiqarilmaydi: admin tahrirlagichda qoralama sifatida ochib, o'zi saqlaydi.
+model ExamReportedQuestion {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "uz-latn" | "uz-cyrl" | "ru"
+  language     String    @db.VarChar(10)
+  /// A | B | C | D | BE | CE | DE (src/common/exam-categories.ts)
+  category     String    @db.VarChar(4)
+  examDate     DateTime  @db.Date
+  text         String    @db.VarChar(2000)
+  /// string[] — 2..6 ta variant.
+  options      Json
+  /// null — "To'g'ri javobni bilmayman".
+  correctIndex Int?
+  comment      String?   @db.VarChar(1000)
+  /// sent | reviewing | added | rejected
+  status       String    @default("sent") @db.VarChar(20)
+  /// Admin izohi (rad etish sababi) — foydalanuvchiga ko'rinadi.
+  adminNote    String?   @db.VarChar(500)
+  /// Admin qo'shgan savol (Question.id).
+  questionId   String?
+  reviewedById String?
+  reviewedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Referal: kim kimni taklif qilgan. Ro'yxatdan o'tishda bir marta yoziladi, o'zgarmaydi.
+/// Bonus maydonlari hozircha ishlatilmaydi (kelajakda bonus qo'shish uchun).
+model Referral {
+  id             String    @id @default(uuid())
+  referrerId     String
+  referrer       User      @relation("ReferralsMade", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredUserId String    @unique
+  referredUser   User      @relation("ReferredBy", fields: [referredUserId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  bonusStatus    String?   @db.VarChar(20)
+  bonusAmount    Int?
+  bonusGrantedAt DateTime? @db.Timestamptz(3)
+
+  @@index([referrerId, createdAt])
+}
+
+/// Bilimlar jangi uchun yig'ma jadval: yakunlangan imtihonlardan qayta hisoblanadi
+/// (MockExamService). Haftalik reset tegmaydi.
+model LeaderboardStat {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tests     Int      @default(0)
+  correct   Int      @default(0)
+  timeSec   Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([tests(sort: Desc), correct(sort: Desc), timeSec])
 }

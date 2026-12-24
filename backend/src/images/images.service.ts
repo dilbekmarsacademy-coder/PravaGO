@@ -210,8 +210,8 @@ export class ImagesService {
   }
 
   /** Sayt uchun — faqat tasdiqlangan (public) rasmlar. */
-  async publicAsset(id: string): Promise<{ data: Buffer; mime: string } | null> {
-    const asset = await this.prisma.mediaAsset.findFirst({ where: { id, public: true }, select: { data: true, mime: true } });
-    return asset ? { data: Buffer.from(asset.data), mime: asset.mime } : null;
+  async publicAsset(id: string): Promise<{ data: Buffer; mime: string; kind: string } | null> {
+    const asset = await this.prisma.mediaAsset.findFirst({ where: { id, public: true }, select: { data: true, mime: true, kind: true } });
+    return asset ? { data: Buffer.from(asset.data), mime: asset.mime, kind: asset.kind } : null;
   }
 }

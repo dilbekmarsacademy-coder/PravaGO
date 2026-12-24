@@ -46,6 +46,12 @@ export class PasswordRegisterDto {
   @IsOptional()
   @IsIn(LOCALES)
   preferredLanguage?: (typeof LOCALES)[number];
+
+  /** Taklif qilgan foydalanuvchining referal kodi (?ref=...). Noto'g'ri bo'lsa jim e'tiborsiz. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  ref?: string;
 }
 
 /** Telefon + parol bilan kirish (oddiy foydalanuvchi va markaz o'quvchisi). */

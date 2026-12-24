@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from "@prisma/client";
 import { computeCourseAccess } from "../access/access.service";
 import { AuditService } from "../admin/audit.service";
+import { recomputeLeaderboard } from "../community/leaderboard";
 import type { AdminUser } from "../admin/admin-request";
 import type { LocalizedTextDto } from "../common/localized-text";
 import { initialOrder, isOrderLocked, shuffle } from "../common/option-order";
@@ -118,12 +119,15 @@ export class MockExamService {
    * hisoblanadi. Fon vazifasi yo'q — har o'qishda chaqiriladi (bitta UPDATE).
    */
   async expireOverdue(userId?: string): Promise<void> {
-    await this.prisma.$executeRaw`
+    const expired = await this.prisma.$queryRaw<{ userId: string }[]>`
       UPDATE "MockExamAttempt" a
       SET "status" = 'expired', "finishedAt" = a."deadlineAt",
           "correct" = (SELECT COUNT(*) FROM "MockExamItem" i WHERE i."attemptId" = a.id AND i.correct),
           "passed" = (SELECT COUNT(*) FROM "MockExamItem" i WHERE i."attemptId" = a.id AND i.correct) >= a."passCorrect"
-      WHERE a."status" = 'in_progress' AND a."deadlineAt" < now() ${userId ? Prisma.sql`AND a."userId" = ${userId}` : Prisma.empty}`;
+      WHERE a."status" = 'in_progress' AND a."deadlineAt" < now() ${userId ? Prisma.sql`AND a."userId" = ${userId}` : Prisma.empty}
+      RETURNING a."userId"`;
+    // Bilimlar jangi yig'masi (haftalik reset tegmaydi).
+    await recomputeLeaderboard(this.prisma, expired.map((r) => r.userId));
   }
 
   /** Imtihon faqat ro'yxatdan o'tganlarga; markazda kirish o'chirilgan bo'lsa — yopiq. */
@@ -314,6 +318,7 @@ export class MockExamService {
         where: { id, status: "in_progress" },
         data: { status: "finished", finishedAt: new Date(), correct, passed: correct >= attempt.passCorrect },
       });
+      await recomputeLeaderboard(this.prisma, [userId]);
     }
     return this.state(await this.load(userId, id), user.phone);
   }

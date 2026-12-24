@@ -5,6 +5,7 @@ import { passwordProblems } from "../common/password-policy";
 import { normalizePhone } from "../common/phone";
 import { OFFER_VERSION } from "../common/registration";
 import { PrismaService } from "../prisma/prisma.service";
+import { linkReferralOnRegister } from "../community/referral.service";
 import { SITE_CLOSED_ERROR, type SessionUser } from "./auth.service";
 import {
   IP_LOGIN_MAX_FAILURES,
@@ -111,6 +112,7 @@ export class PasswordAuthService {
       const userId = anon
         ? (await this.prisma.user.update({ where: { id: anon.id }, data: profile, select: { id: true } })).id
         : (await this.prisma.user.create({ data: profile, select: { id: true } })).id;
+      await linkReferralOnRegister(this.prisma, userId, input.ref);
       return await issuePasswordSession(this.prisma, { id: userId, type: "SELF" }, ua, async (tx) => {
         // Eski anonim token endi ishlamaydi (sessiya almashtiriladi).
         if (anon && current) await tx.session.deleteMany({ where: { id: current.sessionId, userId } });

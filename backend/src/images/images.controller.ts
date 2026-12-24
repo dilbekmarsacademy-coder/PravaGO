@@ -112,7 +112,8 @@ export class MediaController {
     const asset = match ? await this.images.publicAsset(match[1]) : null;
     if (!asset) throw new NotFoundException();
     res.setHeader("Content-Type", asset.mime);
-    res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+    // Avatar o'chirilishi (foydalanuvchi yoki admin) tez ta'sir qilsin — qisqa kesh.
+    res.setHeader("Cache-Control", asset.kind === "avatar" ? "public, max-age=300, s-maxage=300" : "public, max-age=31536000, s-maxage=31536000, immutable");
     res.send(asset.data);
   }
 }

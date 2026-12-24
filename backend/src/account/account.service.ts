@@ -36,6 +36,10 @@ export interface MeDto {
   skipAnswerConfirm: boolean;
   /** Admin bergan vaqtinchalik parol bilan kirilgan — yangi parol qo'yilmaguncha boshqa bo'limlar yopiq. */
   mustChangePassword: boolean;
+  /** Avatar (/media/<id>.webp, nisbiy) yoki null — ism bosh harfi. */
+  avatarUrl: string | null;
+  /** "Reytingda ko'rinmaslik" yoqilgan. */
+  leaderboardHidden: boolean;
 }
 
 @Injectable()
@@ -74,6 +78,8 @@ export class AccountService {
       topicFlowGating: user.topicFlowGatingEnabled,
       skipAnswerConfirm: skipsAnswerConfirm(user),
       mustChangePassword: user.passwordMustChange,
+      avatarUrl: user.avatarAssetId ? `/media/${user.avatarAssetId}.webp` : null,
+      leaderboardHidden: user.leaderboardHidden,
     };
   }
 
