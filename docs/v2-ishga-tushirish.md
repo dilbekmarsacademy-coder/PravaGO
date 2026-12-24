@@ -3,19 +3,32 @@
 2026-12-24. **Faqat reja: hech narsa bajarilmagan.** Env qiymatlari yozilmaydi, faqat nomlar.
 Chiqadigan kod: `feature/v2`; `origin/main` (dfcf9e7) uning ichida, shuning uchun fast-forward mumkin.
 
-## 1. Chiqarishdan oldin kerakli qarorlar
+## 1. Qabul qilingan qarorlar (2026-12-24)
 
-| # | Savol | Tavsiya |
-|---|---|---|
-| 1 | Jarimalar tabi mijoz tomonidan tekshirildimi? | Tekshirilmaguncha yashirin (`REFERENCE_FINES_ENABLED` qo'yilmaydi) |
-| 2 | Yo'l belgilari: lex.uz da alohida belgi rasmi yo'q, faqat 11 ta umumiy varaq | Mijoz ko'rib rozi bo'lsa, `REFERENCE_SIGNS_ENABLED=true` |
-| 3 | Bilimlar jangi: eski random testlar hisobiga mavjud foydalanuvchilar ommaviy reytingda **darhol** ko'rinadi (ism va familiya bosh harfi). O'chirish profilda | Mijozdan rozilik olish yoki oldindan ogohlantirish |
-| 4 | Telegram bot shu chiqarishda yoqiladimi? | Alohida, sayt barqarorlashgach (6-bo'lim) |
-| 5 | Ofertaning sahifadagi sanasi 24-dekabr, lekin rozilik bilan bazaga `OFFER_VERSION = 2026-11-09` yoziladi (`backend/src/common/registration.ts`) | Chiqarishdan oldin yangi sanaga o'zgartirish |
+| # | Mavzu | Qaror | Kodda |
+|---|---|---|---|
+| 1 | Jarimalar | Haqiqiy saytda yashirin, sinovda ko'rinadi | `REFERENCE_FINES_ENABLED` production'ga qo'yilmaydi |
+| 2 | Yo'l belgilari | 297 raqamdan 291 tasi lex.uz varaqlaridan alohida rasm qilib kesildi. Hozircha haqiqiy saytda yashirin | `REFERENCE_SIGNS_ENABLED` production'ga qo'yilmaydi |
+| 3 | Bilimlar jangi | Mavjud foydalanuvchilar standart holatda ko'rinmaydi, sahifadagi "Reytingda qatnashish" bilan qo'shiladi. Yangi ro'yxatdan o'tganlarga oynada izoh chiqadi, ular ko'rinadi. Yashirin foydalanuvchi o'z o'rnini ko'radi | `User.leaderboardHidden` standart `true` |
+| 4 | Telegram bot | Birinchi chiqarishda haqiqiy saytda o'chiq; parolni tiklashda faqat "Adminga bog'lanish". Sinov saytida yoqiladi (6-bo'lim) | `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` production'ga qo'yilmaydi |
+| 5 | Taklif (oferta) versiyasi | Yangi roziliklar `2026-12-24` bilan yoziladi, eskilari o'zgarmaydi | `OFFER_VERSION` |
+| 6 | Eski sayt + yangi backend | Lokal brauzerda sinaldi, tuzatish talab qilmadi (4-bo'lim oxiri) | — |
+| 7 | Parolsiz 19 kishi | Admin → Foydalanuvchilar → Yangi foydalanuvchilar → "Paroli yo'q" filtri; qatordagi "Parol berish" tugmasi | `GET /admin/users?password=none` |
+
+**Rasmsiz qolgan 6 ta belgi** (saytda "—" va matn bilan ko'rinadi):
+
+| Belgi | Sabab |
+|---|---|
+| 3.35 | 11 ta varaqning birortasida yo'q |
+| 5.8.4, 5.8.6 | Matnda o'rta bo'lakning boshlanishi/tugashi, rasmlar esa teskarisini ko'rsatadi |
+| 5.15.2, 5.15.3 | Yer usti/yer osti to'xtash joyi rasmlari nomiga zid |
+| 5.15.4 | Rasm juda kichik va xira (~45 px) |
+
+Kesish skripti: `backend/scripts/reference/sign-crops.mjs` (koordinatalar va sabablar shu yerda).
 
 ## 2. Migratsiyalar
 
-Production'da oxirgi migratsiya `20261223120000_final_exam_access`. Undan keyin shu tartibda 6 tasi tushadi:
+Production'da oxirgi migratsiya `20261223120000_final_exam_access`. Undan keyin shu tartibda 7 tasi tushadi:
 
 | Migratsiya | Nima qo'shadi |
 |---|---|
@@ -25,20 +38,21 @@ Production'da oxirgi migratsiya `20261223120000_final_exam_access`. Undan keyin 
 | `20261224100000_v2_reports_referral_leaderboard` | `ExamReportedQuestion`, `Referral`, `LeaderboardStat`; `User`ga 3 ta ustun |
 | `20261224120000_telegram_bot` | `TelegramUpdate`, `TelegramChat`, `TelegramLinkToken` |
 | `20261225120000_leaderboard_all_tests` | `LeaderboardCredit`; `TopicTestAttempt`ga 2 ta ustun; reyting eski random testlardan to'ldiriladi |
+| `20261226100000_leaderboard_opt_in` | `User.leaderboardHidden` standarti `true`; mavjud foydalanuvchilar ham `true` bo'ladi |
 
 - Hammasi faqat qo'shuvchi: 9 ta jadval, 7 ta ustun. DROP va ustun turini o'zgartirish yo'q; mavjud yozuvlardan
-  faqat `TestGroup.isTickets` to'ldiriladi.
+  faqat `TestGroup.isTickets` va yangi `User.leaderboardHidden` to'ldiriladi (hech kimning tanlovi bosilmaydi: ustun yangi).
 - Backend build'i ularni o'zi qo'llaydi (`scripts/vercel-build.mjs`: migratsiya, `nest build`, seed). Qo'lda ishga tushirilmaydi.
 - Sinov bazasida boshidan o'tgan. Production hajmidagi bazada sinalmagan: oxirgi migratsiyaning to'ldirish qismi
   `RandomTestAttempt` hajmiga bog'liq.
 
 ## 3. Env nomlari
 
-**Backend (`pravatayyor-backend`, Production).** Majburiy yangi env yo'q. Ixtiyoriy: `REFERENCE_SIGNS_ENABLED`,
-`REFERENCE_FINES_ENABLED`, `REGISTER_LIMIT_PER_IP_HOUR` (standart 100), bot uchun 7 ta nom (6-bo'lim).
+**Backend (`pravatayyor-backend`, Production).** Majburiy yangi env yo'q. Ixtiyoriy: `REGISTER_LIMIT_PER_IP_HOUR` (standart 100).
+Birinchi chiqarishda **qo'yilmaydi**: `REFERENCE_SIGNS_ENABLED`, `REFERENCE_FINES_ENABLED` va botning 7 ta nomi (6-bo'lim).
 
 **Frontend (`pravatayyor`, Production).** Majburiy yangi env yo'q. Ixtiyoriy: `NEXT_PUBLIC_QA_GROUP_URL`,
-`NEXT_PUBLIC_TELEGRAM_BOT_ENABLED`, `NEXT_PUBLIC_V2_UPCOMING_SECTIONS`. `NEXT_PUBLIC_*` build paytida o'qiladi:
+`NEXT_PUBLIC_V2_UPCOMING_SECTIONS`. `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` hozircha qo'yilmaydi. `NEXT_PUBLIC_*` build paytida o'qiladi:
 o'zgartirilsa, qayta deploy kerak.
 
 **Production'ga hech qachon qo'yilmaydi:** `STAGING`, `NEXT_PUBLIC_STAGING` (to'lovni o'chiradi va saytni qidiruvdan
@@ -62,7 +76,7 @@ chiqarishdan oldin olib tashlash ma'qul.
 6. **Backend** (foydalanuvchi bajaradi). `~/dev/PravaGO-day1/backend/.vercel/project.json` da loyiha aynan
    `pravatayyor-backend` bo'lsin, ish daraxti toza bo'lsin:
    `cd ~/dev/PravaGO-day1/backend && vercel deploy --prod`
-   Logda aynan 6 ta migratsiya. Xato chiqsa, 7-qadamga o'tilmaydi (8-bo'lim).
+   Logda aynan 7 ta migratsiya. Xato chiqsa, 7-qadamga o'tilmaydi (8-bo'lim).
 7. **Backend tekshiruvi.** Sessiyasiz `GET /collections` 401; loglarda 500 yo'q; 3-qadamdagi sonlar kamaymagan;
    hozirgi (eski) sayt yangi backend bilan ochiladi.
 8. **Frontend** (foydalanuvchi bajaradi, alohida buyruq):
@@ -70,13 +84,23 @@ chiqarishdan oldin olib tashlash ma'qul.
    Fast-forward bo'lmasa, git o'zi rad etadi; `--force` ishlatilmaydi. Vercel saytni o'zi yig'adi.
 9. **Sayt tekshiruvi.** Bosh sahifa 200, `/admin` 307, "SINOV SAYTI" yozuvi va `noindex` yo'q, konsolda xato yo'q.
    To'rt rol: obunasiz, Standart, Premium, markaz o'quvchisi. Sinov imtihoni 30 savol bilan boshlanadi.
-   Savollar ro'yxati API'sida to'g'ri javob va kalit so'z yo'q. To'lov sahifasi avvalgidek ishlaydi.
+   Savollar ro'yxati API'sida to'g'ri javob va kalit so'z yo'q. "Qoidalar va belgilar"da faqat qoidalar tabi;
+   Bilimlar jangi ro'yxati bo'sh (hech kim hali qatnashishni yoqmagan); parolni tiklashda faqat admin. To'lov sahifasi avvalgidek ishlaydi.
 10. **Kuzatuv.** Birinchi 2 soat va keyingi dushanba 22:00 resetidan so'ng: 5xx, 401 ko'payishi, `UserLoginAttempt`
     dagi `bad_credentials` va `rate_limited`, Neon yuklamasi.
 
 Nega avval backend: yangi sayt yangi API'larga tayanadi, eski sayt ishlatadigan yo'llar esa v2 backend'da saqlangan.
-Bu koddan tekshirilgan, lekin **eski sayt + yangi backend juftligi brauzerda sinalmagan**; 7-qadam shuni yopadi.
-6 va 8-qadam orasini qisqa tuting: Standart tarifda video va obunasizga saqlangan savollar javobi backend'da darhol yopiladi.
+
+**Eski sayt (main dfcf9e7) + v2 backend, lokal brauzer sinovi (2026-12-24), hammasi ishladi:** anonim sessiya;
+ro'yxatdan o'tish; markaz kirishi (telefon + login + parol); to'lov so'rovi va admin tasdig'i; admin panelning 13 sahifasi;
+"hammasini ochish"; mavzu testi, random test; yakuniy imtihon (o'tish va 3 xato bilan to'xtash); imtihonga shaxsiy ruxsat
+va urinishlarni yangilash. Onlayn to'lov (Payme/Click) bu sinovga kirmagan. Tuzatish kerak bo'lmadi.
+
+Backend chiqqan zahoti, sayt hali eski bo'lsa ham, sezilib turadigan ikki o'zgarish:
+- Standart tarifda video o'rnida "Videodarslar Standart tarifida yo'q" chiqadi;
+- obunasiz foydalanuvchi saqlangan savolga javob bersa, to'lov sahifasiga o'tadi.
+
+Shuning uchun 6 va 8-qadam orasini qisqa tuting.
 
 ## 5. Foydalanuvchilar
 
@@ -88,21 +112,45 @@ o'zgarmaydi, domen ham o'sha. Migratsiyalar seanslarga tegmaydi. `passwordMustCh
 | Guruh | Nima bo'ladi | Nima qilishi kerak |
 |---|---|---|
 | Markaz o'quvchilari (69, shundan 30 bloklangan) | Seansi davom etadi. Kirish oynasida login maydoni yo'q | Chiqib ketsa: **telefon + o'sha parol**. Yagona qurilma va bloklash avvalgidek |
-| Parolsiz ro'yxatdan o'tganlar (19) | Shu qurilmada ishlayveradi. Chiqsa, qurilma almashtirsa yoki brauzerni tozalasa, kira olmaydi | Admin vaqtinchalik parol beradi; birinchi kirishda yangi parol qo'yadi. Bot yoqilgach, bot orqali ham |
+| Parolsiz ro'yxatdan o'tganlar (19) | Shu qurilmada ishlayveradi. Chiqsa, qurilma almashtirsa yoki brauzerni tozalasa, kira olmaydi | Admin vaqtinchalik parol beradi; birinchi kirishda yangi parol qo'yadi. Bot haqiqiy saytda yoqilgach, bot orqali ham |
 | Anonim (399) | Progressi qurilmada qoladi, lekin kabinet endi ro'yxatdan o'tishni so'raydi | Shu brauzerda ro'yxatdan o'tsa, progress saqlanadi. Mavjud akkauntga kirsa, anonim progress qo'shilmaydi |
 
 19 kishi uchun tartib:
-- Ro'yxatini chiqarishdan oldin olish va xabar berish: "Saytdan chiqmang, parol olish uchun adminga yozing."
+- Ro'yxat: chiqarishdan oldin 7-bo'limdagi so'rov, keyin admin paneldagi "Paroli yo'q" filtri. Oldindan xabar berish: "Saytdan chiqmang, parol olish uchun adminga yozing."
 - Vaqtinchalik parol odam yozganda beriladi, hammaga oldindan emas: u **eski seanslarni yopadi**.
 - Parolni berishdan oldin telefon egasi ekanini tekshirish. Parol admin sahifasida bir marta ko'rinadi.
 - Saytda shu raqam bilan qayta ro'yxatdan o'tib bo'lmaydi: "Bu raqam bilan akkaunt bor" chiqadi. Bu ataylab qilingan himoya.
 
-## 6. Telegram bot (keyin, alohida)
+## 6. Telegram bot: sinovdan haqiqiy saytga ko'chirish
 
-Kerakli env: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHANNEL_ID`, `TELEGRAM_GROUP_ID`,
-`TELEGRAM_CHANNEL_INVITE_URL`, `TELEGRAM_GROUP_INVITE_URL`, `SITE_URL`. Bittasi yo'q bo'lsa, bot o'chiq, sayt ishlayveradi.
-Tartib: backend env → backend deploy → webhook → `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED=true` → frontend redeploy.
-Bitta botda bitta webhook bo'ladi. Batafsil: `docs/v2-tahlil.md`, "6-bosqich".
+Birinchi chiqarishda haqiqiy saytda bot o'chiq. Bitta botda **bitta webhook** bo'ladi: haqiqiy saytga ulangan zahoti
+sinov saytidagi bot ishlamay qoladi. Ikkalasi parallel kerak bo'lsa, sinov uchun alohida bot ochiladi.
+
+Kerakli env (`pravatayyor-backend`, faqat Production):
+
+| Nom | Turi | Izoh |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | maxfiy | Sinovdagi bilan bir xil bot |
+| `TELEGRAM_WEBHOOK_SECRET` | maxfiy | **Yangi** tasodifiy qiymat, sinovnikidan boshqa |
+| `TELEGRAM_CHANNEL_ID`, `TELEGRAM_GROUP_ID` | oddiy | Sinovdagi bilan bir xil |
+| `TELEGRAM_CHANNEL_INVITE_URL`, `TELEGRAM_GROUP_INVITE_URL` | oddiy | Sinovdagi bilan bir xil |
+| `SITE_URL` | oddiy | `https://www.pravaishonch.uz` (sinov manzili emas) |
+
+Bittasi yo'q yoki noto'g'ri bo'lsa, bot o'chiq qoladi, sayt ishlayveradi. `STAGING` production'da yo'q, shuning uchun
+xabarlardagi "🧪 SINOV" belgisi o'zi yo'qoladi.
+
+Tartib (v2 barqarorlashgach; deploy va env'ni foydalanuvchi bajaradi):
+1. Bot kanalda ham, guruhda ham admin ekanini tekshirish.
+2. Yuqoridagi 7 ta env'ni qo'shish, keyin backend deploy. Sinov bot'i shu paytgacha ishlab turadi.
+3. Webhookni ko'chirish (token va kalit alohida qatorlarda, stdin'dan yoki yashirin kiritiladi):
+   `cd backend && npm run -s telegram:webhook -- set https://<haqiqiy backend manzili>`
+4. Menyu va tavsifdan "SINOV" belgisini olish: `npm run -s telegram:profile -- asosiy`
+5. `npm run -s telegram:webhook -- info`: manzil haqiqiy backend, xato yo'q. Botda `/start` javob bersin.
+6. `pravatayyor` da `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED=true`, keyin frontend redeploy. Tugmalar shundagina paydo bo'ladi.
+7. Sinov saytida `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` ni olib tashlash va qayta deploy: aks holda tugmalar haqiqiy saytning botiga olib boradi.
+
+Qaytarish: `NEXT_PUBLIC_TELEGRAM_BOT_ENABLED` ni olib, frontend redeploy; `npm run -s telegram:webhook -- delete`. Akkauntlar va parollar saqlanadi.
+Guruh supergroup'ga aylansa, ID'si o'zgaradi: `TELEGRAM_GROUP_ID` ni yangilash kerak.
 
 ## 7. Oldin va keyin solishtiriladigan sonlar (faqat o'qish)
 
@@ -115,6 +163,8 @@ SELECT COUNT(*) FROM "FinalExamAttempt";
 SELECT COUNT(*) FROM "Certificate";
 SELECT COUNT(*) FROM "Question" WHERE "deletedAt" IS NULL;
 SELECT COUNT(*) FROM "RandomTestAttempt";
+-- Paroli yo'q ro'yxatdan o'tganlar (5-bo'lim)
+SELECT COUNT(*) FROM "User" WHERE type = 'SELF' AND "registeredAt" IS NOT NULL AND "passwordHash" IS NULL;
 -- Yangi kirish oynasi raqamni +998XXXXXXXXX ko'rinishida qidiradi: natija 0 bo'lishi kerak
 SELECT COUNT(*) FROM "User" WHERE phone IS NOT NULL AND phone !~ '^\+998[0-9]{9}$';
 ROLLBACK;
@@ -142,7 +192,7 @@ ustunlarga murojaat qilmaydi.
 
 ## 9. Tayyorlik (2026-12-24)
 
-- 83fceab da: e2e 513 o'tdi, 2 o'tkazib yuborildi; frontend 227 o'tdi; tsc va build toza.
-- Sinov sayti 83fceab da; kontent production bilan bir xil: 122 mavzu, 2722 savol, 8953 variant, 2 video.
-- Backend test fayllarida 5 ta tip xatosi bor; build konfiguratsiyasida xato yo'q.
-- Sinalmagan yoki tasdiqlanmagan: Telegram bot haqiqiy token bilan; haqiqiy to'lov v2 da; production hajmidagi migratsiya.
+- Backend e2e 515 o'tdi, 2 o'tkazib yuborildi; frontend 227 o'tdi; tsc va build toza.
+- Kontent sinovda production bilan bir xil: 122 mavzu, 2722 savol, 8953 variant, 2 video.
+- Backend test fayllarida 5 ta eski tip xatosi bor; build konfiguratsiyasida xato yo'q.
+- Sinalmagan yoki tasdiqlanmagan: haqiqiy to'lov v2 da; production hajmidagi migratsiya; bot haqiqiy Telegram'da.

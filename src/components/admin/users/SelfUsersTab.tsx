@@ -227,7 +227,21 @@ export default function SelfUsersTab() {
                         </span>
                       )}
                     </Td>
-                    <Td className="font-mono text-xs whitespace-nowrap">{formatPhone(u.phone)}</Td>
+                    <Td className="font-mono text-xs whitespace-nowrap">
+                      {formatPhone(u.phone)}
+                      {u.hasPassword === false && u.phone && (
+                        <button
+                          type="button"
+                          onClick={() => setTempFor(u)}
+                          aria-label={`${fullName(u)} — vaqtinchalik parol berish`}
+                          title="Paroli yo'q — vaqtinchalik parol berish"
+                          className="mt-1 flex items-center gap-1 rounded-lg border border-warning/50 px-2 py-1 font-sans text-xs font-semibold text-foreground transition-colors hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          data-testid="row-temp-password"
+                        >
+                          <KeyRoundIcon className="size-3.5 text-warning" aria-hidden /> Parol berish
+                        </button>
+                      )}
+                    </Td>
                     <Td className="whitespace-nowrap">{formatDate(u.registeredAt)}</Td>
                     <Td className="whitespace-nowrap">
                       <span className={u.active ? "text-success" : "text-muted-foreground"}>{formatRelative(u.lastActiveAt)}</span>
@@ -240,18 +254,6 @@ export default function SelfUsersTab() {
                     </Td>
                     <Td className="font-mono text-xs">{u.progress.passedDays.length ? u.progress.passedDays.join(", ") : "—"}</Td>
                     <Td className="text-right whitespace-nowrap">
-                      {u.hasPassword === false && u.phone && (
-                        <button
-                          type="button"
-                          onClick={() => setTempFor(u)}
-                          aria-label={`${fullName(u)} — vaqtinchalik parol berish`}
-                          title="Paroli yo'q — vaqtinchalik parol berish"
-                          className="mr-1 inline-flex items-center gap-1 rounded-lg border border-warning/50 px-2 py-1 align-middle text-xs font-semibold text-foreground transition-colors hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          data-testid="row-temp-password"
-                        >
-                          <KeyRoundIcon className="size-3.5 text-warning" aria-hidden /> Parol berish
-                        </button>
-                      )}
                       <SiteAccessToggleButton blocked={Boolean(u.siteAccessBlocked)} onClick={() => setAccessRequest({ targets: [target(u)], blocked: !u.siteAccessBlocked })} />
                       <DeleteButton iconOnly label="Foydalanuvchini o'chirish" confirmLabel="Ha, butunlay o'chirish" onDelete={() => remove(u)} testId="user-delete" />
                     </Td>
