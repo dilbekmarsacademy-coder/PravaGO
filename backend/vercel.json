@@ -1,4 +1,5 @@
 {
+  "framework": "nestjs",
   "crons": [
     { "path": "/cron/weekly-report", "schedule": "0 4 * * 1" },
     { "path": "/cron/weekly-reset", "schedule": "0 17 * * 6" },
