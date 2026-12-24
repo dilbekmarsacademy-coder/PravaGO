@@ -28,6 +28,7 @@ import { TelegramModule } from "./telegram/telegram.module";
 import { FinalExamModule } from "./final-exam/final-exam.module";
 import { WeeklyResetModule } from "./weekly-reset/weekly-reset.module";
 
+import { ReferenceModule } from "./reference/reference.module";
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -61,6 +62,7 @@ import { WeeklyResetModule } from "./weekly-reset/weekly-reset.module";
     FinalExamModule,
     WeeklyResetModule,
     EventsModule,
+    ReferenceModule,
   ],
   providers: [
     {

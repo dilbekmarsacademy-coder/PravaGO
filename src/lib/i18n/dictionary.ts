@@ -1,5 +1,6 @@
 import type { TgLinkTexts } from "./locales/tg-link";
 import type { CommunityTexts } from "./locales/community";
+import type { ReferenceTexts } from "./locales/reference";
 import type { ContentCounts } from "@/lib/content-stats";
 import type { ExamStatus } from "@/components/home/types";
 
@@ -16,6 +17,7 @@ export const DEFAULT_LOCALE: Locale = "uz-latn";
 export interface Dictionary {
   /** v2 5-bosqich: imtihonda tushgan savollar, referal, Bilimlar jangi, avatar. */
   community: CommunityTexts;
+  reference: ReferenceTexts;
   /** Telegram bot havolasi bilan parol o'rnatish sahifasi. */
   tgLink: TgLinkTexts;
 

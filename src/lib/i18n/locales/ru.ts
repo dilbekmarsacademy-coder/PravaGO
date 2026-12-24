@@ -1,5 +1,6 @@
 import { tgLinkRu } from "./tg-link";
 import { communityRu } from "./community";
+import { referenceRu } from "./reference";
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
 import { ruPlural, type ContentCounts } from "@/lib/content-stats";
@@ -28,6 +29,7 @@ function questionWord(count: number): string {
 
 export const ru: Dictionary = {
   community: communityRu,
+  reference: referenceRu,
   tgLink: tgLinkRu,
   meta: {
     title: "PravaIshonch — Подготовка к экзамену на права",

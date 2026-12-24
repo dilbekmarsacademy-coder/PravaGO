@@ -72,6 +72,7 @@ const LEARN: NavItem[] = [
   { href: "/kabinet/biletlar", icon: LayersIcon, label: (t) => t.kv2.nav.tickets, testId: "nav-tickets" },
   { href: "/kabinet/yangi-testlar", icon: SparklesIcon, label: (t) => t.kabinet.newTests.title, testId: "nav-new-tests" },
   { href: "/kabinet/saqlanganlar", icon: HeartIcon, label: (t) => t.kv2.nav.saved, testId: "nav-saved" },
+  { href: "/kabinet/qoidalar", icon: ScrollTextIcon, label: (t) => t.reference.nav, testId: "nav-reference" },
   { href: "/kabinet/imtihon", icon: FlagIcon, label: (t) => t.kv2.nav.finalExam, needs: "tests", testId: "nav-final-exam" },
   { href: "/kabinet/sertifikatlar", icon: AwardIcon, label: (t) => t.kv2.nav.certificates, needs: "tests", testId: "nav-certificates" },
 ];
@@ -102,9 +103,7 @@ function accountItems(access: KabinetAccess): NavItem[] {
 }
 
 /** Hali tayyor bo'lmagan bo'limlar — faqat V2_UPCOMING_SECTIONS yoqilganda ("Tez orada", bosilmaydi). */
-const UPCOMING: { icon: LucideIcon; label: (t: Dictionary) => string }[] = [
-  { icon: ScrollTextIcon, label: (t) => t.kv2.nav.upcoming.rules },
-];
+const UPCOMING: { icon: LucideIcon; label: (t: Dictionary) => string }[] = [];
 
 function isActive(pathname: string, href: string): boolean {
   return href === "/kabinet" ? pathname === "/kabinet" : pathname === href || pathname.startsWith(`${href}/`);
@@ -255,7 +254,7 @@ function SidebarBody({ pathname, access, name, avatarUrl, onLogout }: { pathname
         <NavGroup title={t.kv2.nav.groupExam} items={EXAM} pathname={pathname} access={access} />
         <NavGroup title={t.community.nav.group} items={COMMUNITY} pathname={pathname} access={access} />
         <NavGroup title={t.kv2.nav.groupAccount} items={accountItems(access)} pathname={pathname} access={access} />
-        {V2_UPCOMING_SECTIONS && (
+        {V2_UPCOMING_SECTIONS && UPCOMING.length > 0 && (
           <ul className="mt-4 flex flex-col gap-0.5 border-t border-sidebar-border pt-4" data-testid="nav-upcoming">
             {UPCOMING.map((item) => (
               <li key={item.label(t)} className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground/70">
