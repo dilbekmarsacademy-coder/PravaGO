@@ -226,6 +226,8 @@ model User {
   randomTestAttempts     RandomTestAttempt[]
   finalExamAttempts      FinalExamAttempt[]
   certificates           Certificate[]
+  finalExamGrants        FinalExamAccessGrant[]
+  finalExamCountResets   FinalExamCountReset[]
   /// Onlayn obuna: Subscription yozuvlaridan hisoblanadi (OrdersService.replaySubscriptions).
   /// Qo'lda tasdiqlangan to'lov (paymentStatus=PAID) bundan mustaqil — muddatsiz.
   subscriptionTariff     Tariff?
@@ -1126,4 +1128,42 @@ model Subscription {
   revokedAt        DateTime? @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+/// Admin shaxsan ochgan yakuniy imtihon: faqat haftalik oynani (dushanba 22:00 — shanba 01:00) chetlab o'tadi.
+/// Tarif, sayt yopilgani va bloklash tekshiruvlari o'zgarmaydi. Faol ruxsat — revokedAt yo'q va muddati o'tmagan.
+model FinalExamAccessGrant {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  /// null — admin yopgunicha.
+  expiresAt    DateTime? @db.Timestamptz(3)
+  /// true — kurs tugatilmagan bo'lsa ham (admin alohida belgilagan).
+  ignoreCourse Boolean   @default(false)
+  grantedById  String?
+  revokedAt    DateTime? @db.Timestamptz(3)
+  revokedById  String?
+  /// Tugma ikki marta bosilsa — bir marta (klient yuboradigan so'rov ID'si).
+  requestId    String?   @unique @db.VarChar(64)
+
+  @@index([userId, revokedAt])
+  @@index([revokedAt, expiresAt])
+}
+
+/// Admin "Urinishlarni yangilash": shu vaqtdan oldin boshlangan urinishlar yangi hisobga kirmaydi.
+/// Urinishlar o'chirilmaydi va archivedAt'ga tegilmaydi — haftalik arxiv ularni avvalgidek bir marta oladi.
+model FinalExamCountReset {
+  id          String        @id @default(uuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        FinalExamType
+  resetAt     DateTime      @default(now()) @db.Timestamptz(3)
+  adminId     String?
+  /// Yangilashdan oldin hisobdagi urinishlar soni (audit va tarix uchun).
+  previousUsed Int          @default(0)
+  requestId   String?       @db.VarChar(64)
+
+  @@unique([requestId, type])
+  @@index([userId, type, resetAt])
 }

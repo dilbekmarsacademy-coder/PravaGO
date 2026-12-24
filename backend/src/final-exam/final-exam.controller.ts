@@ -6,6 +6,8 @@ import { AuthGuard, CurrentUser } from "../auth/auth.guard";
 import type { SessionUser } from "../auth/auth.service";
 import {
   AdminFinalAttemptParamDto,
+  AdminFinalGrantDto,
+  AdminFinalRefreshDto,
   AdminFinalExamQueryDto,
   AdminFinalResetDto,
   AdminFinalUserParamDto,
@@ -120,6 +122,40 @@ export class AdminFinalExamController {
   @Get()
   list(@Query() query: AdminFinalExamQueryDto) {
     return this.service.adminList(query);
+  }
+
+  /** Hozir shaxsan ochilganlar. */
+  @Get("access")
+  grants() {
+    return this.service.adminGrants();
+  }
+
+  @Get("users/:userId/access")
+  access(@Param() params: AdminFinalUserParamDto) {
+    return this.service.adminAccessState(params.userId);
+  }
+
+  /** Imtihonni shaxsan ochish (haftalik oynadan tashqari ham). */
+  @Post("users/:userId/access")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  grant(@Param() params: AdminFinalUserParamDto, @Body() body: AdminFinalGrantDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    return this.service.adminGrant(admin, ip, params.userId, body);
+  }
+
+  @Post("users/:userId/access/revoke")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  revoke(@Param() params: AdminFinalUserParamDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    return this.service.adminRevoke(admin, ip, params.userId);
+  }
+
+  /** Urinishlarni yangilash: eski urinishlar saqlanadi, yangi hisobga kirmaydi. */
+  @Post("users/:userId/refresh")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  refresh(@Param() params: AdminFinalUserParamDto, @Body() body: AdminFinalRefreshDto, @CurrentAdmin() admin: AdminUser, @RequestIp() ip: string) {
+    return this.service.adminRefresh(admin, ip, params.userId, body);
   }
 
   @Get("users/:userId")

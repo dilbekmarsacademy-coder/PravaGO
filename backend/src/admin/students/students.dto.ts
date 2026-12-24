@@ -16,6 +16,11 @@ export class StudentsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(["active", "inactive", "blocked"])
   status?: "active" | "inactive" | "blocked";
+
+  /** granted — yakuniy imtihon admin tomonidan shaxsan ochilganlar. */
+  @IsOptional()
+  @IsIn(["granted"])
+  examAccess?: "granted";
 }
 
 export class StudentIdParamDto {

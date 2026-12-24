@@ -11,7 +11,9 @@ import { LESSONS, lessonTopicSlug } from "../lessons/lessons.config";
 import { userSearch } from "../payments/payments.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { WeeklyResetService } from "../weekly-reset/weekly-reset.service";
+import { computeCourseAccess } from "../access/access.service";
 import { examWindow, type ExamWindow, type ScheduledKind } from "../weekly-reset/weekly-schedule";
+import { activeGrant, activeGrantWhere, countFrom, grantExpiry, requiresCourse, type GrantDuration } from "./exam-access";
 import { buildFailureNote, buildLetter, type WeakTopic } from "./letter";
 import { FINAL_EXAM_MAX_ATTEMPTS, FINAL_EXAM_MAX_MISTAKES, FINAL_EXAM_REQUIRES_COURSE, FINAL_EXAM_TYPES, averagePercent, certificateNumber, isPassed, scorePercent } from "./rules";
 import { selectExamQuestions, type PoolQuestion } from "./selection";
@@ -48,6 +50,11 @@ const ACTIVE_CERT = { archivedAt: null } satisfies Prisma.CertificateWhereInput;
 
 function windowDto(w: ExamWindow) {
   return { enforced: w.enforced, open: w.open, opensAt: w.opensAt?.toISOString() ?? null, closesAt: w.closesAt?.toISOString() ?? null };
+}
+
+/** Admin ochgan ruxsat (kabinet va admin uchun). */
+function grantDto(g: { id: string; grantedAt: Date; expiresAt: Date | null; ignoreCourse: boolean } | null) {
+  return g ? { id: g.id, grantedAt: g.grantedAt.toISOString(), expiresAt: g.expiresAt?.toISOString() ?? null, ignoreCourse: g.ignoreCourse } : null;
 }
 
 function conflict(code: string, message: string, extra: Record<string, unknown> = {}): ConflictException {
@@ -173,7 +180,7 @@ export class FinalExamService {
   /** Imtihon ochiqmi: kurs sharti o'chirilgan bo'lsa — hammaga (kursga kirish huquqi bilan). */
   async examLock(userId: string): Promise<{ unlocked: boolean; remainingTopics: number }> {
     const course = await this.unlockState(userId);
-    return { unlocked: !FINAL_EXAM_REQUIRES_COURSE || course.unlocked, remainingTopics: course.remainingTopics };
+    return { unlocked: !requiresCourse(FINAL_EXAM_REQUIRES_COURSE) || course.unlocked, remainingTopics: course.remainingTopics };
   }
 
   private async assertUnlocked(userId: string): Promise<void> {
@@ -227,12 +234,30 @@ export class FinalExamService {
   }
 
   /** Hisobga olinadigan (arxivlanmagan) urinishlar, vaqt bo'yicha. */
-  private counted(userId: string, type: FinalExamType) {
-    return this.prisma.finalExamAttempt.findMany({ where: { userId, type, ...COUNTED }, orderBy: { startedAt: "asc" } });
+  /**
+   * Hisobga olinadigan urinishlar: arxivlanmagan va oxirgi admin "yangilash"dan keyin boshlangan.
+   * Yangilashdan oldingilari o'chirilmaydi — `previous()` da (tarix), haftalik arxiv ularni ham oladi.
+   */
+  private async counted(userId: string, type: FinalExamType) {
+    const from = await countFrom(this.prisma, userId, type);
+    return this.prisma.finalExamAttempt.findMany({ where: { userId, type, ...COUNTED, ...(from ? { startedAt: { gte: from } } : {}) }, orderBy: { startedAt: "asc" } });
+  }
+
+  /** Yangilashdan oldingi (hali haftalik arxivlanmagan) urinishlar. */
+  private async previous(userId: string, type: FinalExamType) {
+    const from = await countFrom(this.prisma, userId, type);
+    if (!from) return [];
+    return this.prisma.finalExamAttempt.findMany({ where: { userId, type, ...COUNTED, startedAt: { lt: from } }, orderBy: { startedAt: "asc" } });
+  }
+
+  /** Tugallanmagan urinish (yangilashdan oldin boshlangan bo'lsa ham — u buzilmaydi). */
+  private activeAttempt(userId: string, type: FinalExamType) {
+    return this.prisma.finalExamAttempt.findFirst({ where: { userId, type, ...COUNTED, status: "IN_PROGRESS" } });
   }
 
   /** 10 ta urinish yakunlangan va o'rtacha >= 98% — sertifikat (bir turga bitta). */
   async issueCertificateIfPassed(userId: string, type: FinalExamType) {
+    // Avval berilgan (faol) sertifikat saqlanadi — bir turga bitta (yangilashdan keyin ham ikkinchisi berilmaydi).
     const existing = await this.prisma.certificate.findFirst({ where: { userId, examType: type, ...ACTIVE_CERT } });
     if (existing) return existing;
     const attempts = (await this.counted(userId, type)).filter((a) => a.status !== "IN_PROGRESS");
@@ -292,11 +317,12 @@ export class FinalExamService {
   }
 
   private async typeOverview(userId: string, type: FinalExamType) {
-    const attempts = await this.counted(userId, type);
+    const [attempts, previous, active] = await Promise.all([this.counted(userId, type), this.previous(userId, type), this.activeAttempt(userId, type)]);
     const finished = attempts.filter((a) => a.status !== "IN_PROGRESS");
     const percents = finished.map((a) => a.scorePercent);
-    const active = attempts.find((a) => a.status === "IN_PROGRESS");
-    const certificate = finished.length >= FINAL_EXAM_MAX_ATTEMPTS ? await this.issueCertificateIfPassed(userId, type) : null;
+    // Natija faqat joriy davr (yangilashdan keyingi) urinishlaridan.
+    const passedNow = finished.length >= FINAL_EXAM_MAX_ATTEMPTS && isPassed(percents.slice(0, FINAL_EXAM_MAX_ATTEMPTS));
+    const certificate = passedNow ? await this.issueCertificateIfPassed(userId, type) : null;
     const outcome: ExamOutcome = finished.length < FINAL_EXAM_MAX_ATTEMPTS ? "in_progress" : certificate ? "passed" : "failed";
     return {
       type,
@@ -306,6 +332,8 @@ export class FinalExamService {
       attemptsLeft: Math.max(0, FINAL_EXAM_MAX_ATTEMPTS - attempts.length),
       average: averagePercent(percents),
       attempts: attempts.map(attemptSummary),
+      /** Admin yangilashidan oldingi urinishlar — faqat tarix, hisobga kirmaydi. */
+      previousAttempts: previous.map(attemptSummary),
       active: active ? { id: active.id, remainingMs: remainingMs(active) } : null,
       outcome,
       certificate: certificate ? { certificateNumber: certificate.certificateNumber, averagePercent: certificate.averagePercent, celebrated: certificate.celebratedAt !== null } : null,
@@ -319,13 +347,27 @@ export class FinalExamService {
     // Shanba 01:00 / dushanba 22:00 reset'i kechikkan bo'lsa — shu yerda (xato so'rovni buzmaydi).
     await this.weekly.safeCatchUp();
     await this.expireOverdue(userId);
-    const [lock, poolSize, q20, q50] = await Promise.all([
+    const now = new Date();
+    const window = examWindow(now);
+    const [lock, poolSize, q20, q50, grant] = await Promise.all([
       this.examLock(userId),
       this.pool().then((p) => p.length),
       this.typeOverview(userId, "Q20"),
       this.typeOverview(userId, "Q50"),
+      activeGrant(this.prisma, userId, now),
     ]);
-    return { ...lock, poolSize, passAverage: 98, types: [q20, q50], serverNow: new Date().toISOString(), window: windowDto(examWindow(new Date())) };
+    // Admin shaxsan ochgan: oyna yopiq bo'lsa ham ochiq ko'rinadi (yopilish — ruxsat muddati).
+    const granted = Boolean(grant) && window.enforced && !window.open;
+    return {
+      ...lock,
+      unlocked: lock.unlocked || Boolean(grant?.ignoreCourse),
+      poolSize,
+      passAverage: 98,
+      types: [q20, q50],
+      serverNow: now.toISOString(),
+      window: windowDto(granted ? { enforced: true, open: true, opensAt: null, closesAt: null } : window),
+      adminGrant: granted ? grantDto(grant) : null,
+    };
   }
 
   async start(userId: string, type: FinalExamType) {
@@ -333,7 +375,9 @@ export class FinalExamService {
     await this.weekly.safeCatchUp();
     // Imtihon oynasi (WEEKLY_SCHEDULE_START dan keyin): shanba 01:00 — dushanba 22:00. Faqat server soati.
     const window = examWindow(new Date());
-    if (!window.open) {
+    // Oyna yopiq bo'lsa — faqat admin shaxsan ochgan foydalanuvchiga (tarif va sayt tekshiruvi yuqorida o'zgarmaydi).
+    const grant = window.open ? null : await activeGrant(this.prisma, userId);
+    if (!window.open && !grant) {
       throw new ForbiddenException({
         statusCode: 403,
         code: "FINAL_EXAM_CLOSED",
@@ -341,10 +385,10 @@ export class FinalExamService {
         message: "Imtihon yopiq — shanba 01:00 da ochiladi",
       });
     }
-    await this.assertUnlocked(userId);
+    if (!grant?.ignoreCourse) await this.assertUnlocked(userId);
     await this.expireOverdue(userId);
     const attempts = await this.counted(userId, type);
-    const active = attempts.find((a) => a.status === "IN_PROGRESS");
+    const active = await this.activeAttempt(userId, type);
     if (active) throw conflict("FINAL_EXAM_ACTIVE", "Tugallanmagan urinish bor — avval uni davom ettiring", { attemptId: active.id });
     if (attempts.length >= FINAL_EXAM_MAX_ATTEMPTS) throw conflict("FINAL_EXAM_NO_ATTEMPTS", "Bu tur uchun 10 ta urinish tugagan");
 
@@ -371,7 +415,8 @@ export class FinalExamService {
     const now = new Date();
     // Oyna dushanba 22:00 da yopiladi: urinish ham shu vaqtdan oshmaydi (keyin avtomatik yakunlanadi).
     const fullEnd = now.getTime() + minutes * 60_000;
-    const closesAt = examWindow(now).closesAt?.getTime() ?? Infinity;
+    // Ruxsat bilan boshlangan urinish to'liq vaqtini oladi: ruxsat muddati tugasa ham oxirigacha yechiladi.
+    const closesAt = grant ? Infinity : (examWindow(now).closesAt?.getTime() ?? Infinity);
     try {
       const attempt = await this.prisma.finalExamAttempt.create({
         data: {
@@ -413,7 +458,8 @@ export class FinalExamService {
     const done = a.status !== "IN_PROGRESS";
     const items = questionsOf(a);
     const finishedCount = finishedOthers.length;
-    const certificate = done && finishedCount >= FINAL_EXAM_MAX_ATTEMPTS ? await this.prisma.certificate.findFirst({ where: { userId: a.userId, examType: a.type, ...ACTIVE_CERT } }) : null;
+    const passedNow = done && finishedCount >= FINAL_EXAM_MAX_ATTEMPTS && isPassed(finishedOthers.slice(0, FINAL_EXAM_MAX_ATTEMPTS).map((x) => x.scorePercent));
+    const certificate = passedNow ? await this.prisma.certificate.findFirst({ where: { userId: a.userId, examType: a.type, ...ACTIVE_CERT } }) : null;
     return {
       ...attemptSummary(a),
       remainingMs: remainingMs(a),
@@ -701,17 +747,25 @@ export class FinalExamService {
     await this.expireOverdue(userId);
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: userBrief });
     if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
-    const [attempts, certificates, lock] = await Promise.all([
+    const [attempts, certificates, lock, access, from20, from50] = await Promise.all([
       this.prisma.finalExamAttempt.findMany({ where: { userId }, orderBy: { startedAt: "asc" } }),
       this.prisma.certificate.findMany({ where: { userId }, orderBy: { issuedAt: "asc" } }),
       this.examLock(userId),
+      this.adminAccessState(userId),
+      countFrom(this.prisma, userId, "Q20"),
+      countFrom(this.prisma, userId, "Q50"),
     ]);
+    const fromOf = { Q20: from20, Q50: from50 };
     return {
       user,
       unlocked: lock.unlocked,
       remainingTopics: lock.remainingTopics,
+      access,
       types: (["Q20", "Q50"] as const).map((type) => {
-        const list = attempts.filter((a) => a.type === type && a.archivedAt === null);
+        const from = fromOf[type];
+        const open = attempts.filter((a) => a.type === type && a.archivedAt === null);
+        const list = from ? open.filter((a) => a.startedAt >= from) : open;
+        const previousPeriod = from ? open.filter((a) => a.startedAt < from) : [];
         const cert = certificates.find((c) => c.examType === type && c.archivedAt === null);
         return {
           type,
@@ -721,6 +775,10 @@ export class FinalExamService {
           average: averagePercent(list.filter((a) => a.status !== "IN_PROGRESS").map((a) => a.scorePercent)),
           attempts: list.map(attemptSummary),
           archivedCount: attempts.filter((a) => a.type === type && a.archivedAt !== null).length,
+          /** Admin yangilashidan oldingi urinishlar (hisobga kirmaydi, tarixda). */
+          previousPeriodAttempts: previousPeriod.map(attemptSummary),
+          countFrom: from?.toISOString() ?? null,
+          hasActive: open.some((a) => a.status === "IN_PROGRESS"),
           certificate: cert ? { certificateNumber: cert.certificateNumber, averagePercent: cert.averagePercent, issuedAt: cert.issuedAt, fullName: cert.fullName } : null,
           // To'liq nollashda arxivlangan (o'quvchidan yashirilgan) sertifikatlar — faqat admin ko'radi.
           archivedCertificates: certificates
@@ -817,5 +875,157 @@ export class FinalExamService {
       );
       return { userId, attempts: attempts.count, certificates: certificates.count };
     });
+  }
+
+  // ── Admin: imtihonni shaxsan ochish va urinishlarni yangilash ──
+
+  /** Ochishga to'siqlar (adminga ko'rsatiladi). course — faqat "shu shartsiz" belgisi bilan chetlab o'tiladi. */
+  private async grantBlockers(userId: string): Promise<{ hard: string[]; course: { blocked: boolean; remainingTopics: number } }> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isActive: true, siteAccessBlocked: true, type: true, centerAccess: true, paymentStatus: true, subscriptionUntil: true, subscriptionUnlimited: true },
+    });
+    if (!user) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const hard: string[] = [];
+    if (!user.isActive) hard.push("ACCOUNT_BLOCKED");
+    if (user.siteAccessBlocked) hard.push("SITE_CLOSED");
+    if (!computeCourseAccess(user)) hard.push(user.type === "CENTER" ? "CENTER_ACCESS_DISABLED" : "NO_TARIFF");
+    const lock = await this.examLock(userId);
+    return { hard, course: { blocked: !lock.unlocked, remainingTopics: lock.remainingTopics } };
+  }
+
+  /** Admin sahifasi: jadval holati, shaxsiy ruxsat (kim, qachongacha), to'siqlar, urinishlar soni. */
+  async adminAccessState(userId: string) {
+    const now = new Date();
+    const window = examWindow(now);
+    const [grant, blockers, types] = await Promise.all([
+      this.prisma.finalExamAccessGrant.findFirst({ where: activeGrantWhere(userId, now), orderBy: { grantedAt: "desc" } }),
+      this.grantBlockers(userId),
+      Promise.all(
+        (["Q20", "Q50"] as const).map(async (type) => {
+          const [list, active] = await Promise.all([this.counted(userId, type), this.activeAttempt(userId, type)]);
+          return { type, used: list.length, max: FINAL_EXAM_MAX_ATTEMPTS, hasActive: Boolean(active) };
+        }),
+      ),
+    ]);
+    const admin = grant?.grantedById ? await this.prisma.admin.findUnique({ where: { id: grant.grantedById }, select: { name: true, login: true } }) : null;
+    return {
+      window: windowDto(window),
+      grant: grant ? { ...grantDto(grant)!, grantedBy: admin ? admin.name || admin.login : null } : null,
+      blockers: blockers.hard,
+      course: blockers.course,
+      types,
+    };
+  }
+
+  /** Ochish (yoki muddatni almashtirish). Bir foydalanuvchiga bitta faol ruxsat; requestId — takror bosish bir marta. */
+  async adminGrant(admin: AdminUser, ip: string, userId: string, input: { duration: GrantDuration; ignoreCourse?: boolean; requestId: string }) {
+    const done = await this.prisma.finalExamAccessGrant.findUnique({ where: { requestId: input.requestId } });
+    if (done) {
+      if (done.userId !== userId) throw conflict("REQUEST_ID_REUSED", "So'rov ID'si boshqa foydalanuvchiga ishlatilgan");
+      return { duplicate: true, ...(await this.adminAccessState(userId)) };
+    }
+    const blockers = await this.grantBlockers(userId);
+    if (blockers.hard.length) throw conflict("FINAL_EXAM_GRANT_BLOCKED", "Imtihonni ochib bo'lmaydi", { reasons: blockers.hard });
+    if (blockers.course.blocked && !input.ignoreCourse) {
+      throw conflict("FINAL_EXAM_COURSE_NOT_FINISHED", "Foydalanuvchi kursni tugatmagan", { remainingTopics: blockers.course.remainingTopics });
+    }
+    const now = new Date();
+    const expiresAt = grantExpiry(input.duration, now);
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        // Bir vaqtdagi ikki ochishda — navbat bilan (faol ruxsat bitta qoladi).
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`final-exam-grant:${userId}`}))`;
+        const prev = await activeGrant(tx, userId, now);
+        if (prev) await tx.finalExamAccessGrant.update({ where: { id: prev.id }, data: { revokedAt: now, revokedById: admin.id } });
+        const g = await tx.finalExamAccessGrant.create({
+          data: { userId, expiresAt, ignoreCourse: Boolean(input.ignoreCourse), grantedById: admin.id, grantedAt: now, requestId: input.requestId },
+        });
+        await this.audit.log(
+          admin,
+          ip,
+          {
+            action: "final_exam.access_grant",
+            entityType: "user",
+            entityId: userId,
+            before: prev ? { grantId: prev.id, expiresAt: prev.expiresAt } : null,
+            after: { grantId: g.id, duration: input.duration, expiresAt, ignoreCourse: g.ignoreCourse, grantedAt: now },
+          },
+          tx,
+        );
+      });
+    } catch (err) {
+      // Parallel ikkinchi bosish (bir xil requestId) — birinchisi bajargan.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { duplicate: true, ...(await this.adminAccessState(userId)) };
+      throw err;
+    }
+    return { duplicate: false, ...(await this.adminAccessState(userId)) };
+  }
+
+  /** Yopish: yangi urinish boshlanmaydi, boshlangani oxirigacha davom etadi. Takror — o'zgarishsiz. */
+  async adminRevoke(admin: AdminUser, ip: string, userId: string) {
+    if (!(await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const now = new Date();
+    const closed = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`final-exam-grant:${userId}`}))`;
+      const g = await activeGrant(tx, userId, now);
+      if (!g) return 0;
+      await tx.finalExamAccessGrant.update({ where: { id: g.id }, data: { revokedAt: now, revokedById: admin.id } });
+      await this.audit.log(admin, ip, { action: "final_exam.access_revoke", entityType: "user", entityId: userId, before: { grantId: g.id, expiresAt: g.expiresAt }, after: { revokedAt: now } }, tx);
+      return 1;
+    });
+    return { closed: closed === 1, ...(await this.adminAccessState(userId)) };
+  }
+
+  /**
+   * Urinishlarni yangilash (20 talik, 50 talik yoki ikkalasi). Eski urinishlar o'chirilmaydi va arxivlanmaydi —
+   * faqat yangi hisobga kirmaydi. Tugallanmagan urinish buzilmaydi (oxirigacha yechiladi, eski davrga tegishli).
+   * Sertifikatlar saqlanadi. requestId — takror bosish bir marta.
+   */
+  async adminRefresh(admin: AdminUser, ip: string, userId: string, input: { types: FinalExamType[]; requestId: string }) {
+    if (!(await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw new NotFoundException("Foydalanuvchi topilmadi");
+    const types = [...new Set(input.types)].sort() as FinalExamType[];
+    const prior = await this.prisma.finalExamCountReset.findMany({ where: { requestId: input.requestId } });
+    if (prior.length) {
+      if (prior.some((r) => r.userId !== userId)) throw conflict("REQUEST_ID_REUSED", "So'rov ID'si boshqa foydalanuvchiga ishlatilgan");
+      return { duplicate: true, refreshed: prior.map((r) => ({ type: r.type, previousUsed: r.previousUsed })), ...(await this.adminAccessState(userId)) };
+    }
+    const now = new Date();
+    try {
+      const refreshed = await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`final-exam-refresh:${userId}`}))`;
+        const out: { type: FinalExamType; previousUsed: number; activeKept: boolean }[] = [];
+        for (const type of types) {
+          const from = await countFrom(tx, userId, type);
+          const used = await tx.finalExamAttempt.count({ where: { userId, type, ...COUNTED, ...(from ? { startedAt: { gte: from } } : {}) } });
+          const active = await tx.finalExamAttempt.count({ where: { userId, type, ...COUNTED, status: "IN_PROGRESS" } });
+          await tx.finalExamCountReset.create({ data: { userId, type, resetAt: now, adminId: admin.id, previousUsed: used, requestId: input.requestId } });
+          out.push({ type, previousUsed: used, activeKept: active > 0 });
+        }
+        await this.audit.log(admin, ip, { action: "final_exam.attempts_refresh", entityType: "user", entityId: userId, after: { types, refreshedAt: now, items: out } }, tx);
+        return out;
+      });
+      return { duplicate: false, refreshed, ...(await this.adminAccessState(userId)) };
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        return { duplicate: true, refreshed: [], ...(await this.adminAccessState(userId)) };
+      }
+      throw err;
+    }
+  }
+
+  /** Yakuniy imtihon admin sahifasi: hozir shaxsan ochilganlar. */
+  async adminGrants() {
+    const now = new Date();
+    const grants = await this.prisma.finalExamAccessGrant.findMany({
+      where: activeGrantWhere(undefined, now),
+      orderBy: { grantedAt: "desc" },
+      take: 500,
+      include: { user: { select: userBrief } },
+    });
+    const admins = new Map(
+      (await this.prisma.admin.findMany({ where: { id: { in: grants.flatMap((g) => (g.grantedById ? [g.grantedById] : [])) } }, select: { id: true, name: true, login: true } })).map((a) => [a.id, a.name || a.login]),
+    );
+    return { items: grants.map((g) => ({ ...grantDto(g)!, user: g.user, grantedBy: g.grantedById ? (admins.get(g.grantedById) ?? null) : null })) };
   }
 }

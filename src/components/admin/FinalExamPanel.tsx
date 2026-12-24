@@ -12,8 +12,11 @@ import { Badge } from "@/components/shared/Badge";
 import { Button } from "@/components/shared/Button";
 import { showToast } from "@/components/shared/Toast";
 import { EmptyState, LoadingBlock, Panel, Table, Td, Th } from "@/components/admin/ui";
+import { FinalExamAccess, type AdminExamAccess } from "@/components/admin/FinalExamAccess";
 
 export interface AdminFinalExamUser {
+  user?: { id: string; firstName: string | null; lastName: string | null; phone: string | null; login: string | null };
+  access?: AdminExamAccess;
   unlocked: boolean;
   remainingTopics: number;
   types: {
@@ -25,6 +28,9 @@ export interface AdminFinalExamUser {
     average: number | null;
     attempts: AttemptSummary[];
     archivedCount: number;
+    /** Admin yangilashidan oldingi urinishlar (hisobga kirmaydi). */
+    previousPeriodAttempts?: AttemptSummary[];
+    hasActive?: boolean;
     archivedCertificates?: { certificateNumber: string; averagePercent: number; issuedAt: string; fullName: string; archivedAt: string }[];
     certificate: { certificateNumber: string; averagePercent: number; issuedAt: string; fullName: string } | null;
   }[];
@@ -72,20 +78,6 @@ export function UserFinalExamPanel({ userId }: { userId: string }) {
     load();
   }, [load]);
 
-  async function reset(type: FinalExamType) {
-    setBusy(true);
-    try {
-      const res = await adminFetch<{ archived: number }>(`final-exam/users/${userId}/reset`, { json: { type } });
-      showToast({ tone: "success", message: `${EXAM_TYPE_LABEL[type]}: ${res.archived} ta urinish nolga qaytarildi` });
-      setConfirming(null);
-      load();
-    } catch (err) {
-      showToast({ tone: "danger", message: err instanceof Error ? err.message : "Bajarib bo'lmadi" });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   /** Ikkala tur: urinishlar, o'rtacha va sertifikat — nolga (POST …/restart). */
   async function restart() {
     setBusy(true);
@@ -112,6 +104,14 @@ export function UserFinalExamPanel({ userId }: { userId: string }) {
         <LoadingBlock />
       ) : (
         <div className="flex flex-col gap-5" data-testid="user-final-exam">
+          {data.access && (
+            <FinalExamAccess
+              userId={userId}
+              userName={[data.user?.firstName, data.user?.lastName].filter(Boolean).join(" ") || data.user?.phone || data.user?.login || "Foydalanuvchi"}
+              access={data.access}
+              onChange={load}
+            />
+          )}
           <p className="text-sm text-muted-foreground">
             {data.unlocked ? "Imtihon ochiq." : "Imtihon yopiq."}{" "}
             {data.remainingTopics > 0 ? `1–6-kunda ${data.remainingTopics} ta mavzu hali tugatilmagan.` : "1–6-kun mavzulari tugagan."}
@@ -172,28 +172,13 @@ export function UserFinalExamPanel({ userId }: { userId: string }) {
                     </span>
                   ))}
                 </div>
-                {t.attemptsUsed > 0 &&
-                  (confirming === t.type ? (
-                    <div className="flex gap-2">
-                      <Button variant="danger" size="sm" disabled={busy} onClick={() => reset(t.type)} data-testid={`final-reset-confirm-${t.type}`}>
-                        Ha, nolga qaytarish
-                      </Button>
-                      <Button variant="secondary" size="sm" onClick={() => setConfirming(null)}>
-                        Bekor
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button variant="secondary" size="sm" onClick={() => setConfirming(t.type)} data-testid={`final-reset-${t.type}`}>
-                      Urinishlarni nolga qaytarish
-                    </Button>
-                  ))}
+                {(t.previousPeriodAttempts?.length ?? 0) > 0 && (
+                  <span className="text-xs text-muted-foreground" data-testid={`final-previous-${t.type}`}>
+                    yangilashdan oldingi: {t.previousPeriodAttempts!.length} ta (hisobga kirmaydi)
+                  </span>
+                )}
               </div>
-              {confirming === t.type && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Urinishlar arxivlanadi (tarix saqlanadi) va o&apos;quvchi yana 10 ta urinish oladi. Berilgan sertifikat o&apos;zgarmaydi.
-                </p>
-              )}
-              {t.attempts.length === 0 ? (
+              {t.attempts.length === 0 && !t.previousPeriodAttempts?.length ? (
                 <EmptyState>Hali topshirmagan</EmptyState>
               ) : (
                 <div className="mt-3">
@@ -210,13 +195,14 @@ export function UserFinalExamPanel({ userId }: { userId: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {t.attempts.map((a, i) => {
+                      {[...(t.previousPeriodAttempts ?? []).map((a) => ({ ...a, previous: true })), ...t.attempts.map((a) => ({ ...a, previous: false }))].map((a, idx) => {
+                        const i = a.previous ? idx : idx - (t.previousPeriodAttempts?.length ?? 0);
                         const mistakes = a.correct !== null ? a.total - a.correct : null;
                         const open = openAttempt === a.id;
                         return (
                           <Fragment key={a.id}>
-                            <tr data-testid="admin-final-row">
-                              <Td className="font-mono">{i + 1}</Td>
+                            <tr data-testid="admin-final-row" className={a.previous ? "opacity-60" : undefined}>
+                              <Td className="font-mono">{a.previous ? <span className="text-xs text-muted-foreground" title="Yangilashdan oldin — hisobga kirmaydi">eski {i + 1}</span> : i + 1}</Td>
                               <Td className="whitespace-nowrap">{formatDateTime(a.startedAt)}</Td>
                               <Td className="font-mono whitespace-nowrap">{a.correct !== null ? `${a.correct}/${a.total}` : `${a.answered}/${a.total} javob`}</Td>
                               <Td className="font-mono font-semibold">{a.percent !== null ? formatPercent(a.percent) : "—"}</Td>
