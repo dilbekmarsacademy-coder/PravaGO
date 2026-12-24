@@ -58,14 +58,16 @@ export default function ResultsPage() {
         <>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="results-totals">
             {[
-              [L.attempts, String(data.attempts)],
-              [L.passedCount, String(data.passed)],
-              [L.average, data.averageCorrect === null ? "—" : String(data.averageCorrect).replace(".", ",")],
-              [L.best, data.bestCorrect === null ? "—" : String(data.bestCorrect)],
-            ].map(([k, v]) => (
+              [L.attempts, String(data.attempts), ""],
+              [L.passedCount, String(data.passed), ""],
+              // Savollar soni hamma urinishda bir xil bo'lsa: "24/30 · 80%", aks holda faqat foiz.
+              [L.average, data.averagePercent === null ? "—" : `${data.averagePercent}%`, data.sameTotal && data.averageCorrect !== null ? `${String(data.averageCorrect).replace(".", ",")}/${data.sameTotal}` : ""],
+              [L.best, data.best ? `${data.best.percent}%` : "—", data.best && data.sameTotal ? `${data.best.correct}/${data.best.total}` : ""],
+            ].map(([k, v, sub]) => (
               <div key={k} className="rounded-2xl border border-border bg-card px-4 py-3">
                 <dt className="text-xs text-muted-foreground">{k}</dt>
                 <dd className="font-mono text-2xl font-bold text-foreground tabular-nums">{v}</dd>
+                {sub && <dd className="font-mono text-xs text-muted-foreground tabular-nums">{sub}</dd>}
               </div>
             ))}
           </dl>
@@ -90,8 +92,9 @@ export default function ResultsPage() {
                   >
                     {r.passed ? M.passed : M.failed}
                   </span>
-                  <span className="font-mono text-lg font-bold text-foreground tabular-nums">
+                  <span className="text-right font-mono text-lg leading-tight font-bold text-foreground tabular-nums">
                     {r.correct}/{r.total}
+                    <span className="block text-xs font-semibold text-muted-foreground">{r.total ? Math.round((r.correct / r.total) * 100) : 0}%</span>
                   </span>
                   <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
                 </Link>

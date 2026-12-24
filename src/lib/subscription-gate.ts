@@ -3,7 +3,8 @@
 // bo'lim bosilsa — hodisa; kabinet qobig'i oynani ko'rsatadi. Qobiq ochiq bo'lmasa
 // (masalan, test sahifasi) — kabinetga oyna bilan qaytiladi. /tolov ga majburan yuborilmaydi.
 
-export type GateKind = "subscription" | "premium";
+/** "exam" — imtihon bepul urinishi ishlatilgan (alohida matn). */
+export type GateKind = "subscription" | "premium" | "exam";
 
 const EVENT = "pravaishonch:subscription-gate";
 let listeners = 0;

@@ -12,6 +12,11 @@ import { useLocale } from "@/lib/i18n/useLocale";
 import { AnswerOption } from "@/components/test/AnswerOption";
 import { QuestionImage } from "@/components/test/QuestionImage";
 
+/** Izoh matni ko'pincha "Izoh: ..." bilan boshlanadi — sarlavha bilan takrorlanmasin. */
+export function stripExplanationLabel(text: string): string {
+  return text.replace(/^\s*(izoh|изоҳ|изох|пояснение|объяснение)\s*[:.\-–—]\s*/iu, "");
+}
+
 export function ReviewItem({ item, meta }: { item: MockExamReviewItem; meta?: string }) {
   const { t, locale } = useLocale();
   const L = t.kv2.mockExam;
@@ -60,7 +65,7 @@ export function ReviewItem({ item, meta }: { item: MockExamReviewItem; meta?: st
       {item.explanation ? (
         <div className="mt-3 rounded-xl bg-foreground/[0.04] px-3 py-2.5 text-sm text-foreground/90" data-testid="review-explanation">
           <p className="text-xs font-semibold text-muted-foreground">{L.explanation}</p>
-          <p className="mt-0.5 whitespace-pre-line">{localize(item.explanation, locale)}</p>
+          <p className="mt-0.5 whitespace-pre-line">{stripExplanationLabel(localize(item.explanation, locale))}</p>
         </div>
       ) : item.explanationLocked ? (
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="review-explanation-locked">

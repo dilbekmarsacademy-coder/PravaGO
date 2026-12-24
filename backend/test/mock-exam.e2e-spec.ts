@@ -186,9 +186,11 @@ describe("imtihon topshirish", () => {
     expect(review.items.every((i) => i.correctOptionId && i.explanation)).toBe(true);
     expect(review.items[0].question.source.uz).toMatch(/^\d-bilet$/);
 
-    const results = (await http().get("/mock-exam/results").set(auth.paid).expect(200)).body as { attempts: number; bestCorrect: number; averageCorrect: number };
+    const results = (await http().get("/mock-exam/results").set(auth.paid).expect(200)).body as { attempts: number; bestCorrect: number; averageCorrect: number; sameTotal: number | null; best: unknown };
     expect(results.attempts).toBeGreaterThanOrEqual(4);
     expect(results.bestCorrect).toBe(5);
+    expect(results).toMatchObject({ sameTotal: N, best: { correct: 5, total: N, percent: Math.round((5 / N) * 100) } });
+    expect(typeof (results as unknown as { averagePercent: number }).averagePercent).toBe("number");
     const mistakes = (await http().get("/mock-exam/mistakes").set(auth.paid).expect(200)).body as { exams: number; total: number; items: { result: string }[] };
     expect(mistakes.total).toBeGreaterThan(0);
     expect(mistakes.items.every((i) => i.result !== "correct")).toBe(true);
@@ -244,6 +246,32 @@ describe("imtihon topshirish", () => {
     await http().post(`/mock-exam/${s.id}/finish`).set(auth.paid).expect(200);
   });
 
+  it("takror savollar: matn+variant+rasm mazmuni bir xil — bitta; matni bir xil, rasmi boshqa — alohida; admin soni ko'radi", async () => {
+    const mk = (sha: string) => prisma.mediaAsset.create({ data: { kind: "question", mime: "image/webp", width: 1, height: 1, size: 1, sha256: sha, public: true, data: Buffer.from([1]) } });
+    const [a1, a2, b] = [await mk("a".repeat(64)), await mk("a".repeat(64)), await mk("b".repeat(64))];
+    const topic = await prisma.topic.create({ data: { slug: `${SLUG}img`, title: "3-bilet", kind: "collection", published: true, groupId } });
+    const opts = () => ({ create: [{ order: 1, text: "Ha", isCorrect: true }, { order: 2, text: "Yo'q", isCorrect: false }] });
+    for (const [i, m] of [a1, a2, b].entries()) {
+      await prisma.question.create({ data: { topicId: topic.id, order: i + 1, text: "Ushbu belgi nimani anglatadi?", keyword: "K", imageUrl: `http://localhost:3001/media/${m.id}.webp`, options: opts() } });
+    }
+    await configureAdminEnv();
+    await createTestAdmin(prisma, ADMIN, ADMIN_PASSWORD);
+    const admin = await adminHeaders(app, ADMIN, ADMIN_PASSWORD, "10.41.0.2");
+    // N ta oddiy + 2 ta (a1 va a2 bir xil rasm, b boshqa).
+    expect((await http().get("/admin/mock-exam/settings").set(admin).expect(200)).body.available).toBe(N + 2);
+    expect((await http().get("/mock-exam").set(auth.paid).expect(200)).body.available).toBe(N + 2);
+    await prisma.topic.delete({ where: { id: topic.id } });
+    await prisma.mediaAsset.deleteMany({ where: { id: { in: [a1.id, a2.id, b.id] } } });
+  });
+
+  it("savollar yetmasa — 409, bepul urinish sarflanmaydi", async () => {
+    await setSettings(N + 1);
+    const before = (await http().get("/mock-exam").set(auth.other).expect(200)).body as { attemptsUsed: number };
+    const res = (await http().post("/mock-exam").set(auth.other).expect(409)).body;
+    expect(res).toMatchObject({ code: "MOCK_EXAM_NOT_ENOUGH", available: N, required: N + 1 });
+    expect(((await http().get("/mock-exam").set(auth.other).expect(200)).body as { attemptsUsed: number }).attemptsUsed).toBe(before.attemptsUsed);
+  });
+
   it("savollar yetmasa — 409; sozlamalar keyin o'zgarsa eski natija buzilmaydi; savol tahriri nusxaga ta'sir qilmaydi", async () => {
     await setSettings(N + 1);
     expect((await http().post("/mock-exam").set(auth.other).expect(409)).body.code).toBe("MOCK_EXAM_NOT_ENOUGH");
@@ -288,4 +316,4 @@ describe("imtihon topshirish", () => {
   });
 });
 
-void groupId;
+

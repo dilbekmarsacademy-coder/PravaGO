@@ -38,7 +38,7 @@ export default function MockExamPage() {
   function handleStartClick() {
     if (!data) return;
     if (data.active) return router.push(`/kabinet/imtihon-topshirish/${data.active.id}`);
-    if (outOfFree) return requestSubscriptionGate("subscription");
+    if (outOfFree) return requestSubscriptionGate("exam");
     setConfirm(true);
   }
 
@@ -53,7 +53,7 @@ export default function MockExamPage() {
       // Ikkinchi qurilmada boshlangan — o'sha urinishga.
       const attemptId = (e?.details as { attemptId?: string } | undefined)?.attemptId;
       if (e?.code === "MOCK_EXAM_ACTIVE" && attemptId) return router.push(`/kabinet/imtihon-topshirish/${attemptId}`);
-      if (e?.code === "MOCK_EXAM_SUBSCRIPTION_REQUIRED") requestSubscriptionGate("subscription");
+      if (e?.code === "MOCK_EXAM_SUBSCRIPTION_REQUIRED") requestSubscriptionGate("exam");
       setConfirm(false);
       setBusy(false);
       load();
@@ -103,7 +103,7 @@ export default function MockExamPage() {
               {L.activeNote(formatClock(Math.round(data.active.remainingMs / 1000)))}
             </p>
           )}
-          {notEnough && !data.active && <p className="mt-2 text-sm text-muted-foreground">{L.notEnough(data.available)}</p>}
+          {notEnough && !data.active && <p className="mt-2 text-sm text-muted-foreground">{L.notEnough(data.available, data.settings.questions)}</p>}
 
           <Button className="mt-5" onClick={handleStartClick} disabled={notEnough && !data.active} data-testid="mock-exam-start">
             <PlayIcon className="size-4" aria-hidden />

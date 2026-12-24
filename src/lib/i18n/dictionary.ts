@@ -404,6 +404,8 @@ export interface Dictionary {
     bookmark: string;
     unbookmark: string;
     zoomImage: string;
+    imageFailed: string;
+    imageRetry: string;
     closeImage: string;
     /** Kattalashgan rasmga yana bosish — asl holatiga qaytaradi. */
     shrinkImage: string;
@@ -653,7 +655,7 @@ export interface Dictionary {
       freeLeft: (n: number) => string; unlimited: string; freeUsed: string;
       start: string; starting: string; resume: string; activeNote: (time: string) => string;
       confirmTitle: string; confirmDesc: string; confirmStart: string; cancel: string;
-      notEnough: (n: number) => string; error: string; retry: string;
+      notEnough: (n: number, need: number) => string; error: string; retry: string;
       timeLeft: string; question: (n: number, total: number) => string; questionNo: (n: number) => string; answeredOf: (a: number, total: number) => string;
       prev: string; next: string; finish: string; finishing: string;
       finishTitle: string; finishUnanswered: (n: number) => string; finishAll: string; finishConfirm: string; backToExam: string;
@@ -693,7 +695,7 @@ export interface Dictionary {
       locked: string;
       course: string; courseDesc: string; courseOpen: string;
     };
-    gate: { title: string; desc: string; premiumTitle: string; premiumDesc: string; toTariffs: string; close: string };
+    gate: { title: string; desc: string; premiumTitle: string; premiumDesc: string; examTitle: string; examDesc: string; toTariffs: string; close: string };
     tickets: { title: string; desc: string; empty: string; questions: (n: number) => string; passed: string; best: (p: number) => string; open: string; loadError: string; retry: string };
     training: { title: string; desc: string; day: (n: number) => string; needsVideo: string; toLesson: string; start: string; empty: string; videoFree: string };
     subscription: {

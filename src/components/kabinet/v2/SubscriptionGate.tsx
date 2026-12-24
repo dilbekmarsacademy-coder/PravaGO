@@ -38,12 +38,13 @@ export default function SubscriptionGateHost() {
   }, [pathname, router]);
 
   const premium = kind === "premium";
+  const exam = kind === "exam";
   return (
     <Modal
       open={kind !== null}
       onOpenChange={(open) => !open && setKind(null)}
-      title={premium ? t.kv2.gate.premiumTitle : t.kv2.gate.title}
-      description={premium ? t.kv2.gate.premiumDesc : t.kv2.gate.desc}
+      title={premium ? t.kv2.gate.premiumTitle : exam ? t.kv2.gate.examTitle : t.kv2.gate.title}
+      description={premium ? t.kv2.gate.premiumDesc : exam ? t.kv2.gate.examDesc : t.kv2.gate.desc}
       icon={
         <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-neon-orange/20 to-gold/20 text-gold ring-1 ring-gold/30">
           {premium ? <CrownIcon className="size-6" aria-hidden /> : <LockKeyholeIcon className="size-6" aria-hidden />}

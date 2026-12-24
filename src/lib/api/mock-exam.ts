@@ -2,6 +2,7 @@
 // javob, izoh va kalit so'z kelmaydi — faqat yakunlangach tahlilda.
 
 import { authFetch } from "./session";
+import { resolveAssetUrl } from "./test";
 import type { LocalizedText } from "@/lib/i18n/localized";
 
 export type MockExamStatus = "in_progress" | "finished" | "expired";
@@ -78,6 +79,10 @@ export interface MockExamResults {
   passed: number;
   averageCorrect: number | null;
   bestCorrect: number | null;
+  /** Hamma urinishda savollar soni bir xil bo'lsa — o'sha son, aks holda null. */
+  sameTotal: number | null;
+  averagePercent: number | null;
+  best: { correct: number; total: number; percent: number } | null;
   items: MockExamSummary[];
 }
 
@@ -91,10 +96,18 @@ const base = "/mock-exam";
 export const getMockExamOverview = () => authFetch<MockExamOverview>(base);
 export const startMockExam = () => authFetch<MockExamState>(base, { method: "POST" });
 export const getMockExam = (id: string) => authFetch<MockExamState>(`${base}/${encodeURIComponent(id)}`);
-export const getMockExamQuestions = (id: string) => authFetch<MockExamQuestion[]>(`${base}/${encodeURIComponent(id)}/questions`);
+// Backend rasm yo'lini nisbiy (/media/...) beradi — API manziliga aylantiriladi.
+function withAssets<T extends MockExamQuestionContent>(q: T): T {
+  return { ...q, imageUrl: resolveAssetUrl(q.imageUrl), ...(q.imageSmallUrl ? { imageSmallUrl: resolveAssetUrl(q.imageSmallUrl) ?? undefined } : {}) };
+}
+const withItemAssets = <T extends { question: MockExamQuestionContent }>(item: T): T => ({ ...item, question: withAssets(item.question) });
+
+export const getMockExamQuestions = (id: string) =>
+  authFetch<MockExamQuestion[]>(`${base}/${encodeURIComponent(id)}/questions`).then((qs) => qs.map(withItemAssets));
 export const answerMockExam = (id: string, position: number, optionId: string) =>
   authFetch<MockExamState>(`${base}/${encodeURIComponent(id)}/answers`, { method: "POST", body: JSON.stringify({ position, optionId }) });
 export const finishMockExam = (id: string) => authFetch<MockExamState>(`${base}/${encodeURIComponent(id)}/finish`, { method: "POST" });
-export const getMockExamReview = (id: string) => authFetch<{ summary: MockExamSummary; items: MockExamReviewItem[] }>(`${base}/${encodeURIComponent(id)}/review`);
+export const getMockExamReview = (id: string) =>
+  authFetch<{ summary: MockExamSummary; items: MockExamReviewItem[] }>(`${base}/${encodeURIComponent(id)}/review`).then((r) => ({ ...r, items: r.items.map(withItemAssets) }));
 export const getMockExamResults = () => authFetch<MockExamResults>(`${base}/results`);
-export const getMockExamMistakes = () => authFetch<MockExamMistakes>(`${base}/mistakes`);
+export const getMockExamMistakes = () => authFetch<MockExamMistakes>(`${base}/mistakes`).then((m) => ({ ...m, items: m.items.map(withItemAssets) }));

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Maximize2Icon, XIcon } from "lucide-react";
+import { ImageOffIcon, Maximize2Icon, RotateCcwIcon, XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/useLocale";
 
@@ -43,6 +43,9 @@ function zoomedWidth(ratio: number): number {
 export function QuestionImage({ src, smallSrc, alt, width, height, variant = "test" }: QuestionImageProps) {
   const { t } = useLocale();
   const [loaded, setLoaded] = useState(false);
+  // Yuklanmagan rasm: abadiy skelet o'rniga xabar va "Qayta urinish" (qayta so'rov — yangi manzil bilan, kesh chetlab o'tiladi).
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [zoom, setZoom] = useState<{ src: string; from: DOMRect } | null>(null);
   // Asl joy kattalashgan rasm qaytib kelguncha bo'sh turadi.
   const [hidden, setHidden] = useState(false);
@@ -50,6 +53,8 @@ export function QuestionImage({ src, smallSrc, alt, width, height, variant = "te
   const imgRef = useRef<HTMLImageElement | null>(null);
   const w = width ?? FALLBACK_WIDTH;
   const h = height ?? FALLBACK_HEIGHT;
+  const bust = (u: string) => (retry ? `${u}${u.includes("?") ? "&" : "?"}r=${retry}` : u);
+  const onError = useCallback(() => setFailed(true), []);
 
   const open = useCallback(() => {
     const trigger = triggerRef.current;
@@ -69,7 +74,38 @@ export function QuestionImage({ src, smallSrc, alt, width, height, variant = "te
     imgRef.current = el;
     // Keshdan darhol yuklangan rasmda onLoad kelmasligi mumkin.
     if (el?.complete && el.naturalWidth) setLoaded(true);
+    else if (el?.complete && el.currentSrc && !el.naturalWidth) setFailed(true);
   }, []);
+
+  if (failed) {
+    return (
+      <div
+        role="alert"
+        data-testid="question-image-failed"
+        style={{ maxWidth: `calc(var(--img-max-h) * ${w / h})`, aspectRatio: `${w} / ${h}` }}
+        className={cn(
+          "mx-auto flex w-full flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border bg-surface-2 p-4 text-center",
+          variant === "test" ? "[--img-max-h:42dvh]" : "[--img-max-h:min(40dvh,22rem)]",
+        )}
+      >
+        <ImageOffIcon className="size-6 text-muted-foreground" aria-hidden />
+        <p className="text-sm font-semibold text-foreground">{t.testSession.imageFailed}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setLoaded(false);
+            setRetry((n) => n + 1);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-foreground hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          data-testid="question-image-retry"
+        >
+          <RotateCcwIcon className="size-4" aria-hidden />
+          {t.testSession.imageRetry}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -96,8 +132,9 @@ export function QuestionImage({ src, smallSrc, alt, width, height, variant = "te
           // eslint-disable-next-line @next/next/no-img-element
           <img
             ref={setImg}
-            src={src}
-            srcSet={`${smallSrc} 800w, ${src} 1600w`}
+            key={retry}
+            src={bust(src)}
+            srcSet={`${bust(smallSrc)} 800w, ${bust(src)} 1600w`}
             sizes="(min-width: 1024px) 50vw, 100vw"
             alt={alt}
             width={w}
@@ -105,12 +142,14 @@ export function QuestionImage({ src, smallSrc, alt, width, height, variant = "te
             loading={variant === "test" ? "eager" : "lazy"}
             fetchPriority={variant === "test" ? "high" : "auto"}
             onLoad={() => setLoaded(true)}
+            onError={onError}
             className={cn("block h-auto w-full transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
           />
         ) : (
           <Image
+            key={retry}
             ref={setImg}
-            src={src}
+            src={bust(src)}
             alt={alt}
             width={w}
             height={h}
@@ -120,6 +159,7 @@ export function QuestionImage({ src, smallSrc, alt, width, height, variant = "te
             loading={variant === "test" ? "eager" : "lazy"}
             fetchPriority={variant === "test" ? "high" : "auto"}
             onLoad={() => setLoaded(true)}
+            onError={onError}
             className={cn("block h-auto w-full transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
           />
         )}

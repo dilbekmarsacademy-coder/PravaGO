@@ -205,7 +205,8 @@ export class MockExamService {
     }
     const pool = await this.pool();
     if (pool.length < settings.questions) {
-      throw conflict("MOCK_EXAM_NOT_ENOUGH", `Biletlarda ${pool.length} ta savol bor`, { available: pool.length });
+      // Urinish yaratilmaydi — bepul urinish sarflanmaydi.
+      throw conflict("MOCK_EXAM_NOT_ENOUGH", "Imtihon uchun takrorsiz savollar yetarli emas", { available: pool.length, required: settings.questions });
     }
     const ids = shuffle(pool.map((q) => q.id)).slice(0, settings.questions);
     const questions = await this.prisma.question.findMany({
@@ -346,11 +347,19 @@ export class MockExamService {
     const rows = await this.prisma.mockExamAttempt.findMany({ where: { userId, status: { not: "in_progress" } }, orderBy: { startedAt: "desc" }, take: 100 });
     const items = rows.map((r) => summary(r));
     const avg = items.length ? Math.round((items.reduce((a, r) => a + r.correct, 0) / items.length) * 10) / 10 : null;
+    const pct = (r: { correct: number; total: number }) => (r.total ? (r.correct / r.total) * 100 : 0);
+    // Savollar soni urinishlarda har xil bo'lishi mumkin (admin sozlamasi o'zgargan) — foiz asosiy.
+    const totals = new Set(items.map((r) => r.total));
+    const best = items.reduce<MockExamSummaryDto | null>((b, r) => (!b || pct(r) > pct(b) ? r : b), null);
     return {
       attempts: items.length,
       passed: items.filter((r) => r.passed).length,
       averageCorrect: avg,
       bestCorrect: items.length ? Math.max(...items.map((r) => r.correct)) : null,
+      /** Hamma urinishda savollar soni bir xil bo'lsa — o'sha son, aks holda null (faqat foiz ko'rsatiladi). */
+      sameTotal: totals.size === 1 ? [...totals][0] : null,
+      averagePercent: items.length ? Math.round(items.reduce((a, r) => a + pct(r), 0) / items.length) : null,
+      best: best ? { correct: best.correct, total: best.total, percent: Math.round(pct(best)) } : null,
       items,
     };
   }
@@ -389,8 +398,10 @@ export class MockExamService {
 
   // ── Admin ──
 
-  async getSettings(): Promise<MockExamSettings> {
-    return loadMockExamSettings(this.prisma);
+  /** Sozlamalar + biletlardagi takrorsiz savollar soni (savollar soni shundan oshsa, imtihon boshlanmaydi). */
+  async getSettings(): Promise<MockExamSettings & { available: number }> {
+    const [settings, pool] = await Promise.all([loadMockExamSettings(this.prisma), this.pool()]);
+    return { ...settings, available: pool.length };
   }
 
   async setSettings(admin: AdminUser, ip: string, input: MockExamSettings): Promise<MockExamSettings> {
