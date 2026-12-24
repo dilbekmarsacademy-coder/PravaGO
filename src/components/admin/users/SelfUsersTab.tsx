@@ -1,5 +1,6 @@
 "use client";
 
+import { ExamAccessBadge } from "@/components/admin/users/ExamAccessBadge";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { DownloadIcon, SearchIcon } from "lucide-react";
@@ -22,6 +23,7 @@ export default function SelfUsersTab() {
   const [payment, setPayment] = useState("");
   const [activity, setActivity] = useState("");
   const [access, setAccess] = useState("");
+  const [examAccess, setExamAccess] = useState("");
   const [accessRequest, setAccessRequest] = useState<{ targets: SiteAccessTarget[]; blocked: boolean } | null>(null);
   const selection = useRowSelection();
   const target = (u: AdminUserRow): SiteAccessTarget => ({ id: u.id, name: fullName(u), siteAccessBlocked: u.siteAccessBlocked });
@@ -47,6 +49,7 @@ export default function SelfUsersTab() {
     ...(payment ? { payment } : {}),
     ...(activity ? { activity } : {}),
     ...(access ? { access } : {}),
+    ...(examAccess ? { examAccess } : {}),
   });
   const paramString = params.toString();
 
@@ -131,6 +134,18 @@ export default function SelfUsersTab() {
             <option value="blocked">Yopilganlar</option>
             <option value="open">Ochiqlar</option>
           </Select>
+          <Select
+            value={examAccess}
+            onChange={(e) => {
+              setExamAccess(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Yakuniy imtihon"
+            data-testid="filter-exam-access"
+          >
+            <option value="">Imtihon: hammasi</option>
+            <option value="granted">Imtihon ochilganlar</option>
+          </Select>
         </div>
         {error && <ErrorBlock message={error} onRetry={load} />}
         <BulkSiteAccessBar
@@ -188,6 +203,11 @@ export default function SelfUsersTab() {
                       {u.siteAccessBlocked && (
                         <span className="mt-1 block">
                           <SiteClosedBadge blockedAt={u.blockedAt} reason={u.blockReason} />
+                        </span>
+                      )}
+                      {u.examAccess && (
+                        <span className="mt-1 block">
+                          <ExamAccessBadge expiresAt={u.examAccess.expiresAt} />
                         </span>
                       )}
                     </Td>

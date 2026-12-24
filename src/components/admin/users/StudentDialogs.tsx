@@ -27,6 +27,8 @@ export interface StudentCredentials {
 }
 
 export interface StudentRow {
+  /** Yakuniy imtihon shaxsan ochilgan; yo'q — null. */
+  examAccess?: { expiresAt: string | null } | null;
   id: string;
   firstName: string | null;
   lastName: string | null;

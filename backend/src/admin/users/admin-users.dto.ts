@@ -21,6 +21,11 @@ export class UsersQueryDto extends PageQueryDto {
   @IsIn(["blocked", "open"])
   access?: "blocked" | "open";
 
+  /** granted — yakuniy imtihon admin tomonidan shaxsan ochilganlar. */
+  @IsOptional()
+  @IsIn(["granted"])
+  examAccess?: "granted";
+
   @IsOptional()
   @IsIn(["registeredAt", "lastActiveAt", "name", "progress"])
   sort: "registeredAt" | "lastActiveAt" | "name" | "progress" = "registeredAt";

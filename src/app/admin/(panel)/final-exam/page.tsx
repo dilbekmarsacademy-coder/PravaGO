@@ -7,6 +7,7 @@ import { formatDateTime, formatPhone } from "@/lib/admin/format";
 import { fullName, type Paged } from "@/lib/admin/types";
 import { EXAM_TYPE_LABEL, formatPercent, type FinalExamType } from "@/lib/api/final-exam";
 import { Badge } from "@/components/shared/Badge";
+import { FinalExamGrantsPanel } from "@/components/admin/FinalExamGrantsPanel";
 import { EmptyState, ErrorBlock, LoadingBlock, PageHeader, Pagination, Panel, Table, Td, TextInput, Th } from "@/components/admin/ui";
 
 interface Row {
@@ -50,8 +51,9 @@ export default function AdminFinalExamPage() {
     <>
       <PageHeader
         title="Yakuniy imtihon"
-        subtitle={data ? `Topshirganlar: ${data.total} · urinishlarni nolga qaytarish — foydalanuvchi sahifasida` : "7-kun: 20 talik va 50 talik ichki imtihon natijalari"}
+        subtitle={data ? `Topshirganlar: ${data.total} · shaxsan ochish va urinishlarni yangilash — foydalanuvchi sahifasida` : "7-kun: 20 talik va 50 talik ichki imtihon natijalari"}
       />
+      <FinalExamGrantsPanel />
       <div className="mb-4">
         <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, familiya yoki telefon" className="sm:max-w-xs" name="final-search" />
       </div>

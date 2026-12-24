@@ -1,3 +1,4 @@
+import { activeGrantWhere } from "../../final-exam/exam-access";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -27,6 +28,8 @@ export interface StudentCredentials extends StudentSummary {
 }
 
 export interface StudentRow {
+  /** Yakuniy imtihon shaxsan ochilgan (muddati); yo\'q — null. */
+  examAccess: { expiresAt: Date | null } | null;
   id: string;
   firstName: string | null;
   lastName: string | null;
@@ -140,12 +143,13 @@ export class StudentsService {
     if (query.status === "active") and.push({ isActive: true });
     if (query.status === "inactive") and.push({ isActive: false });
     if (query.status === "blocked") and.push({ siteAccessBlocked: true });
+    if (query.examAccess === "granted") and.push({ finalExamGrants: { some: activeGrantWhere(undefined, new Date()) } });
     const where: Prisma.UserWhereInput = { AND: and };
     const [total, users] = await Promise.all([
       this.prisma.user.count({ where }),
       this.prisma.user.findMany({
         where,
-        select: ROW_SELECT,
+        select: { ...ROW_SELECT, finalExamGrants: { where: activeGrantWhere(undefined, new Date()), select: { expiresAt: true }, take: 1 } },
         orderBy: { createdAt: "desc" },
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
@@ -153,8 +157,9 @@ export class StudentsService {
     ]);
     const topics = await loadCourseTopics(this.prisma);
     const best = await loadBestPercents(this.prisma, users.map((u) => u.id));
-    const items: StudentRow[] = users.map(({ activeSessionId, ...u }) => ({
+    const items: StudentRow[] = users.map(({ activeSessionId, finalExamGrants, ...u }) => ({
       ...u,
+      examAccess: finalExamGrants[0] ?? null,
       online: Boolean(activeSessionId),
       progress: computeProgress(topics, best.get(u.id)),
     }));

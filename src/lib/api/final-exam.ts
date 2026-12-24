@@ -48,6 +48,8 @@ export interface TypeOverview {
   attemptsLeft: number;
   average: number | null;
   attempts: AttemptSummary[];
+  /** Admin yangilashidan oldingi urinishlar — faqat tarix, hisobga kirmaydi. */
+  previousAttempts?: AttemptSummary[];
   active: { id: string; remainingMs: number } | null;
   outcome: ExamOutcome;
   certificate: { certificateNumber: string; averagePercent: number; celebrated: boolean } | null;
@@ -64,6 +66,8 @@ export interface FinalExamOverview {
   serverNow?: string;
   /** Imtihon oynasi (shanba 01:00 — dushanba 22:00); enforced=false — oynasiz (jadval kuchga kirmagan). */
   window?: ExamWindowInfo;
+  /** Admin shaxsan ochgan (haftalik oyna yopiq paytda): expiresAt null — admin yopgunicha. */
+  adminGrant?: { grantedAt: string; expiresAt: string | null } | null;
 }
 
 export interface ExamWindowInfo {

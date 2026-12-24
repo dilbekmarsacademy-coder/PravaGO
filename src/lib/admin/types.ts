@@ -24,6 +24,8 @@ export interface AdminUserRow {
   siteAccessBlocked?: boolean;
   blockedAt?: string | null;
   blockReason?: string | null;
+  /** Yakuniy imtihon shaxsan ochilgan (muddati, null — admin yopgunicha); yo'q — null. */
+  examAccess?: { expiresAt: string | null } | null;
   progress: UserProgress;
 }
 

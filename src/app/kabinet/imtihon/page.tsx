@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, AwardIcon, ChevronRightIcon, FlagIcon, LockIcon, PlayIcon, RotateCcwIcon, TimerIcon } from "lucide-react";
+import { ArrowLeftIcon, AwardIcon, ChevronRightIcon, FlagIcon, LockIcon, LockOpenIcon, PlayIcon, RotateCcwIcon, TimerIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EXAM_TYPE_LABEL, formatPercent, getFinalExamOverview, type FinalExamOverview, type TypeOverview } from "@/lib/api/final-exam";
 import { formatDateTime } from "@/lib/test/timer";
@@ -12,12 +12,15 @@ import { Button, buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
 import { ExamClosedNotice } from "@/components/final-exam/ExamClosedNotice";
 import { StartExamDialog } from "@/components/final-exam/StartExamDialog";
+import { grantLine, grantTexts } from "@/lib/final-exam/grant-texts";
+import { useLocale } from "@/lib/i18n/useLocale";
 
 /** Yakuniy ichki imtihon: ikki tur (20/50), urinishlar, o'rtacha va natija. */
 export default function FinalExamHubPage() {
   const [data, setData] = useState<FinalExamOverview | null>(null);
   const [error, setError] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const { locale } = useLocale();
 
   const load = useCallback(() => {
     setError(false);
@@ -65,6 +68,17 @@ export default function FinalExamHubPage() {
                 <ExamClosedNotice opensAt={data.window.opensAt} serverNow={data.serverNow} onOpen={load} />
               ) : data.unlocked ? (
                 <>
+                  {data.adminGrant && (
+                    <div className="mt-4 rounded-xl border border-warning/50 bg-warning/10 px-4 py-3" role="status" data-testid="exam-admin-grant">
+                      <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <LockOpenIcon className="size-4 shrink-0 text-warning" />
+                        {grantTexts(locale).title}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground" data-testid="exam-admin-grant-until">
+                        {grantLine(locale, data.adminGrant.expiresAt, formatDateTime)}
+                      </p>
+                    </div>
+                  )}
                   <Button size="lg" className="mt-5 w-full sm:w-auto" onClick={() => setDialogOpen(true)} data-testid="hub-start">
                     <FlagIcon className="size-4" />
                     Imtihonni boshlash
@@ -84,7 +98,7 @@ export default function FinalExamHubPage() {
             </Card>
 
             {data.types.map((type) => (
-              <TypeCard key={type.type} type={type} />
+              <TypeCard key={type.type} type={type} locale={locale} />
             ))}
 
             <StartExamDialog open={dialogOpen} onOpenChange={setDialogOpen} overview={data} />
@@ -95,7 +109,7 @@ export default function FinalExamHubPage() {
   );
 }
 
-function TypeCard({ type }: { type: TypeOverview }) {
+function TypeCard({ type, locale }: { type: TypeOverview; locale: ReturnType<typeof useLocale>["locale"] }) {
   const finished = type.attempts.filter((a) => a.status !== "IN_PROGRESS");
   return (
     <Card className="p-5 sm:p-6" data-testid={`hub-type-${type.type}`}>
@@ -181,6 +195,22 @@ function TypeCard({ type }: { type: TypeOverview }) {
           </p>
           {type.failureNote && <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">{type.failureNote}</p>}
         </div>
+      )}
+
+      {(type.previousAttempts?.length ?? 0) > 0 && (
+        <details className="mt-4 rounded-xl border border-border px-3 py-2" data-testid={`hub-previous-${type.type}`}>
+          <summary className="cursor-pointer text-sm font-medium text-foreground">{grantTexts(locale).previous(type.previousAttempts!.length)}</summary>
+          <p className="mt-1 text-xs text-muted-foreground">{grantTexts(locale).previousHint}</p>
+          <ol className="mt-2 flex flex-wrap gap-1.5">
+            {type.previousAttempts!.map((a, i) => (
+              <li key={a.id}>
+                <Link href={`/test/imtihon/${a.id}`} className="inline-flex h-9 min-w-12 items-center justify-center rounded-lg border border-border px-2 font-mono text-[0.7rem] text-muted-foreground tabular-nums">
+                  {i + 1}: {a.status === "IN_PROGRESS" ? "…" : formatPercent(a.percent ?? 0)}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
 
       {finished.length > 0 && (

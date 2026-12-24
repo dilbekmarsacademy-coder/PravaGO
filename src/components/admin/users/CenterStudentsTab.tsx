@@ -23,6 +23,7 @@ import {
   type StudentCredentials,
   type StudentRow,
 } from "./StudentDialogs";
+import { ExamAccessBadge } from "./ExamAccessBadge";
 import { BulkSiteAccessBar, SelectCheckbox, SiteAccessDialog, SiteAccessToggleButton, SiteClosedBadge, useRowSelection, type SiteAccessTarget } from "./SiteAccess";
 
 const PAGE_SIZE = 50;
@@ -67,6 +68,7 @@ export default function CenterStudentsTab() {
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [examAccess, setExamAccess] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paged<StudentRow> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,13 +90,13 @@ export default function CenterStudentsTab() {
 
   const load = useCallback(async () => {
     setError(null);
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ...(query ? { q: query } : {}), ...(status ? { status } : {}) });
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), ...(query ? { q: query } : {}), ...(status ? { status } : {}), ...(examAccess ? { examAccess } : {}) });
     try {
       setData(await adminFetch<Paged<StudentRow>>(`students?${params}`));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Xatolik");
     }
-  }, [page, query, status]);
+  }, [page, query, status, examAccess]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -151,6 +153,18 @@ export default function CenterStudentsTab() {
           <option value="inactive">Faolsiz</option>
           <option value="blocked">Sayt yopilganlar</option>
         </Select>
+        <Select
+          value={examAccess}
+          onChange={(e) => {
+            setExamAccess(e.target.value);
+            setPage(1);
+          }}
+          aria-label="Yakuniy imtihon"
+          data-testid="filter-exam-access"
+        >
+          <option value="">Imtihon: hammasi</option>
+          <option value="granted">Imtihon ochilganlar</option>
+        </Select>
       </div>
       {error && <ErrorBlock message={error} onRetry={load} />}
       <BulkSiteAccessBar
@@ -203,6 +217,7 @@ export default function CenterStudentsTab() {
                   <Td>
                     <span className="inline-flex flex-col gap-1">
                       {u.siteAccessBlocked && <SiteClosedBadge blockedAt={u.blockedAt} reason={u.blockReason} />}
+                      {u.examAccess && <ExamAccessBadge expiresAt={u.examAccess.expiresAt} />}
                       {u.isActive ? <Badge tone="success">faol</Badge> : <Badge tone="danger">faolsiz</Badge>}
                       {u.online && u.isActive && <span className="text-[0.65rem] text-success">qurilmada kirgan</span>}
                       {u.unlockAll && <Badge tone="brand">hammasi ochiq</Badge>}

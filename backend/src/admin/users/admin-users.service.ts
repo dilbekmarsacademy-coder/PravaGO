@@ -1,3 +1,4 @@
+import { activeGrantWhere } from "../../final-exam/exam-access";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -31,6 +32,8 @@ export interface AdminUserRow {
   blockedAt: Date | null;
   blockReason: string | null;
   progress: UserProgress;
+  /** Yakuniy imtihon shaxsan ochilgan: muddati (null — admin yopgunicha); ochilmagan — undefined. */
+  examAccess: { expiresAt: Date | null } | null;
 }
 
 /** Bir martada yopish/ochish mumkin bo'lgan foydalanuvchilar soni (DTO bilan bir xil). */
@@ -46,7 +49,7 @@ export class AdminUsersService {
     private readonly audit: AuditService,
   ) {}
 
-  private where(query: Pick<UsersQueryDto, "q" | "payment" | "activity" | "access">): Prisma.UserWhereInput {
+  private where(query: Pick<UsersQueryDto, "q" | "payment" | "activity" | "access" | "examAccess">): Prisma.UserWhereInput {
     const since = new Date(Date.now() - ACTIVE_WINDOW_MS);
     const and: Prisma.UserWhereInput[] = [{ registeredAt: { not: null } }, { type: "SELF" }];
     if (query.q?.trim()) and.push(userSearch(query.q));
@@ -57,6 +60,7 @@ export class AdminUsersService {
     if (query.activity === "inactive") and.push({ OR: [{ lastActiveAt: null }, { lastActiveAt: { lt: since } }] });
     if (query.access === "blocked") and.push({ siteAccessBlocked: true });
     if (query.access === "open") and.push({ siteAccessBlocked: false });
+    if (query.examAccess === "granted") and.push({ finalExamGrants: { some: activeGrantWhere(undefined, new Date()) } });
     return { AND: and };
   }
 
@@ -76,14 +80,16 @@ export class AdminUsersService {
         siteAccessBlocked: true,
         blockedAt: true,
         blockReason: true,
+        finalExamGrants: { where: activeGrantWhere(undefined, new Date()), select: { expiresAt: true }, take: 1 },
       },
       take: 20_000,
     });
     const topics = await loadCourseTopics(this.prisma);
     const best = await loadBestPercents(this.prisma, users.map((u) => u.id));
     const since = Date.now() - ACTIVE_WINDOW_MS;
-    const rows: AdminUserRow[] = users.map((u) => ({
+    const rows: AdminUserRow[] = users.map(({ finalExamGrants, ...u }) => ({
       ...u,
+      examAccess: finalExamGrants[0] ?? null,
       active: Boolean(u.lastActiveAt && u.lastActiveAt.getTime() >= since),
       progress: computeProgress(topics, best.get(u.id)),
     }));
