@@ -31,6 +31,8 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 
 export const TARGET_DB_NAME = "staging";
+/** Biletlar guruhi nomi (v2 migratsiyasidagi `~* 'bilet' OR ~* 'билет'` bilan bir xil). */
+export const TICKET_GROUP_NAME = /bilet|билет/i;
 
 /** Ruxsat ro'yxati — faqat shu jadvallar o'qiladi va yoziladi. */
 export const ALLOWED_TABLES = ["TestGroup", "Topic", "Question", "Option", "QuestionKeyword", "LessonVideo", "MediaAsset"] as const;
@@ -138,7 +140,12 @@ async function readSource(source: PrismaClient, base: string | null): Promise<Sn
       });
       const topicIds = topics.map((t) => t.id);
       const groupIds = [...new Set(topics.map((t) => t.groupId).filter((id): id is string => Boolean(id)))];
-      const groups = await tx.testGroup.findMany({ where: { id: { in: groupIds }, deletedAt: null } });
+      // `isTickets` (v2) manba (production) sxemasida hali bo'lmasligi mumkin — o'qilmaydi,
+      // v2 migratsiyasidagi qoida bilan nomdan hisoblanadi (20261223160000_test_group_tickets).
+      const groups = (await tx.testGroup.findMany({ where: { id: { in: groupIds }, deletedAt: null }, omit: { isTickets: true } })).map((g) => ({
+        ...g,
+        isTickets: TICKET_GROUP_NAME.test(g.name),
+      }));
       const questions = await tx.question.findMany({ where: { topicId: { in: topicIds }, deletedAt: null } });
       const questionIds = questions.map((q) => q.id);
       const options = await tx.option.findMany({ where: { questionId: { in: questionIds }, archivedAt: null } });

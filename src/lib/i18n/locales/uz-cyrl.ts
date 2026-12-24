@@ -81,7 +81,7 @@ export const uzCyrl: Dictionary = {
   },
 
   howItWorks: {
-    eyebrow: "Race track",
+    eyebrow: "Тайёргарлик йўли",
     heading: "7 кунда тайёргарлик тизими",
     steps: [
       { title: "Видео дарсни кўринг", desc: "Мавзу бўйича қисқа видео дарс" },

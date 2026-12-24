@@ -101,7 +101,7 @@ export const ru: Dictionary = {
   },
 
   howItWorks: {
-    eyebrow: "Race track",
+    eyebrow: "Путь подготовки",
     heading: "Система подготовки за 7 дней",
     steps: [
       { title: "Смотрите видеоурок", desc: "Короткий видеоурок по теме" },

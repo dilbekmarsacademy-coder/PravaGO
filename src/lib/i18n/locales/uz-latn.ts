@@ -83,7 +83,7 @@ export const uzLatn: Dictionary = {
   },
 
   howItWorks: {
-    eyebrow: "Race track",
+    eyebrow: "Tayyorgarlik yo'li",
     heading: "7 kunda tayyorgarlik tizimi",
     steps: [
       { title: "Video darsni ko'ring", desc: "Mavzu bo'yicha qisqa video dars" },

@@ -287,12 +287,20 @@ function LoginForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Boshqa qurilmadan chiqarilgan — fokus telefon maydonida (yopish tugmasida emas).
+  // Fokus telefon maydonida (yopish tugmasida emas) — /?kirish havolasi ham shu yerga tushadi.
   // Raqam oldindan to'ldirilgan (band raqamdan o'tilgan) — darhol parolga.
   useEffect(() => {
-    const target = notice ? "login-phone" : isPhoneComplete(phoneDigits) ? "login-password" : null;
-    // Dialog o'z boshlang'ich fokusini qo'ygandan keyin.
-    if (target) requestAnimationFrame(() => document.getElementById(target)?.focus());
+    const target = isPhoneComplete(phoneDigits) && !notice ? "login-password" : "login-phone";
+    // Dialog o'z boshlang'ich fokusini (ochilish animatsiyasidan keyin) qo'ygandan so'ng.
+    const focus = () => document.getElementById(target)?.focus();
+    const raf = requestAnimationFrame(focus);
+    const late = window.setTimeout(() => {
+      if (document.activeElement?.id !== target) focus();
+    }, 250);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(late);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
