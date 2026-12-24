@@ -1,4 +1,4 @@
-import { compareTickets, topicTitleText } from "../common/tickets";
+import { adminTopicTitle, compareTickets, topicTitleText } from "../common/tickets";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -94,12 +94,12 @@ export class CollectionsService {
     const rows = await this.prisma.topic.findMany({
       where: { kind: COLLECTION, deletedAt: null },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      include: { _count: { select: { questions: { where: { deletedAt: null } } } } },
+      include: { _count: { select: { questions: { where: { deletedAt: null } } } }, group: { select: { isTickets: true } } },
     });
     return rows.map((t) => ({
       id: t.id,
       slug: t.slug,
-      title: { uz: t.title, cyrl: t.titleCyrl ?? "", ru: t.titleRu ?? "" },
+      title: adminTopicTitle(t),
       published: t.published,
       sortOrder: t.sortOrder,
       groupId: t.groupId,

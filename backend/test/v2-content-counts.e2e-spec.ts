@@ -134,7 +134,11 @@ describe("yagona sonlar", () => {
   });
 
   it("yordamchilar", () => {
-    expect(ticketTitles({ title: "Bilet 7", titleCyrl: null, titleRu: "" })).toEqual({ uz: "Bilet 7", cyrl: "7-билет", ru: "Билет 7" });
+    expect(ticketTitles({ title: "Bilet 7", titleCyrl: null, titleRu: "" })).toEqual({ uz: "7-bilet", cyrl: "7-билет", ru: "Билет 7" });
+    // Bazadagi yozilishi har xil bo'lsa ham ko'rinishi bitta.
+    for (const title of ["12-BILET", "12-Bilet", "Bilet №12", "12-bilet "]) {
+      expect(ticketTitles({ title, titleCyrl: "12-БИЛЕТ", titleRu: "БИЛЕТ 12" })).toEqual({ uz: "12-bilet", cyrl: "12-билет", ru: "Билет 12" });
+    }
     expect(ticketTitles({ title: "Umumiy" })).toBeNull();
     expect(ticketNumber("12-билет")).toBe(12);
     expect(ticketNumber("Umumiy")).toBeNull();

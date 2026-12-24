@@ -1,17 +1,19 @@
 "use client";
 
 // "Imtihon topshirish": shartlar, bepul urinish qoldig'i, tasdiqlab boshlash.
-// Bitta faol urinish — bo'lsa "Davom ettirish". Bepul urinish tugagan bo'lsa — obuna oynasi.
+// Bitta faol urinish — bo'lsa "Davom ettirish". Bepul urinish tugagan bo'lsa — "Obuna sotib olish".
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpenCheckIcon, CheckIcon, PlayIcon, TimerIcon } from "lucide-react";
+import { BookOpenCheckIcon, CheckIcon, CrownIcon, PlayIcon, TimerIcon } from "lucide-react";
 import { ApiError } from "@/lib/api/session";
 import { getMockExamOverview, startMockExam, type MockExamOverview } from "@/lib/api/mock-exam";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { formatClock } from "@/lib/test/timer";
 import { requestSubscriptionGate } from "@/lib/subscription-gate";
-import { Button } from "@/components/shared/Button";
+import { cn } from "@/lib/utils";
+import { Button, buttonClasses } from "@/components/shared/Button";
 import { Modal } from "@/components/shared/Modal";
 
 export default function MockExamPage() {
@@ -38,7 +40,6 @@ export default function MockExamPage() {
   function handleStartClick() {
     if (!data) return;
     if (data.active) return router.push(`/kabinet/imtihon-topshirish/${data.active.id}`);
-    if (outOfFree) return requestSubscriptionGate("exam");
     setConfirm(true);
   }
 
@@ -105,10 +106,18 @@ export default function MockExamPage() {
           )}
           {notEnough && !data.active && <p className="mt-2 text-sm text-muted-foreground">{L.notEnough(data.available, data.settings.questions)}</p>}
 
-          <Button className="mt-5" onClick={handleStartClick} disabled={notEnough && !data.active} data-testid="mock-exam-start">
-            <PlayIcon className="size-4" aria-hidden />
-            {data.active ? L.resume : L.start}
-          </Button>
+          {outOfFree && !data.active ? (
+            // Bepul urinish tugagan — boshlab bo'lmaydi, shuning uchun to'g'ridan-to'g'ri tariflarga.
+            <Link href="/kabinet/obuna" className={cn(buttonClasses(), "mt-5")} data-testid="mock-exam-buy">
+              <CrownIcon className="size-4" aria-hidden />
+              {t.kv2.nav.subscription}
+            </Link>
+          ) : (
+            <Button className="mt-5" onClick={handleStartClick} disabled={notEnough && !data.active} data-testid="mock-exam-start">
+              <PlayIcon className="size-4" aria-hidden />
+              {data.active ? L.resume : L.start}
+            </Button>
+          )}
         </section>
       )}
 

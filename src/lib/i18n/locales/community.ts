@@ -187,7 +187,7 @@ export const communityUzLatn: CommunityTexts = {
   },
   battle: {
     title: "Bilimlar jangi",
-    desc: "Eng ko'p imtihon yakunlagan o'quvchilar reytingi.",
+    desc: "Eng ko'p test yechgan o'quvchilar reytingi",
     top10: "Top 10",
     top100: "Top 100",
     rank: "O'rin",
@@ -291,7 +291,7 @@ export const communityUzCyrl: CommunityTexts = {
   },
   battle: {
     title: "Билимлар жанги",
-    desc: "Энг кўп имтиҳон якунлаган ўқувчилар рейтинги.",
+    desc: "Энг кўп тест ечган ўқувчилар рейтинги",
     top10: "Топ 10",
     top100: "Топ 100",
     rank: "Ўрин",
@@ -395,7 +395,7 @@ export const communityRu: CommunityTexts = {
   },
   battle: {
     title: "Битва знаний",
-    desc: "Рейтинг учеников, завершивших больше всего экзаменов.",
+    desc: "Рейтинг учеников, решивших больше всего тестов",
     top10: "Топ 10",
     top100: "Топ 100",
     rank: "Место",

@@ -13,6 +13,7 @@
 //   • har bir amal auditga yoziladi (kim, bilet, savol, oldingi/keyingi holat). "Bekor qilish" —
 //     auditdagi oldingi holatdan, faqat savol shu tahrirdan keyin o'zgarmagan bo'lsa.
 
+import { adminTopicTitle } from "../../common/tickets";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { archiveOptions } from "../../common/option-archive";
@@ -111,7 +112,7 @@ export class TicketReviewService {
   private async findTicket(topicId: string) {
     const topic = await this.prisma.topic.findFirst({
       where: { id: topicId, kind: COLLECTION, deletedAt: null },
-      select: { id: true, slug: true, title: true, titleCyrl: true, titleRu: true, published: true, group: { select: { name: true } } },
+      select: { id: true, slug: true, title: true, titleCyrl: true, titleRu: true, published: true, group: { select: { name: true, isTickets: true } } },
     });
     if (!topic) throw new NotFoundException("Bilet topilmadi");
     return topic;
@@ -174,7 +175,7 @@ export class TicketReviewService {
       ticket: {
         id: topic.id,
         slug: topic.slug,
-        title: { uz: topic.title, cyrl: topic.titleCyrl ?? "", ru: topic.titleRu ?? "" },
+        title: adminTopicTitle(topic),
         published: topic.published,
         groupName: topic.group?.name ?? null,
       },

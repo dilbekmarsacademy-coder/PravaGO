@@ -39,18 +39,18 @@ export function ticketNumberOf(t: TitledTopic): number | null {
 }
 
 /**
- * Bilet nomi uch tilda. Kirill yoki rus nomi yo'q yoki eskirgan (boshqa raqam) bo'lsa —
- * raqamdan yasaladi: "12-bilet" / "12-билет" / "Билет 12". Raqamsiz nom — o'zgarishsiz.
+ * Bilet nomi uch tilda HAR DOIM bir xil ko'rinishda, raqamdan yasaladi:
+ * "12-bilet" / "12-билет" / "Билет 12" (bazada "12-BILET", "Bilet 12" bo'lsa ham). Raqamsiz nom — null.
  */
 export function ticketTitles(t: TitledTopic): { uz: string; cyrl: string; ru: string } | null {
   const n = ticketNumberOf(t);
   if (n === null) return null;
-  const same = (s: string | null | undefined) => (s?.trim() && ticketNumber(s) === n ? s.trim() : null);
-  return {
-    uz: same(t.title) ?? `${n}-bilet`,
-    cyrl: same(t.titleCyrl) ?? `${n}-билет`,
-    ru: same(t.titleRu) ?? `Билет ${n}`,
-  };
+  return { uz: `${n}-bilet`, cyrl: `${n}-билет`, ru: `Билет ${n}` };
+}
+
+/** Admin paneldagi nom: biletlar guruhida — yagona ko'rinish, qolganlari — bazadagi matnlar. */
+export function adminTopicTitle(t: TitledTopic & { group?: { isTickets: boolean } | null }): { uz: string; cyrl: string; ru: string } {
+  return (t.group?.isTickets ? ticketTitles(t) : null) ?? { uz: t.title, cyrl: t.titleCyrl ?? "", ru: t.titleRu ?? "" };
 }
 
 /**

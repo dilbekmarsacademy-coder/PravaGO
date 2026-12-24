@@ -5,10 +5,10 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2Icon, RotateCcwIcon, XCircleIcon } from "lucide-react";
+import { CheckCircle2Icon, CrownIcon, RotateCcwIcon, XCircleIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/lib/api/session";
-import { getMockExam, getMockExamReview, type MockExamReviewItem, type MockExamState, type MockExamSummary } from "@/lib/api/mock-exam";
+import { getMockExam, getMockExamOverview, getMockExamReview, type MockExamReviewItem, type MockExamState, type MockExamSummary } from "@/lib/api/mock-exam";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { formatClock } from "@/lib/test/timer";
 import { Button, buttonClasses } from "@/components/shared/Button";
@@ -21,6 +21,8 @@ export default function MockExamAttemptPage({ params }: { params: Promise<{ id: 
   const L = t.kv2.mockExam;
   const [state, setState] = useState<MockExamState | null>(null);
   const [review, setReview] = useState<{ summary: MockExamSummary; items: MockExamReviewItem[] } | null>(null);
+  /** Yana topshira oladimi: bepul urinish tugagan bo'lsa — "Obuna sotib olish". Aniqlanguncha null. */
+  const [canRetry, setCanRetry] = useState<boolean | null>(null);
   const [error, setError] = useState<"notFound" | "other" | null>(null);
 
   const load = useCallback(async () => {
@@ -28,7 +30,15 @@ export default function MockExamAttemptPage({ params }: { params: Promise<{ id: 
     try {
       const s = await getMockExam(id);
       setState(s);
-      if (s.status !== "in_progress") setReview(await getMockExamReview(id));
+      if (s.status !== "in_progress") {
+        const [r, retry] = await Promise.all([
+          getMockExamReview(id),
+          // Xato bo'lsa — oddiy tugma: keyingi sahifa holatni o'zi tekshiradi.
+          getMockExamOverview().then((o) => o.unlimited || (o.freeLeft ?? 0) > 0 || o.active !== null, () => true),
+        ]);
+        setCanRetry(retry);
+        setReview(r);
+      }
     } catch (err) {
       setError(err instanceof ApiError && err.status === 404 ? "notFound" : "other");
     }
@@ -85,10 +95,17 @@ export default function MockExamAttemptPage({ params }: { params: Promise<{ id: 
           ))}
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/kabinet/imtihon-topshirish" className={buttonClasses({ size: "sm" })} data-testid="mock-exam-again">
-            <RotateCcwIcon className="size-4" aria-hidden />
-            {L.again}
-          </Link>
+          {canRetry === false ? (
+            <Link href="/kabinet/obuna" className={buttonClasses({ size: "sm" })} data-testid="mock-exam-buy">
+              <CrownIcon className="size-4" aria-hidden />
+              {t.kv2.nav.subscription}
+            </Link>
+          ) : (
+            <Link href="/kabinet/imtihon-topshirish" className={buttonClasses({ size: "sm" })} data-testid="mock-exam-again">
+              <RotateCcwIcon className="size-4" aria-hidden />
+              {L.again}
+            </Link>
+          )}
           <Link href="/kabinet/natijalar" className={buttonClasses({ variant: "secondary", size: "sm" })}>
             {L.toResults}
           </Link>

@@ -4,9 +4,10 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EyeIcon, FolderIcon, PencilIcon, PlusIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EyeIcon, FolderIcon, PencilIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/admin/api";
 import type { Collection, TestGroup } from "@/lib/admin/collections";
+import { ticketNumberIssues } from "@/lib/admin/tickets";
 import { latinToCyrillic } from "@/lib/i18n/translit";
 import { Badge } from "@/components/shared/Badge";
 import { Button, buttonClasses } from "@/components/shared/Button";
@@ -112,6 +113,22 @@ export default function ManualTestsPanel() {
         </div>
       )}
     </>
+  );
+}
+
+/** Biletlar guruhida takror yoki tushib qolgan raqamlar (qoralamalar ham hisobda). */
+function TicketNumberWarning({ titles }: { titles: string[] }) {
+  const { duplicates, missing, unnumbered } = ticketNumberIssues(titles);
+  if (!duplicates.length && !missing.length && !unnumbered.length) return null;
+  return (
+    <div role="status" className="mb-3 flex gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm" data-testid="ticket-number-warning">
+      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <div className="flex flex-col gap-0.5">
+        {duplicates.length > 0 && <p>Takror raqamlar: <b>{duplicates.map((d) => `${d.number}-bilet (${d.count} ta)`).join(", ")}</b></p>}
+        {missing.length > 0 && <p>Yetishmayotgan raqamlar: <b>{missing.map((n) => `${n}-bilet`).join(", ")}</b></p>}
+        {unnumbered.length > 0 && <p>Raqamsiz nomlar: <b>{unnumbered.join(", ")}</b></p>}
+      </div>
+    </div>
   );
 }
 
@@ -280,6 +297,7 @@ function GroupCard({
         </span>
       }
     >
+      {group.isTickets && <TicketNumberWarning titles={tests.map((t) => t.title.uz)} />}
       {tests.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">Bu to&apos;plamda hali test yo&apos;q.</p>
       ) : (
