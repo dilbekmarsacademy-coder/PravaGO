@@ -29,6 +29,7 @@ import {
   ScrollTextIcon,
   SunIcon,
   SwordsIcon,
+  MessageSquareWarningIcon,
   TargetIcon,
   TrophyIcon,
   UserIcon,
@@ -48,6 +49,7 @@ import type { Me } from "@/lib/api/account";
 import { kabinetAccess, type KabinetAccess } from "@/lib/progress/unlock";
 import { requestSubscriptionGate } from "@/lib/subscription-gate";
 import { V2_UPCOMING_SECTIONS } from "@/config/features";
+import UserAvatar from "./UserAvatar";
 import type { Dictionary } from "@/lib/i18n/dictionary";
 import { KabinetContext, type KabinetContextValue } from "./KabinetContext";
 import ForcePasswordChange from "@/components/kabinet/v2/ForcePasswordChange";
@@ -81,6 +83,13 @@ const EXAM: NavItem[] = [
   { href: "/kabinet/xatolar", icon: CircleXIcon, label: (t) => t.kv2.nav.mistakes, testId: "nav-mistakes" },
 ];
 
+/** "Hamjamiyat" guruhi (v2 5-bosqich): imtihonda tushgan savol, referal, Bilimlar jangi. */
+const COMMUNITY: NavItem[] = [
+  { href: "/kabinet/imtihon-savollari", icon: MessageSquareWarningIcon, label: (t) => t.community.nav.examQuestions, testId: "nav-exam-reports" },
+  { href: "/kabinet/bilimlar-jangi", icon: SwordsIcon, label: (t) => t.community.nav.battle, testId: "nav-battle" },
+  { href: "/kabinet/referal", icon: UserPlusIcon, label: (t) => t.community.nav.referral, testId: "nav-referral" },
+];
+
 /**
  * "Hisob" bo'limi tarifga qarab: markaz o'quvchisida "Obuna sotib olish" yo'q — o'rniga
  * "Yordam"; faol Premium/Mentor egasida — "Mening obunam".
@@ -95,9 +104,6 @@ function accountItems(access: KabinetAccess): NavItem[] {
 /** Hali tayyor bo'lmagan bo'limlar — faqat V2_UPCOMING_SECTIONS yoqilganda ("Tez orada", bosilmaydi). */
 const UPCOMING: { icon: LucideIcon; label: (t: Dictionary) => string }[] = [
   { icon: ScrollTextIcon, label: (t) => t.kv2.nav.upcoming.rules },
-  { icon: BookOpenCheckIcon, label: (t) => t.kv2.nav.upcoming.examQuestions },
-  { icon: UserPlusIcon, label: (t) => t.kv2.nav.upcoming.referral },
-  { icon: SwordsIcon, label: (t) => t.kv2.nav.upcoming.battle },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -178,7 +184,7 @@ export default function KabinetShell({ children }: { children: ReactNode }) {
       <div className="min-h-dvh bg-background" data-testid="kabinet-shell" data-tier={value.access.tier}>
         {/* Kompyuter: yon menyu */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-sidebar-border bg-sidebar lg:flex" data-testid="kabinet-sidebar" data-exam-hide>
-          <SidebarBody pathname={pathname} access={value.access} name={`${value.firstName} ${value.lastName}`.trim()} onLogout={handleLogout} />
+          <SidebarBody pathname={pathname} access={value.access} name={`${value.firstName} ${value.lastName}`.trim()} avatarUrl={value.me?.avatarUrl ?? null} onLogout={handleLogout} />
         </aside>
 
         {/* Telefon: yuqori panel */}
@@ -204,7 +210,7 @@ export default function KabinetShell({ children }: { children: ReactNode }) {
                   <MenuLabel />
                 </DialogPrimitive.Title>
                 {/* Fokus menyudagi birinchi bandga tushadi (yopish tugmasi oxirida). */}
-                <SidebarBody pathname={pathname} access={value.access} name={`${value.firstName} ${value.lastName}`.trim()} onLogout={handleLogout} />
+                <SidebarBody pathname={pathname} access={value.access} name={`${value.firstName} ${value.lastName}`.trim()} avatarUrl={value.me?.avatarUrl ?? null} onLogout={handleLogout} />
                 <DialogPrimitive.Close
                   className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   data-testid="kabinet-menu-close"
@@ -235,7 +241,7 @@ function CloseLabel() {
   return <span className="sr-only">{t.kv2.nav.closeMenu}</span>;
 }
 
-function SidebarBody({ pathname, access, name, onLogout }: { pathname: string; access: KabinetAccess; name: string; onLogout: () => void }) {
+function SidebarBody({ pathname, access, name, avatarUrl, onLogout }: { pathname: string; access: KabinetAccess; name: string; avatarUrl: string | null; onLogout: () => void }) {
   const { t } = useLocale();
   return (
     <>
@@ -247,6 +253,7 @@ function SidebarBody({ pathname, access, name, onLogout }: { pathname: string; a
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label={t.kv2.nav.menu}>
         <NavGroup title={t.kv2.nav.groupLearn} items={LEARN} pathname={pathname} access={access} />
         <NavGroup title={t.kv2.nav.groupExam} items={EXAM} pathname={pathname} access={access} />
+        <NavGroup title={t.community.nav.group} items={COMMUNITY} pathname={pathname} access={access} />
         <NavGroup title={t.kv2.nav.groupAccount} items={accountItems(access)} pathname={pathname} access={access} />
         {V2_UPCOMING_SECTIONS && (
           <ul className="mt-4 flex flex-col gap-0.5 border-t border-sidebar-border pt-4" data-testid="nav-upcoming">
@@ -260,7 +267,7 @@ function SidebarBody({ pathname, access, name, onLogout }: { pathname: string; a
           </ul>
         )}
       </nav>
-      <SidebarFooter name={name} tier={access.tier} onLogout={onLogout} />
+      <SidebarFooter name={name} avatarUrl={avatarUrl} tier={access.tier} onLogout={onLogout} />
     </>
   );
 }
@@ -306,15 +313,9 @@ function NavGroup({ title, items, pathname, access }: { title: string; items: Na
   );
 }
 
-function SidebarFooter({ name, tier, onLogout }: { name: string; tier: KabinetAccess["tier"]; onLogout: () => void }) {
+function SidebarFooter({ name, avatarUrl, tier, onLogout }: { name: string; avatarUrl: string | null; tier: KabinetAccess["tier"]; onLogout: () => void }) {
   const { t, locale } = useLocale();
   const theme = useTheme();
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 
   return (
     <div className="shrink-0 border-t border-sidebar-border p-3" data-testid="kabinet-sidebar-footer">
@@ -360,9 +361,7 @@ function SidebarFooter({ name, tier, onLogout }: { name: string; tier: KabinetAc
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3 rounded-xl px-1">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-neon-orange to-gold text-xs font-bold text-on-orange" aria-hidden>
-          {initials || "?"}
-        </span>
+        <UserAvatar name={name} url={avatarUrl} testId="kabinet-avatar" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-foreground" data-testid="kabinet-user-name">{name}</p>
           <p className="truncate text-xs text-gold" data-testid="kabinet-tier">{t.kv2.tier[tier]}</p>

@@ -1,3 +1,4 @@
+import type { CommunityTexts } from "./locales/community";
 import type { ContentCounts } from "@/lib/content-stats";
 import type { ExamStatus } from "@/components/home/types";
 
@@ -12,6 +13,9 @@ export const LOCALE_META: { value: Locale; label: string; nativeName: string }[]
 export const DEFAULT_LOCALE: Locale = "uz-latn";
 
 export interface Dictionary {
+  /** v2 5-bosqich: imtihonda tushgan savollar, referal, Bilimlar jangi, avatar. */
+  community: CommunityTexts;
+
   meta: { title: string; description: string };
 
   header: {

@@ -49,6 +49,7 @@ interface UserDetail {
   /** Hamma narsa ochiq: kun/mavzu qulfi, video va kalit so'z sharti yo'q. */
   unlockAll?: boolean;
   videosUnlocked?: boolean;
+  avatarUrl?: string | null;
   siteAccessBlocked?: boolean;
   blockedAt?: string | null;
   blockReason?: string | null;
@@ -165,6 +166,8 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
             )}
             <dt className="text-muted-foreground">Ism, familiya</dt>
             <dd>{fullName(data)}</dd>
+            <dt className="text-muted-foreground">Avatar</dt>
+            <dd><AvatarAdmin userId={data.id} url={data.avatarUrl ?? null} onDone={load} /></dd>
             <dt className="text-muted-foreground">Telefon</dt>
             <dd className="font-mono">{formatPhone(data.phone)}</dd>
             <dt className="text-muted-foreground">Yosh</dt>
@@ -590,5 +593,31 @@ function ProgressResetPanel({ user, onDone }: { user: UserDetail; onDone: () => 
         </div>
       </Modal>
     </Panel>
+  );
+}
+
+/** Avatar (bo'lsa) va uni o'chirish — nomaqbul rasm uchun. */
+function AvatarAdmin({ userId, url, onDone }: { userId: string; url: string | null; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (!url) return <>—</>;
+  const src = url.startsWith("/") ? `${process.env.NEXT_PUBLIC_API_URL ?? ""}${url}` : url;
+  async function remove() {
+    setBusy(true);
+    try {
+      await adminFetch(`users/${userId}/avatar`, { method: "DELETE" });
+      showToast({ tone: "success", message: "Avatar o'chirildi" });
+      onDone();
+    } catch {
+      showToast({ tone: "danger", message: "O'chirilmadi" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span className="flex items-center gap-3">
+      {/* eslint-disable-next-line @next/next/no-img-element -- 256×256 backend rasmi */}
+      <img src={src} alt="" className="size-10 rounded-full object-cover" />
+      <Button size="sm" variant="secondary" disabled={busy} onClick={remove} data-testid="admin-avatar-remove">O&apos;chirish</Button>
+    </span>
   );
 }

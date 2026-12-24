@@ -208,6 +208,7 @@ export class AdminUsersService {
       centerAccess: user.centerAccess,
       unlockAll: user.unlockAll,
       videosUnlocked: user.videosUnlocked,
+      avatarUrl: user.avatarAssetId ? `/media/${user.avatarAssetId}.webp` : null,
       siteAccessBlocked: user.siteAccessBlocked,
       blockedAt: user.blockedAt,
       blockReason: user.blockReason,

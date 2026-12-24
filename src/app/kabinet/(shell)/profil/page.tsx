@@ -2,7 +2,7 @@
 
 // Profil: ism, familiya, telefon, imtihon holati, obuna (faqat o'qiladi); faol
 // seanslar va boshqa seansni yopish; o'z parolini eski parol bilan almashtirish.
-// Avatar — keyingi bosqichda.
+// Avatar va "Reytingda ko'rinmaslik" — AvatarSettings.
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { KeyRoundIcon, LaptopIcon, ShieldCheckIcon, SmartphoneIcon } from "lucide-react";
@@ -15,6 +15,7 @@ import { changePassword, getKabinetProfile, listSessions, revokeSession, type Ka
 import { showToast } from "@/components/shared/Toast";
 import { Button } from "@/components/shared/Button";
 import { PasswordField, PasswordRules } from "@/components/auth/AuthModal";
+import AvatarSettings from "@/components/kabinet/v2/AvatarSettings";
 
 export default function ProfilPage() {
   const { t } = useLocale();
@@ -59,6 +60,8 @@ export default function ProfilPage() {
         <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">{t.kv2.profile.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t.kv2.profile.desc}</p>
       </header>
+
+      <AvatarSettings />
 
       <section className="rounded-2xl border border-border bg-card p-5 sm:p-6" data-testid="profile-info">
         {error && <p className="text-sm text-muted-foreground">{t.kv2.profile.loadError}</p>}

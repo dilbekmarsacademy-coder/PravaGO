@@ -1,3 +1,4 @@
+import { communityUzLatn } from "./community";
 import type { Dictionary } from "../dictionary";
 import { formatNumber } from "../localized";
 import type { ContentCounts } from "@/lib/content-stats";
@@ -6,6 +7,7 @@ import { TARIFFS, UNTIL_PASSED_LABEL, inheritsLabel } from "@/config/tariffs";
 const num = (value: number) => formatNumber(value, "uz-latn");
 
 export const uzLatn: Dictionary = {
+  community: communityUzLatn,
   meta: {
     title: "PravaIshonch — Haydovchilik imtihoniga tayyorgarlik",
     description:

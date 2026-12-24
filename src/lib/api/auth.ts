@@ -2,6 +2,7 @@
 // Token faqat javobdan olinib localStorage'ga yoziladi; parol hech qayerda saqlanmaydi.
 
 import type { ExamStatus } from "@/components/home/types";
+import { clearReferralCode, readReferralCode } from "@/lib/referral";
 import type { Locale } from "@/lib/i18n/dictionary";
 import { clearRegistration } from "@/lib/registration-store";
 import { resetSavedStore } from "@/lib/saved/store";
@@ -72,7 +73,10 @@ export async function passwordLogin(phone: string, password: string): Promise<vo
  * yaratilmaydi — token yo'q bo'lsa so'rov sessiyasiz ketadi.
  */
 export async function passwordRegister(input: PasswordRegisterInput): Promise<void> {
-  adopt(await post("/auth/register", input, currentSessionToken()));
+  // Taklif havolasidan kelgan referal kodi (bo'lsa) — server bir marta bog'laydi.
+  const ref = readReferralCode();
+  adopt(await post("/auth/register", ref ? { ...input, ref } : input, currentSessionToken()));
+  clearReferralCode();
 }
 
 /**

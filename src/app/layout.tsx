@@ -49,6 +49,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 import { STAGING } from "@/config/features";
+import ReferralCapture from "@/components/shared/ReferralCapture";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: SITE_TITLE, template: `%s — ${BRAND_NAME}` },
@@ -112,6 +113,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </div>
         )}
         <ResetWatcher />
+        <ReferralCapture />
         {children}
         <Toaster />
         <SubscriptionGateHost />

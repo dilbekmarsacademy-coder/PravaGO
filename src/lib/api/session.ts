@@ -164,7 +164,8 @@ export async function authFetch<T>(path: string, init?: RequestInit): Promise<T>
     fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers: {
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        // FormData (fayl yuklash) — Content-Type'ni brauzer o'zi qo'yadi (boundary bilan).
+        ...(init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
         ...init?.headers,
         Authorization: `Bearer ${token}`,
       },

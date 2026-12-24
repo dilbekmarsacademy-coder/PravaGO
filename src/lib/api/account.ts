@@ -29,6 +29,10 @@ export interface Me {
   skipAnswerConfirm?: boolean;
   /** Admin bergan vaqtinchalik parol bilan kirilgan — yangi parol qo'yilmaguncha kabinet yopiq. */
   mustChangePassword?: boolean;
+  /** Avatar (/media/<id>.webp, backend'ga nisbiy) yoki null — ism bosh harfi. */
+  avatarUrl?: string | null;
+  /** "Reytingda ko'rinmaslik". */
+  leaderboardHidden?: boolean;
 }
 
 export interface RegisterInput {
