@@ -3,7 +3,7 @@
 import { ExamAccessBadge } from "@/components/admin/users/ExamAccessBadge";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { DownloadIcon, SearchIcon } from "lucide-react";
+import { DownloadIcon, KeyRoundIcon, SearchIcon } from "lucide-react";
 import { adminDownloadUrl, adminFetch } from "@/lib/admin/api";
 import { formatDate, formatPhone, formatRelative } from "@/lib/admin/format";
 import { fullName, type AdminUserRow, type Paged } from "@/lib/admin/types";
@@ -12,6 +12,7 @@ import { showToast } from "@/components/shared/Toast";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { ProgressBar, UserPaymentBadge } from "@/components/admin/StatusBadges";
 import { EmptyState, ErrorBlock, LoadingBlock, Pagination, Panel, Select, Table, Td, TextInput, Th } from "@/components/admin/ui";
+import { TempPasswordDialog } from "./TempPassword";
 import { BulkSiteAccessBar, SelectCheckbox, SiteAccessDialog, SiteAccessToggleButton, SiteClosedBadge, useRowSelection, type SiteAccessTarget } from "./SiteAccess";
 
 type SortKey = "registeredAt" | "lastActiveAt" | "name" | "progress";
@@ -24,6 +25,8 @@ export default function SelfUsersTab() {
   const [activity, setActivity] = useState("");
   const [access, setAccess] = useState("");
   const [examAccess, setExamAccess] = useState("");
+  const [password, setPassword] = useState("");
+  const [tempFor, setTempFor] = useState<AdminUserRow | null>(null);
   const [accessRequest, setAccessRequest] = useState<{ targets: SiteAccessTarget[]; blocked: boolean } | null>(null);
   const selection = useRowSelection();
   const target = (u: AdminUserRow): SiteAccessTarget => ({ id: u.id, name: fullName(u), siteAccessBlocked: u.siteAccessBlocked });
@@ -50,6 +53,7 @@ export default function SelfUsersTab() {
     ...(activity ? { activity } : {}),
     ...(access ? { access } : {}),
     ...(examAccess ? { examAccess } : {}),
+    ...(password ? { password } : {}),
   });
   const paramString = params.toString();
 
@@ -92,7 +96,7 @@ export default function SelfUsersTab() {
         }
         title="O'zi ro'yxatdan o'tganlar"
       >
-        <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
+        <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto] xl:grid-cols-[1fr_repeat(5,auto)]">
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <TextInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ism, familiya yoki telefon" className="pl-9" />
@@ -145,6 +149,18 @@ export default function SelfUsersTab() {
           >
             <option value="">Imtihon: hammasi</option>
             <option value="granted">Imtihon ochilganlar</option>
+          </Select>
+          <Select
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Parol"
+            data-testid="filter-password"
+          >
+            <option value="">Parol: hammasi</option>
+            <option value="none">Paroli yo&apos;q</option>
           </Select>
         </div>
         {error && <ErrorBlock message={error} onRetry={load} />}
@@ -224,6 +240,18 @@ export default function SelfUsersTab() {
                     </Td>
                     <Td className="font-mono text-xs">{u.progress.passedDays.length ? u.progress.passedDays.join(", ") : "—"}</Td>
                     <Td className="text-right whitespace-nowrap">
+                      {u.hasPassword === false && u.phone && (
+                        <button
+                          type="button"
+                          onClick={() => setTempFor(u)}
+                          aria-label={`${fullName(u)} — vaqtinchalik parol berish`}
+                          title="Paroli yo'q — vaqtinchalik parol berish"
+                          className="mr-1 inline-flex items-center gap-1 rounded-lg border border-warning/50 px-2 py-1 align-middle text-xs font-semibold text-foreground transition-colors hover:bg-warning/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          data-testid="row-temp-password"
+                        >
+                          <KeyRoundIcon className="size-3.5 text-warning" aria-hidden /> Parol berish
+                        </button>
+                      )}
                       <SiteAccessToggleButton blocked={Boolean(u.siteAccessBlocked)} onClick={() => setAccessRequest({ targets: [target(u)], blocked: !u.siteAccessBlocked })} />
                       <DeleteButton iconOnly label="Foydalanuvchini o'chirish" confirmLabel="Ha, butunlay o'chirish" onDelete={() => remove(u)} testId="user-delete" />
                     </Td>
@@ -234,6 +262,11 @@ export default function SelfUsersTab() {
             <Pagination page={page} pageSize={50} total={data.total} onPage={setPage} />
           </>
         )}
+        <TempPasswordDialog
+          user={tempFor ? { id: tempFor.id, name: fullName(tempFor), phone: tempFor.phone } : null}
+          onClose={() => setTempFor(null)}
+          onDone={load}
+        />
         <SiteAccessDialog
           request={accessRequest}
           onClose={() => setAccessRequest(null)}

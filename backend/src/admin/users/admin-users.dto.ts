@@ -26,6 +26,11 @@ export class UsersQueryDto extends PageQueryDto {
   @IsIn(["granted"])
   examAccess?: "granted";
 
+  /** none — paroli yo'q (v2 dan oldin ro'yxatdan o'tgan): boshqa qurilmada kira olmaydi. */
+  @IsOptional()
+  @IsIn(["none"])
+  password?: "none";
+
   @IsOptional()
   @IsIn(["registeredAt", "lastActiveAt", "name", "progress"])
   sort: "registeredAt" | "lastActiveAt" | "name" | "progress" = "registeredAt";

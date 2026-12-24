@@ -26,6 +26,7 @@ export interface AdminUserRow {
   blockReason?: string | null;
   /** Yakuniy imtihon shaxsan ochilgan (muddati, null — admin yopgunicha); yo'q — null. */
   examAccess?: { expiresAt: string | null } | null;
+  hasPassword?: boolean;
   progress: UserProgress;
 }
 

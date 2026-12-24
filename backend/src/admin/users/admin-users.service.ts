@@ -34,6 +34,8 @@ export interface AdminUserRow {
   progress: UserProgress;
   /** Yakuniy imtihon shaxsan ochilgan: muddati (null — admin yopgunicha); ochilmagan — undefined. */
   examAccess: { expiresAt: Date | null } | null;
+  /** Parol qo'yilganmi (xeshning o'zi hech qachon qaytmaydi). */
+  hasPassword: boolean;
 }
 
 /** Bir martada yopish/ochish mumkin bo'lgan foydalanuvchilar soni (DTO bilan bir xil). */
@@ -49,7 +51,7 @@ export class AdminUsersService {
     private readonly audit: AuditService,
   ) {}
 
-  private where(query: Pick<UsersQueryDto, "q" | "payment" | "activity" | "access" | "examAccess">): Prisma.UserWhereInput {
+  private where(query: Pick<UsersQueryDto, "q" | "payment" | "activity" | "access" | "examAccess" | "password">): Prisma.UserWhereInput {
     const since = new Date(Date.now() - ACTIVE_WINDOW_MS);
     const and: Prisma.UserWhereInput[] = [{ registeredAt: { not: null } }, { type: "SELF" }];
     if (query.q?.trim()) and.push(userSearch(query.q));
@@ -61,6 +63,7 @@ export class AdminUsersService {
     if (query.access === "blocked") and.push({ siteAccessBlocked: true });
     if (query.access === "open") and.push({ siteAccessBlocked: false });
     if (query.examAccess === "granted") and.push({ finalExamGrants: { some: activeGrantWhere(undefined, new Date()) } });
+    if (query.password === "none") and.push({ passwordHash: null });
     return { AND: and };
   }
 
@@ -80,6 +83,7 @@ export class AdminUsersService {
         siteAccessBlocked: true,
         blockedAt: true,
         blockReason: true,
+        passwordHash: true,
         finalExamGrants: { where: activeGrantWhere(undefined, new Date()), select: { expiresAt: true }, take: 1 },
       },
       take: 20_000,
@@ -87,8 +91,9 @@ export class AdminUsersService {
     const topics = await loadCourseTopics(this.prisma);
     const best = await loadBestPercents(this.prisma, users.map((u) => u.id));
     const since = Date.now() - ACTIVE_WINDOW_MS;
-    const rows: AdminUserRow[] = users.map(({ finalExamGrants, ...u }) => ({
+    const rows: AdminUserRow[] = users.map(({ finalExamGrants, passwordHash, ...u }) => ({
       ...u,
+      hasPassword: passwordHash !== null,
       examAccess: finalExamGrants[0] ?? null,
       active: Boolean(u.lastActiveAt && u.lastActiveAt.getTime() >= since),
       progress: computeProgress(topics, best.get(u.id)),
