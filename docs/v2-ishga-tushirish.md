@@ -190,9 +190,27 @@ ustunlarga murojaat qilmaydi.
   chiqsa, qayta kira olmaydi (eski saytda ular uchun parol oynasi yo'q). Sinov imtihoni, referal va reyting bazada
   saqlanadi, faqat ko'rinmaydi.
 
-## 9. Tayyorlik (2026-12-24)
+## 9. Tayyorlik (2026-12-25)
 
-- Backend e2e 515 o'tdi, 2 o'tkazib yuborildi; frontend 227 o'tdi; tsc va build toza.
+- Backend e2e 515 o'tdi, 2 o'tkazib yuborildi; frontend 229 o'tdi; tsc va build toza.
 - Kontent sinovda production bilan bir xil: 122 mavzu, 2722 savol, 8953 variant, 2 video.
 - Backend test fayllarida 5 ta eski tip xatosi bor; build konfiguratsiyasida xato yo'q.
-- Sinalmagan yoki tasdiqlanmagan: haqiqiy to'lov v2 da; production hajmidagi migratsiya; bot haqiqiy Telegram'da.
+- Sinalmagan yoki tasdiqlanmagan: haqiqiy to'lov v2 da; production hajmidagi migratsiya; bot bilan jonli odam suhbati (sinov saytida ulangan, webhook ishlaydi).
+- Sinov sayti 360 px da to'rt rolda (obunasiz, Standart, Premium, markaz) ko'rildi. Tuzatilgani: imtihon sarlavhasidagi
+  "Testni yakunlash" ekrandan chiqib ketardi; test tugmalari chetga yopishardi; obunasizga "internetni tekshiring" deyilardi.
+  Yakuniy ichki imtihonning savollar oynasi bu aylanishga kirmagan.
+
+## 10. Kontentda mijoz hal qiladigan ishlar (production nusxasida, 2026-12-25)
+
+| Topilgani | Taklif |
+|---|---|
+| **41-bilet ikki marta** (`new-44065f2031`, `new-5947be6737`): 20 ta savolning matni, variantlari, to'g'ri javobi va rasmi bir xil. Farqi: 5 savolda (1, 5, 8, 9, 18) kalit so'z, 20 tasida izoh matni | Izohi yaxshirog'ini qoldirib, ikkinchisini qoralamaga olish |
+| **39-bilet yo'q** | Haqiqiy 39-biletni import qilish |
+| **16-biletda 19 savol** (qolganlarida 20) | Tushib qolgan savolni qo'shish |
+| **384 ta savol rasmining chetida pushti chiziq** (379 ta fayl; hammasi 36-66-biletlarda, asosan o'ng va pastda, 1-6 px) | Quyida |
+
+Pushti chiziqni tuzatish: faqat topilgan chetdan "chiziq + 2 px" (ko'pi bilan 8 px) qirqib, yangi fayl yaratish. Asl fayllar
+saqlanadi, kichik nusxalar qayta yasaladi. Nusxalarda quruq sinovda 384 tadan 377 tasi toza chiqdi, 7 tasi qo'lda ko'riladi.
+Rasmlar hozircha o'zgartirilmagan.
+
+Admin → Yangi testlar → Biletlar guruhida takror va yetishmayotgan raqamlar endi ogohlantirish bo'lib chiqadi.
