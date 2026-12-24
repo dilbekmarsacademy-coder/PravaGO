@@ -444,3 +444,27 @@ Qo'yilmaydi: `PAYME_*`, `CLICK_*`, `S3_*` (production bucket), `ESKIZ_*`, `WEEKL
 cd ~/dev/PravaGO-day1/backend && read -rs "KOD?Maxsus kod: " && echo && printf '%s' "$KOD" | npm run -s admin:hash-code | tr -d '\n' | pbcopy; unset KOD; echo "Xesh buferda"
 ```
 So'ng: staging backend papkasida `vercel env add ADMIN_ACCESS_CODE_HASH production --sensitive` va buferdagini joylashtiring.
+
+## 5-bosqich — amalga oshirildi (lokal, 2026-12-24)
+Migratsiya `20261224100000_v2_reports_referral_leaderboard`, faqat qo'shuvchi: `ExamReportedQuestion`, `Referral`, `LeaderboardStat`,
+`User.referralCode` (UNIQUE), `User.avatarAssetId`, `User.leaderboardHidden`. Production tartibi: 4-bosqich migratsiyalaridan keyin.
+
+- **Imtihonda tushgan savol** (`/kabinet/imtihon-savollari`, `?tab=mine`): til, toifa (`EXAM_CATEGORIES` — backend
+  `src/common/exam-categories.ts`, frontend `src/config/exam-categories.ts`), sana (kelajakda emas), matn, 2–6 variant,
+  to'g'ri javob yoki "bilmayman" (`correctIndex = null`), izoh. Rasm yo'q. Toshkent kuni bo'yicha 10 ta (advisory lock bilan).
+  Admin `/admin/exam-reports`: filtr, holat (yuborildi → ko'rib chiqilmoqda → qo'shildi/rad etildi), rad etishda sabab majburiy
+  (foydalanuvchiga ko'rinadi), "Tahrirlagichda ochish" → `/admin/new-tests/<test>/new?report=<id>` qoralamani to'ldiradi;
+  "Saqlash" bosilmaguncha hech narsa yaratilmaydi, saqlangach holat "qo'shildi" va `questionId` yoziladi.
+- **Referal** (`/kabinet/referal`): kod birinchi so'rovda yaratiladi (8 belgi, chalkash belgilarsiz). `?ref=KOD` brauzerda 30 kun
+  saqlanadi (birinchi taklif ustun), `POST /auth/register` ga `ref` bilan ketadi. Bog'lash faqat INSERT, `referredUserId` UNIQUE;
+  o'zini o'zi taklif, noma'lum kod, takroriy bog'lash — jim e'tiborsiz. Ro'yxat: ism + familiya bosh harfi, sana, holat.
+  "To'lov qilgan" = `paymentStatus = PAID` yoki `Order.status = PAID`. Bonus maydonlari bor, ishlatilmaydi.
+- **Bilimlar jangi** (`/kabinet/bilimlar-jangi`): `LeaderboardStat` imtihon yakunlanganda (finish va vaqt tugashi) shu foydalanuvchi
+  uchun qayta hisoblanadi (idempotent). Hisoblanmaydi: savollarning yarmidan kamiga javob, bir javobga o'rtacha < 2 soniya.
+  Tartib: testlar ↓, to'g'ri ↓, vaqt ↑. `GET /leaderboard?top=10|100` — ommaviy, `s-maxage=120` + xotirada 2 daqiqa;
+  javobda ID/telefon/familiya yo'q. `GET /me/leaderboard` — o'z o'rni. Onlayn = `lastActiveAt` < 5 daqiqa.
+  Reytingga kirmaydi: ro'yxatdan o'tmagan, faolsiz, sayti yopilgan, "ko'rinmaslik" yoqilgan. Reset'lar tegmaydi (e2e).
+- **Avatar** (profil): JPG/PNG/WebP sehrli baytlar bo'yicha, 5 MB; sharp → 256×256 WebP, metama'lumotsiz; `MediaAsset(kind=avatar)`,
+  `/media/<id>.webp` (avatar uchun kesh 5 daqiqa, o'chirish tez ta'sir qilsin). Almashtirishda eski fayl o'chadi. Admin
+  foydalanuvchi sahifasidan o'chiradi (audit). 4 MB dan katta rasm brauzerda kichraytiriladi (Vercel so'rov limiti ~4.5 MB).
+- Menyu: "Hamjamiyat" guruhi (Imtihonda tushgan savol, Bilimlar jangi, Do'stlarni taklif qilish); "Tez orada" da faqat qoidalar.
