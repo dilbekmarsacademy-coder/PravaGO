@@ -1,8 +1,16 @@
-// Ekranda ko'rinmaydigan kiritish (TTY raw rejim). Qiymat hech qayerga yozilmaydi.
+// Ekranda ko'rinmaydigan kiritish (TTY raw rejim) yoki stdin'dan (fayl/pipe: har qiymat alohida qatorda).
+// Qiymat hech qayerga yozilmaydi va buyruq argumentiga qo'yilmaydi.
+import { readFileSync } from "node:fs";
+
+let piped: string[] | null = null;
 
 export function readHidden(prompt: string): Promise<string> {
   const stdin = process.stdin;
-  if (!stdin.isTTY) throw new Error("Terminalda ishga tushiring (yashirin kiritish uchun TTY kerak).");
+  if (!stdin.isTTY) {
+    piped ??= readFileSync(0, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const value = piped.shift();
+    return value ? Promise.resolve(value) : Promise.reject(new Error("stdin'da qiymat yo'q"));
+  }
   process.stderr.write(prompt);
   return new Promise((resolve, reject) => {
     let value = "";

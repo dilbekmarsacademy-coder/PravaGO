@@ -13,6 +13,14 @@ export class TelegramApiError extends Error {
 
 const TIMEOUT_MS = 8000;
 
+/** Sinov muhitida (STAGING=true) har bir bot xabari shu belgi bilan boshlanadi. */
+export const STAGING_MARK = "🧪 SINOV";
+
+function withMark(method: string, payload: Record<string, unknown>) {
+  if (method !== "sendMessage" || process.env.STAGING !== "true" || typeof payload.text !== "string") return payload;
+  return { ...payload, text: `${STAGING_MARK}\n${payload.text}` };
+}
+
 /** Bot API chaqiruvi. Tarmoq/timeout xatosi ham TelegramApiError (status 0) — token sizmaydi. */
 export async function tg<T = unknown>(cfg: TelegramConfig, method: string, payload: Record<string, unknown> = {}): Promise<T> {
   let res: Response;
@@ -20,7 +28,7 @@ export async function tg<T = unknown>(cfg: TelegramConfig, method: string, paylo
     res = await fetch(`${cfg.apiBase}/bot${cfg.token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(withMark(method, payload)),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {

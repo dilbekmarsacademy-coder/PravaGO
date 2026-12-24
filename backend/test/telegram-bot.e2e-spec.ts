@@ -122,6 +122,19 @@ afterAll(async () => {
   await new Promise((r) => fake.close(r));
 });
 
+describe("sinov belgisi", () => {
+  it("STAGING=true da har xabar \"SINOV\" bilan boshlanadi, haqiqiy muhitda belgi yo'q", async () => {
+    const prev = process.env.STAGING;
+    process.env.STAGING = "true";
+    await text(9_000_900, "/start").expect(200);
+    expect(lastText().startsWith("🧪 SINOV\n")).toBe(true);
+    delete process.env.STAGING;
+    await text(9_000_900, "/start").expect(200);
+    expect(lastText()).toBe(T.chooseLang);
+    if (prev !== undefined) process.env.STAGING = prev;
+  });
+});
+
 describe("webhook himoyasi", () => {
   it("maxfiy sarlavhasiz/noto'g'ri — 401; sozlanmagan bot — 404 (sayt buzilmaydi); takror update bajarilmaydi", async () => {
     await http().post("/telegram/webhook").send({ update_id: 1 }).expect(401);
