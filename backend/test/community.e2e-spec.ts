@@ -18,6 +18,7 @@ import { adminHeaders, configureAdminEnv, createTestAdmin } from "./helpers/admi
 const PASSWORD = "Jamoa-Parol-77";
 const PHONES = { a: "+998783030001", b: "+998783030002", c: "+998783030003", d: "+998783030004" };
 const NEW_PHONES = ["+998783030011", "+998783030012", "+998783030013"];
+const HIDDEN_PHONE = "+998783030021";
 const ADMIN = "e2e-community-admin";
 const ADMIN_PASSWORD = "Community-Admin-77";
 
@@ -38,7 +39,7 @@ const report = (over: Record<string, unknown> = {}) => ({
 });
 
 async function cleanup() {
-  await prisma.user.deleteMany({ where: { phone: { in: [...Object.values(PHONES), ...NEW_PHONES] } } });
+  await prisma.user.deleteMany({ where: { phone: { in: [...Object.values(PHONES), ...NEW_PHONES, HIDDEN_PHONE] } } });
 }
 
 async function attempt(userId: string, a: { total: number; answered: number; correct: number; sec: number; status?: string }) {
@@ -58,7 +59,7 @@ beforeAll(async () => {
   await cleanup();
   const names: Record<keyof typeof PHONES, [string, string]> = { a: ["Alisher", "Navoiyev"], b: ["Barno", "Qodirova"], c: ["Sardor", "Toshev"], d: ["Dono", "Usmonova"] };
   for (const [who, phone] of Object.entries(PHONES) as [keyof typeof PHONES, string][]) {
-    const u = await prisma.user.create({ data: { phone, passwordHash: await hashSecret(PASSWORD), firstName: names[who][0], lastName: names[who][1], registeredAt: new Date() } });
+    const u = await prisma.user.create({ data: { phone, passwordHash: await hashSecret(PASSWORD), firstName: names[who][0], lastName: names[who][1], registeredAt: new Date(), leaderboardHidden: false } });
     ids[who] = u.id;
     const res = await http().post("/auth/login").send({ phone, password: PASSWORD }).expect(200);
     auth[who] = { Authorization: `Bearer ${(res.body as { token: string }).token}` };
@@ -188,11 +189,30 @@ describe("Bilimlar jangi", () => {
     expect(me.entry).toMatchObject({ tests: 1, rank: entries[pos("Sardor T.")].rank });
   });
 
+  it("qatnashish ixtiyoriy: standart yashirin (o'z o'rni ko'rinadi), 'Reytingda qatnashish' ro'yxatga qo'shadi", async () => {
+    // Mavjud / admin yaratgan foydalanuvchi: maydon ko'rsatilmasa — yashirin.
+    const u = await prisma.user.create({ data: { phone: HIDDEN_PHONE, passwordHash: await hashSecret(PASSWORD), firstName: "Mavjud", lastName: "Oquvchi", registeredAt: new Date() } });
+    expect(u.leaderboardHidden).toBe(true);
+    await attempt(u.id, { total: 30, answered: 30, correct: 28, sec: 900 });
+    await recomputeLeaderboard(prisma, [u.id]);
+    const token = ((await http().post("/auth/login").send({ phone: HIDDEN_PHONE, password: PASSWORD }).expect(200)).body as { token: string }).token;
+    const own = { Authorization: `Bearer ${token}` };
+    const names = async () => ((await http().get("/leaderboard?top=100").expect(200)).body as { entries: { name: string }[] }).entries.map((e) => e.name);
+    expect(await names()).not.toContain("Mavjud O.");
+    const mine = (await http().get("/me/leaderboard").set(own).expect(200)).body as { hidden: boolean; entry: { rank: number; tests: number } };
+    expect(mine).toMatchObject({ hidden: true, entry: { tests: 1 } });
+    expect(mine.entry.rank).toBeGreaterThan(0);
+    await http().put("/me/leaderboard-visibility").set(own).send({ hidden: false }).expect(200);
+    app.get(LeaderboardService).resetCache();
+    expect(await names()).toContain("Mavjud O.");
+    await prisma.user.delete({ where: { id: u.id } });
+  });
+
   it("'Reytingda ko'rinmaslik' — ro'yxatdan chiqadi; reset'lar reytingga tegmaydi", async () => {
     await http().put("/me/leaderboard-visibility").set(auth.b).send({ hidden: true }).expect(200);
     const top = (await http().get("/leaderboard?top=100").expect(200)).body as { entries: { name: string }[] };
     expect(top.entries.some((e) => e.name === "Barno Q.")).toBe(false);
-    expect((await http().get("/me/leaderboard").set(auth.b).expect(200)).body).toMatchObject({ hidden: true, entry: null });
+    expect((await http().get("/me/leaderboard").set(auth.b).expect(200)).body).toMatchObject({ hidden: true, entry: { rank: expect.any(Number) } }); // o'z o'rni faqat o'ziga ko'rinadi
     expect((await http().get("/me").set(auth.b).expect(200)).body).toMatchObject({ leaderboardHidden: true });
     await http().put("/me/leaderboard-visibility").set(auth.b).send({ hidden: false }).expect(200);
 

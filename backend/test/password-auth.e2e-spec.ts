@@ -172,7 +172,7 @@ describe("ro'yxatdan o'tish", () => {
     const res = await http().post("/auth/register").send(registerBody(phone, { examStatus: "license-revoked" })).expect(201);
     expect(res.body).toMatchObject({ type: "SELF" });
     const user = await prisma.user.findUniqueOrThrow({ where: { phone } });
-    expect(user).toMatchObject({ lastName: "Karimova", examStatus: "license-revoked" });
+    expect(user).toMatchObject({ lastName: "Karimova", examStatus: "license-revoked", leaderboardHidden: false }); // oynada reyting izohi bor
     await http().get("/me").set(bearer((res.body as { token: string }).token)).expect(200);
   });
 
@@ -432,6 +432,15 @@ describe("admin: oddiy foydalanuvchiga vaqtinchalik parol", () => {
     const phone = nextPhone();
     await http().post("/me/register").set(bearer(device)).send({ firstName: "Parolsiz", lastName: "Foydalanuvchi", age: 30, phone, examStatus: "first-time", consent: true }).expect(200);
     const user = await prisma.user.findUniqueOrThrow({ where: { phone } });
+    // Eski oynada reyting izohi yo'q — standart yashirin; taklif versiyasi yangi.
+    expect(user).toMatchObject({ leaderboardHidden: true, offerVersion: "2026-12-24" });
+    const inFilter = async (password: string) => {
+      const list = (await http().get("/admin/users").query({ q: phone, ...(password ? { password } : {}) }).set(admin).expect(200)).body as { total: number; items: Record<string, unknown>[] };
+      expect(JSON.stringify(list)).not.toContain("passwordHash");
+      return list;
+    };
+    expect((await inFilter("none")).items).toMatchObject([{ id: user.id, hasPassword: false }]);
+    await http().get("/admin/users?password=xato").set(admin).expect(400);
     // Telefon bo'yicha bloklangan bo'lsa ham — admin parol bergach darhol kira oladi.
     for (let i = 0; i < 5; i++) await http().post("/auth/login").send({ phone, password: `Xato-Parol${i}` }).expect(401);
 
@@ -439,6 +448,8 @@ describe("admin: oddiy foydalanuvchiga vaqtinchalik parol", () => {
     expect(res.headers["cache-control"]).toContain("no-store");
     const { password, sessionsRevoked } = res.body as { password: string; sessionsRevoked: number };
     expect(passwordProblems(password)).toEqual([]);
+    expect((await inFilter("none")).total).toBe(0);
+    expect((await inFilter("")).items).toMatchObject([{ hasPassword: true }]);
     expect(sessionsRevoked).toBe(1);
     await http().get("/me").set(bearer(device)).expect(401);
     const login = await http().post("/auth/login").send({ phone, password }).expect(200);

@@ -1,7 +1,7 @@
 // Ro'yxatdan o'tish qoidalari.
 
 /** Oferta tahriri (frontend /oferta sahifasidagi "Oxirgi yangilanish" bilan bir xil). Rozilik bilan saqlanadi. */
-export const OFFER_VERSION = "2026-11-09";
+export const OFFER_VERSION = "2026-12-24";
 
 /**
  * Telefon SMS-kod bilan tasdiqlanadimi. Hozircha o'chiq: ro'yxatdan o'tish

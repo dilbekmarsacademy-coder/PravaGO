@@ -5,10 +5,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { InfoIcon, SwordsIcon } from "lucide-react";
-import { getLeaderboard, getMyRank, type LeaderboardEntry } from "@/lib/api/community";
+import { getLeaderboard, getMyRank, setLeaderboardHidden, type LeaderboardEntry } from "@/lib/api/community";
 import { useLocale } from "@/lib/i18n/useLocale";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/shared/Button";
+import { showToast } from "@/components/shared/Toast";
+import { useKabinet } from "@/components/kabinet/v2/KabinetContext";
 import UserAvatar from "@/components/kabinet/v2/UserAvatar";
 
 const MEDAL = ["text-gold", "text-zinc-300", "text-amber-700"];
@@ -20,6 +22,8 @@ export default function BattlePage() {
   const [entries, setEntries] = useState<LeaderboardEntry[] | null>(null);
   const [mine, setMine] = useState<{ hidden: boolean; entry: LeaderboardEntry | null } | null>(null);
   const [error, setError] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const { refresh } = useKabinet();
 
   const load = useCallback((n: 10 | 100) => {
     setError(false);
@@ -35,7 +39,24 @@ export default function BattlePage() {
     getMyRank().then(setMine).catch(() => setMine(null));
   }, []);
 
-  const myRank = mine?.entry?.rank;
+  /** "Reytingda qatnashish": ism faqat foydalanuvchi o'zi yoqqandan keyin ko'rinadi. */
+  async function join() {
+    setJoining(true);
+    try {
+      await setLeaderboardHidden(false);
+      showToast({ tone: "success", message: L.joined });
+      setMine(await getMyRank().catch(() => (mine ? { ...mine, hidden: false } : mine)));
+      load(top);
+      refresh();
+    } catch {
+      showToast({ tone: "danger", message: L.joinFailed });
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  // Yashirin foydalanuvchi ro'yxatda yo'q — xuddi shu o'rindagi adash "Siz" deb belgilanmasin.
+  const myRank = mine?.hidden ? undefined : mine?.entry?.rank;
   const inList = myRank !== undefined && entries?.some((e) => e.rank === myRank && e.name === mine?.entry?.name);
 
   return (
@@ -50,8 +71,7 @@ export default function BattlePage() {
 
       <section className="rounded-2xl border border-gold/40 bg-card p-4 sm:p-5" data-testid="battle-me" aria-label={L.yourPlace}>
         {!mine && <div className="skeleton-shimmer h-12 rounded-xl" aria-hidden />}
-        {mine?.hidden && <p className="text-sm text-muted-foreground">{L.hidden}</p>}
-        {mine && !mine.hidden && !mine.entry && <p className="text-sm text-muted-foreground" data-testid="battle-not-ranked">{L.notRanked}</p>}
+        {mine && !mine.entry && <p className="text-sm text-muted-foreground" data-testid="battle-not-ranked">{L.notRanked}</p>}
         {mine?.entry && (
           <div className="flex items-center gap-3">
             <span className="font-display text-3xl font-bold text-gold" data-testid="battle-my-rank">#{mine.entry.rank}</span>
@@ -61,6 +81,14 @@ export default function BattlePage() {
                 {L.tests}: {mine.entry.tests} · {L.correct}: {mine.entry.correct} · {L.time}: {L.duration(mine.entry.timeSec)}
               </p>
             </div>
+          </div>
+        )}
+        {mine?.hidden && (
+          <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between" data-testid="battle-hidden">
+            <p className="text-sm text-muted-foreground">
+              {L.hidden} {L.joinDesc}
+            </p>
+            <Button size="sm" className="shrink-0" disabled={joining} onClick={join} data-testid="battle-join">{L.join}</Button>
           </div>
         )}
       </section>

@@ -79,6 +79,11 @@ export interface CommunityTexts {
     yourPlace: string;
     notRanked: string;
     hidden: string;
+    join: string;
+    joinDesc: string;
+    joined: string;
+    joinFailed: string;
+    registerNote: string;
     empty: string;
     rules: string;
     updated: string;
@@ -195,7 +200,12 @@ export const communityUzLatn: CommunityTexts = {
     you: "Siz",
     yourPlace: "Sizning o'rningiz",
     notRanked: "Siz hali reytingda yo'qsiz: bilet, mavzu testi, random test yoki imtihonni savollarning kamida yarmiga javob berib yakunlang.",
-    hidden: "Siz reytingda ko'rinmaysiz. Buni profilda o'zgartirish mumkin.",
+    hidden: "O'rningizni faqat o'zingiz ko'rasiz — reytingda ismingiz chiqmaydi.",
+    join: "Reytingda qatnashish",
+    joinDesc: "Qatnashsangiz, ismingiz va familiyangizning bosh harfi hammaga ko'rinadi. Istalgan payt profilda o'chirish mumkin.",
+    joined: "Endi reytingda ko'rinasiz. Ro'yxat 2 daqiqada yangilanadi",
+    joinFailed: "Saqlanmadi. Qayta urinib ko'ring",
+    registerNote: "Ismingiz va familiyangizning bosh harfi \"Bilimlar jangi\" reytingida ko'rinadi. Buni profilda o'chirish mumkin.",
     empty: "Reyting hali bo'sh",
     rules: "Tartib: yakunlangan testlar soni (biletlar, mavzu testlari, random testlar va imtihonlar), teng bo'lsa — to'g'ri javoblar, keyin kamroq vaqt. Bitta bilet yoki mavzu testi kuniga bir marta hisoblanadi. Savollarning yarmidan kamiga javob berilgan yoki juda tez yechilgan urinish hisoblanmaydi.",
     updated: "Ro'yxat har 2 daqiqada yangilanadi",
@@ -294,7 +304,12 @@ export const communityUzCyrl: CommunityTexts = {
     you: "Сиз",
     yourPlace: "Сизнинг ўрнингиз",
     notRanked: "Сиз ҳали рейтингда йўқсиз: билет, мавзу тести, рандом тест ёки имтиҳонни саволларнинг камида ярмига жавоб бериб якунланг.",
-    hidden: "Сиз рейтингда кўринмайсиз. Буни профилда ўзгартириш мумкин.",
+    hidden: "Ўрнингизни фақат ўзингиз кўрасиз — рейтингда исмингиз чиқмайди.",
+    join: "Рейтингда қатнашиш",
+    joinDesc: "Қатнашсангиз, исмингиз ва фамилиянгизнинг бош ҳарфи ҳаммага кўринади. Исталган пайт профилда ўчириш мумкин.",
+    joined: "Энди рейтингда кўринасиз. Рўйхат 2 дақиқада янгиланади",
+    joinFailed: "Сақланмади. Қайта уриниб кўринг",
+    registerNote: "Исмингиз ва фамилиянгизнинг бош ҳарфи \"Билимлар жанги\" рейтингида кўринади. Буни профилда ўчириш мумкин.",
     empty: "Рейтинг ҳали бўш",
     rules: "Тартиб: якунланган тестлар сони (билетлар, мавзу тестлари, рандом тестлар ва имтиҳонлар), тенг бўлса — тўғри жавоблар, кейин камроқ вақт. Битта билет ёки мавзу тести кунига бир марта ҳисобланади. Саволларнинг ярмидан камига жавоб берилган ёки жуда тез ечилган уриниш ҳисобланмайди.",
     updated: "Рўйхат ҳар 2 дақиқада янгиланади",
@@ -393,7 +408,12 @@ export const communityRu: CommunityTexts = {
     you: "Вы",
     yourPlace: "Ваше место",
     notRanked: "Вас пока нет в рейтинге: завершите билет, тест по теме, случайный тест или экзамен, ответив хотя бы на половину вопросов.",
-    hidden: "Вы скрыты из рейтинга. Это можно изменить в профиле.",
+    hidden: "Своё место видите только вы — в рейтинге ваше имя не показывается.",
+    join: "Участвовать в рейтинге",
+    joinDesc: "При участии ваше имя и первая буква фамилии видны всем. Отключить можно в любой момент в профиле.",
+    joined: "Теперь вы видны в рейтинге. Список обновится в течение 2 минут",
+    joinFailed: "Не сохранено. Попробуйте ещё раз",
+    registerNote: "Ваше имя и первая буква фамилии видны в рейтинге «Битва знаний». Это можно отключить в профиле.",
     empty: "Рейтинг пока пуст",
     rules: "Порядок: число завершённых тестов (билеты, тесты по темам, случайные тесты и экзамены), при равенстве — правильные ответы, затем меньшее время. Один билет или тест по теме засчитывается не чаще раза в день. Попытки, где отвечено меньше половины вопросов или решённые слишком быстро, не учитываются.",
     updated: "Список обновляется каждые 2 минуты",

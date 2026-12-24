@@ -29,7 +29,7 @@ interface Row {
   lastActiveAt: Date | null;
 }
 
-// Reytingga kiradiganlar: ro'yxatdan o'tgan, faol, "ko'rinmaslik"ni yoqmagan, bloklanmagan.
+// Reytingga kiradiganlar: ro'yxatdan o'tgan, faol, qatnashishni yoqqan, bloklanmagan.
 const ELIGIBLE = Prisma.sql`u."registeredAt" IS NOT NULL AND u."isActive" AND NOT u."leaderboardHidden" AND NOT u."siteAccessBlocked" AND s.tests > 0`;
 
 export const avatarUrl = (assetId: string | null) => (assetId ? `/media/${assetId}.webp` : null);
@@ -57,11 +57,10 @@ export class LeaderboardService {
     return { entries: this.cache.entries.slice(0, limit), generatedAt: new Date(this.cache.at) };
   }
 
-  /** Foydalanuvchining o'z o'rni (ro'yxatdan tashqarida bo'lsa ham). */
+  /** Foydalanuvchining o'z o'rni — ro'yxatdan tashqarida yoki yashirin bo'lsa ham (faqat o'ziga ko'rinadi). */
   async me(userId: string): Promise<{ hidden: boolean; entry: LeaderboardEntry | null }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { leaderboardHidden: true } });
     const hidden = Boolean(user?.leaderboardHidden);
-    if (hidden) return { hidden, entry: null };
     const rows = await this.prisma.$queryRaw<Row[]>`
       SELECT (
                SELECT COUNT(*) FROM "LeaderboardStat" s JOIN "User" u ON u.id = s."userId"

@@ -105,6 +105,8 @@ export class PasswordAuthService {
       topicFlowGatingEnabled: true,
       consentAt: now,
       offerVersion: OFFER_VERSION,
+      // Oynada "ism va familiya bosh harfi reytingda ko'rinadi" izohi bor; profilda o'chiriladi.
+      leaderboardHidden: false,
       lastActiveAt: now,
     };
 

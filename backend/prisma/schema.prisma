@@ -247,8 +247,8 @@ model User {
   referralCode           String?                @unique @db.VarChar(16)
   /// Avatar — MediaAsset.id (kind "avatar", 256×256 WebP). Yo'q bo'lsa ism bosh harfi.
   avatarAssetId          String?                @db.VarChar(36)
-  /// "Reytingda ko'rinmaslik" — Bilimlar jangi ro'yxatida chiqmaydi.
-  leaderboardHidden      Boolean                @default(false)
+  /// Bilimlar jangi ro'yxatida chiqmaydi. Standart — yashirin; saytdagi yangi ro'yxatdan o'tish false qo'yadi.
+  leaderboardHidden      Boolean                @default(true)
   examReports            ExamReportedQuestion[]
   referralsMade          Referral[]             @relation("ReferralsMade")
   referredBy             Referral?              @relation("ReferredBy")
