@@ -408,7 +408,7 @@ export default function ReferenceView() {
           <ScrollTextIcon className="size-6 text-primary" aria-hidden />
           {L.title}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{L.desc}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{meta?.tabs.fines ? L.desc : L.descNoFines}</p>
       </header>
       <div role="tablist" aria-label={L.title} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {tabs.map((id) => (

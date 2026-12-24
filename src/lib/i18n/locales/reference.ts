@@ -5,6 +5,8 @@ export interface ReferenceTexts {
   nav: string;
   title: string;
   desc: string;
+  /** Jarimalar bo'limi yashirin bo'lganda (REFERENCE_FINES_ENABLED o'chiq). */
+  descNoFines: string;
   tabs: { rules: string; signs: string; fines: string };
   search: string;
   searchEmpty: string;
@@ -43,6 +45,7 @@ export const referenceUzLatn: ReferenceTexts = {
   nav: "Qoidalar va belgilar",
   title: "Qoidalar va belgilar",
   desc: "Yo'l harakati qoidalari, yo'l belgilari va jarimalar — lex.uz dagi amaldagi rasmiy matn.",
+  descNoFines: "Yo'l harakati qoidalari va yo'l belgilari — lex.uz dagi amaldagi rasmiy matn.",
   tabs: { rules: "Yo'l harakati qoidalari", signs: "Yo'l belgilari", fines: "Jarimalar" },
   search: "Qidirish",
   searchEmpty: "Hech narsa topilmadi",
@@ -81,6 +84,7 @@ export const referenceUzCyrl: ReferenceTexts = {
   nav: "Қоидалар ва белгилар",
   title: "Қоидалар ва белгилар",
   desc: "Йўл ҳаракати қоидалари, йўл белгилари ва жарималар — lex.uz даги амалдаги расмий матн.",
+  descNoFines: "Йўл ҳаракати қоидалари ва йўл белгилари — lex.uz даги амалдаги расмий матн.",
   tabs: { rules: "Йўл ҳаракати қоидалари", signs: "Йўл белгилари", fines: "Жарималар" },
   search: "Қидириш",
   searchEmpty: "Ҳеч нарса топилмади",
@@ -119,6 +123,7 @@ export const referenceRu: ReferenceTexts = {
   nav: "Правила и знаки",
   title: "Правила и знаки",
   desc: "Правила дорожного движения, дорожные знаки и штрафы — действующий официальный текст с lex.uz.",
+  descNoFines: "Правила дорожного движения и дорожные знаки — действующий официальный текст с lex.uz.",
   tabs: { rules: "Правила дорожного движения", signs: "Дорожные знаки", fines: "Штрафы" },
   search: "Поиск",
   searchEmpty: "Ничего не найдено",
