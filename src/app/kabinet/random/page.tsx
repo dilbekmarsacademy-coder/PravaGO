@@ -23,6 +23,7 @@ import { AppHeader } from "@/components/shared/AppHeader";
 import { Badge } from "@/components/shared/Badge";
 import { Button, buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
+import { LoadErrorCard, toLoadError, type LoadError } from "@/components/shared/LoadErrorCard";
 import { Modal } from "@/components/shared/Modal";
 
 interface RandomPageProps {
@@ -38,16 +39,16 @@ export default function RandomTestHubPage({ searchParams }: RandomPageProps) {
   const { t } = useLocale();
   const labels = t.kabinet.randomTest;
   const [data, setData] = useState<RandomOverview | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LoadError | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    setError(false);
+    setError(null);
     getRandomOverview()
       .then(setData)
-      .catch(() => setError(true));
+      .catch((err) => setError(toLoadError(err)));
   }, []);
 
   useEffect(() => {
@@ -107,6 +108,7 @@ export default function RandomTestHubPage({ searchParams }: RandomPageProps) {
       </AppHeader>
 
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 py-8 sm:px-8">
+        {error === "subscription" && <LoadErrorCard error={error} message={labels.loadError} onRetry={load} />}
         <Card className="p-6 sm:p-7">
           <h1 className="flex items-center gap-2.5 font-display text-xl font-bold text-foreground">
             <span className="flex size-9 items-center justify-center rounded-full bg-brand/10 text-brand">
@@ -166,7 +168,7 @@ export default function RandomTestHubPage({ searchParams }: RandomPageProps) {
 
         <Card className="p-6 sm:p-7">
           <h2 className="font-display text-base font-bold text-foreground">{labels.historyTitle}</h2>
-          {error ? (
+          {error === "subscription" ? null : error ? (
             <div className="mt-4 flex items-center justify-between gap-3 text-sm">
               <span className="text-danger">{labels.loadError}</span>
               <Button variant="secondary" size="sm" onClick={load}>

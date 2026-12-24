@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeftIcon, AwardIcon, ChevronRightIcon, FlagIcon, LockIcon, LockOpenIcon, PlayIcon, RotateCcwIcon, TimerIcon } from "lucide-react";
+import { ArrowLeftIcon, AwardIcon, ChevronRightIcon, FlagIcon, LockIcon, LockOpenIcon, PlayIcon, TimerIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EXAM_TYPE_LABEL, formatPercent, getFinalExamOverview, type FinalExamOverview, type TypeOverview } from "@/lib/api/final-exam";
 import { formatDateTime } from "@/lib/test/timer";
@@ -10,6 +10,7 @@ import { AppHeader } from "@/components/shared/AppHeader";
 import { Badge } from "@/components/shared/Badge";
 import { Button, buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
+import { LoadErrorCard, toLoadError, type LoadError } from "@/components/shared/LoadErrorCard";
 import { ExamClosedNotice } from "@/components/final-exam/ExamClosedNotice";
 import { StartExamDialog } from "@/components/final-exam/StartExamDialog";
 import { grantLine, grantTexts } from "@/lib/final-exam/grant-texts";
@@ -18,15 +19,15 @@ import { useLocale } from "@/lib/i18n/useLocale";
 /** Yakuniy ichki imtihon: ikki tur (20/50), urinishlar, o'rtacha va natija. */
 export default function FinalExamHubPage() {
   const [data, setData] = useState<FinalExamOverview | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LoadError | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const { locale } = useLocale();
 
   const load = useCallback(() => {
-    setError(false);
+    setError(null);
     getFinalExamOverview()
       .then(setData)
-      .catch(() => setError(true));
+      .catch((err) => setError(toLoadError(err)));
   }, []);
 
   useEffect(() => {
@@ -44,15 +45,7 @@ export default function FinalExamHubPage() {
       </AppHeader>
 
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6">
-        {error && (
-          <Card role="alert" className="flex flex-col items-center gap-4 p-8 text-center">
-            <p className="text-sm text-foreground">Ma&apos;lumotni yuklab bo&apos;lmadi. Internet aloqasini tekshiring.</p>
-            <Button variant="secondary" onClick={load}>
-              <RotateCcwIcon className="size-4" />
-              Qayta urinish
-            </Button>
-          </Card>
-        )}
+        {error && <LoadErrorCard error={error} message="Ma'lumotni yuklab bo'lmadi. Internet aloqasini tekshiring." onRetry={load} />}
         {!data && !error && <div className="skeleton-shimmer h-64 rounded-2xl" />}
 
         {data && (

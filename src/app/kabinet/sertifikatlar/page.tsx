@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowLeftIcon, AwardIcon, RotateCcwIcon } from "lucide-react";
+import { ArrowLeftIcon, AwardIcon } from "lucide-react";
 import { EXAM_TYPE_LABEL, formatCertDate, formatPercent, listCertificates, type Certificate } from "@/lib/api/final-exam";
 import { AppHeader } from "@/components/shared/AppHeader";
 import { Button, buttonClasses } from "@/components/shared/Button";
 import { Card } from "@/components/shared/Card";
+import { LoadErrorCard, toLoadError, type LoadError } from "@/components/shared/LoadErrorCard";
 
 // Sertifikat ko'rinishi, xat va yuklab olish — sahifa ochilgach alohida yuklanadi.
 const CertificateViewer = dynamic(() => import("@/components/certificate/CertificateViewer"), {
@@ -18,17 +19,17 @@ const CertificateViewer = dynamic(() => import("@/components/certificate/Certifi
 /** Kabinet: "Sertifikatlar" — yakuniy imtihondan o'tganlik sertifikatlari. */
 export default function CertificatesPage() {
   const [items, setItems] = useState<Certificate[] | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LoadError | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    setError(false);
+    setError(null);
     listCertificates()
       .then((list) => {
         setItems(list);
         setSelected((prev) => prev ?? list[list.length - 1]?.certificateNumber ?? null);
       })
-      .catch(() => setError(true));
+      .catch((err) => setError(toLoadError(err)));
   }, []);
 
   useEffect(() => {
@@ -53,15 +54,7 @@ export default function CertificatesPage() {
           <p className="mt-1 text-sm text-muted-foreground">Yakuniy ichki imtihondan o&apos;tganingizni tasdiqlovchi sertifikatlar.</p>
         </div>
 
-        {error && (
-          <Card role="alert" className="flex flex-col items-center gap-4 p-8 text-center">
-            <p className="text-sm text-foreground">Sertifikatlarni yuklab bo&apos;lmadi. Internet aloqasini tekshiring.</p>
-            <Button variant="secondary" onClick={load}>
-              <RotateCcwIcon className="size-4" />
-              Qayta urinish
-            </Button>
-          </Card>
-        )}
+        {error && <LoadErrorCard error={error} message="Sertifikatlarni yuklab bo'lmadi. Internet aloqasini tekshiring." onRetry={load} />}
         {!items && !error && <div className="skeleton-shimmer h-40 rounded-2xl" />}
 
         {items && items.length === 0 && (
