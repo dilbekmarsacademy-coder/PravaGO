@@ -1,5 +1,12 @@
 # v2 ni haqiqiy saytga chiqarish rejasi
 
+> **Bajarildi, 2026-12-25.** v2 01:04–01:10 da, bot 10:17–10:19 da haqiqiy saytga chiqdi (main `2eb2c74`).
+> - Belgilar yoqilgan, jarimalar yashirin, bot haqiqiy saytda (`SITE_URL=https://pravaishonch.uz`, www ga o'zi yo'naltiradi), sinov saytida bot tugmalari yo'q.
+> - **P1002 hodisasi:** Prisma migratsiyasi pooler orqali ulanib, advisory qulfi (72707369) pooler ulanishida qolgan va keyingi deployni to'sgan.
+>   Tuzatish: `directUrl = DATABASE_URL_UNPOOLED` (migratsiya pooler'siz); build ikkala URL bitta bazaga qarashini tekshiradi.
+>   Tekshirish (faqat o'qish): `SELECT * FROM pg_locks WHERE locktype = 'advisory'` deploydan keyin bo'sh bo'lsin.
+> - v2 dan oldingi deploylar: backend `dpl_4B65hHw2YpayEaDGUsDua2f1XQ7b`, frontend `dpl_D3tEH4SzMVusMeP2xSVMMvyBL5Pc`.
+
 2026-12-24. **Faqat reja: hech narsa bajarilmagan.** Env qiymatlari yozilmaydi, faqat nomlar.
 Chiqadigan kod: `feature/v2`; `origin/main` (dfcf9e7) uning ichida, shuning uchun fast-forward mumkin.
 
