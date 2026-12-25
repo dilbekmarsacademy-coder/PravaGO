@@ -2,7 +2,7 @@
 // ochiladi, oltin zarrachalar sochiladi. Kutubxonasiz: View Transitions + WAAPI (faqat
 // transform/opacity — arzon telefonda ham silliq). Jami < 1,5 s, bosishlarni to'smaydi.
 
-const CIRCLE_MS = 700;
+const CIRCLE_MS = 620;
 const SPARK_MS = 900;
 const SPARKS = 22;
 const EASING = "cubic-bezier(0.3, 0.1, 0.2, 1)";
@@ -81,6 +81,29 @@ export function playReveal(origin: DOMRect, update: () => void): void {
       run();
       document.body.append(fx.node);
     });
+    // O'tish paytida brauzer sahifani bosishga yopadi (nishon — <html>). Bosilsa — o'tish
+    // darhol tugaydi va bosish ostidagi tugma/havolaga uzatiladi.
+    const skip = () => transition.skipTransition();
+    const forward = (event: MouseEvent) => {
+      if (event.target !== root) return;
+      event.stopPropagation();
+      skip();
+      const { clientX, clientY } = event;
+      requestAnimationFrame(() => {
+        const target = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("a, button");
+        target?.click();
+      });
+    };
+    addEventListener("pointerdown", skip, true);
+    addEventListener("click", forward, true);
+    addEventListener("keydown", skip, true);
+    const release = () => {
+      removeEventListener("pointerdown", skip, true);
+      removeEventListener("keydown", skip, true);
+      // Oxirgi bosishning click'i pointerdown'dan keyinroq keladi.
+      setTimeout(() => removeEventListener("click", forward, true), 400);
+    };
+    transition.finished.then(release, release);
     transition.ready
       .then(() => {
         root.animate(

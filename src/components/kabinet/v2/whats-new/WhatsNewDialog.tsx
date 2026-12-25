@@ -2,7 +2,7 @@
 
 // "PravaIshonch yangilandi!" oynasi. Fokus qamrovi va Esc — base-ui Dialog'dan.
 
-import { useRef, useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { BookOpenCheckIcon, ScrollTextIcon, SwordsIcon, TrophyIcon, XIcon } from "lucide-react";
@@ -47,18 +47,29 @@ export default function WhatsNewDialog({ onClosed, onReveal, focusTarget }: What
     });
   }
 
+  // Tab oyna ichida aylanadi (oxirgi tugmadan keyin — birinchisi va aksincha).
+  function keepFocusInside(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab") return;
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button");
+    const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+    if (document.activeElement !== edge && event.currentTarget.contains(document.activeElement)) return;
+    event.preventDefault();
+    (event.shiftKey ? buttons[buttons.length - 1] : buttons[0]).focus();
+  }
+
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => !next && onClosed()} disablePointerDismissal>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="wn-backdrop fixed inset-0 z-50 bg-black/70 backdrop-blur-[6px]" />
         <DialogPrimitive.Popup
           initialFocus={buttonRef}
+          onKeyDown={keepFocusInside}
           finalFocus={() => focusTarget() ?? true}
           className="wn-popup fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] outline-none"
           data-testid="whats-new"
         >
           <div className="wn-glow" aria-hidden />
-          <div className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-gold/40 bg-surface-2 p-5 shadow-2xl sm:p-7">
+          <div className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-gold/40 bg-popover p-5 shadow-2xl sm:p-7">
             <div className="pr-10">
               <Logo className="h-9 w-auto sm:h-10" />
             </div>
@@ -81,7 +92,7 @@ export default function WhatsNewDialog({ onClosed, onReveal, focusTarget }: What
               ref={buttonRef}
               type="button"
               onClick={handleOpenNew}
-              className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand to-brand-2 px-5 py-3 font-display font-bold text-brand-foreground transition-transform hover:scale-[1.01] focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:scale-100"
+              className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-brand to-brand-2 px-5 py-3 font-display font-bold text-brand-foreground transition-transform hover:scale-[1.01] focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-popover focus-visible:outline-none active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:scale-100"
               data-testid="whats-new-open"
             >
               {text.button}
