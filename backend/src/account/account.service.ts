@@ -40,6 +40,8 @@ export interface MeDto {
   avatarUrl: string | null;
   /** "Reytingda ko'rinmaslik" yoqilgan. */
   leaderboardHidden: boolean;
+  /** Akkaunt ochilgan (ro'yxatdan o'tgan) vaqt; mehmonda null. */
+  registeredAt: Date | null;
 }
 
 @Injectable()
@@ -80,6 +82,7 @@ export class AccountService {
       mustChangePassword: user.passwordMustChange,
       avatarUrl: user.avatarAssetId ? `/media/${user.avatarAssetId}.webp` : null,
       leaderboardHidden: user.leaderboardHidden,
+      registeredAt: user.registeredAt,
     };
   }
 

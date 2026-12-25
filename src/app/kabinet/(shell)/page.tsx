@@ -4,7 +4,7 @@
 // "Mavzu bo'yicha bilimimni sinash". Obunasizga pullik bo'limlar qulf bilan
 // ko'rinadi — bosilsa "obuna kerak" oynasi (haqiqiy himoya backendda).
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   BookOpenCheckIcon,
@@ -35,6 +35,7 @@ import { QA_GROUP_URL } from "@/config/business";
 import { showToast } from "@/components/shared/Toast";
 import { TelegramIcon } from "@/components/shared/TelegramIcon";
 import { useKabinet } from "@/components/kabinet/v2/KabinetContext";
+import WhatsNew from "@/components/kabinet/v2/whats-new/WhatsNew";
 
 const APPS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "google-play", label: "Google Play", icon: PlayIcon },
@@ -46,7 +47,9 @@ const APPS: { id: string; label: string; icon: LucideIcon }[] = [
 
 export default function KabinetHome() {
   const { t, locale } = useLocale();
-  const { firstName, access } = useKabinet();
+  const { me, firstName, access } = useKabinet();
+  const [rise, setRise] = useState(false);
+  const helloRef = useRef<HTMLHeadingElement>(null);
   const [summary, setSummary] = useState<KabinetSummary | null>(null);
 
   useEffect(() => {
@@ -59,14 +62,21 @@ export default function KabinetHome() {
     };
   }, []);
 
+  // "Sayt yangilandi" oynasidan keyingi kartalar animatsiyasi — tugagach klass olib tashlanadi.
+  useEffect(() => {
+    if (!rise) return;
+    const timer = setTimeout(() => setRise(false), 1400);
+    return () => clearTimeout(timer);
+  }, [rise]);
+
   const count = (n: number | undefined) => (n === undefined ? "—" : formatNumber(n, locale));
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className={cn("flex flex-col gap-8", rise && "wn-rise")}>
       <header className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-neon-orange/15 via-card to-gold/10 p-6 sm:p-8">
         <div className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-neon-orange/20 blur-[90px]" aria-hidden />
         <p className="font-mono text-[0.7rem] font-semibold tracking-[0.2em] text-gold uppercase" data-testid="home-tier">{t.kv2.tier[access.tier]}</p>
-        <h1 className="mt-2 font-display text-2xl font-bold text-foreground sm:text-3xl" data-testid="home-hello">
+        <h1 ref={helloRef} tabIndex={-1} className="mt-2 font-display text-2xl font-bold text-foreground outline-none sm:text-3xl" data-testid="home-hello">
           {t.kv2.home.hello(firstName || "")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t.kv2.home.subtitle}</p>
@@ -80,7 +90,7 @@ export default function KabinetHome() {
 
       <section aria-labelledby="test-section">
         <h2 id="test-section" className="font-display text-lg font-bold text-foreground sm:text-xl">{t.kv2.home.testSection}</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2" data-wn-tiles>
           <Tile href="/kabinet/trenirovka" icon={TargetIcon} title={t.kv2.home.training} desc={t.kv2.home.trainingDesc} locked={!access.tests} testId="tile-training" />
           <Tile href="/kabinet/random" icon={DicesIcon} title={t.kv2.home.random} desc={t.kv2.home.randomDesc} locked={!access.tests} testId="tile-random" />
           <Tile href="/kabinet/biletlar" icon={LayersIcon} title={t.kv2.home.tickets} desc={t.kv2.home.ticketsDesc} testId="tile-tickets" />
@@ -128,6 +138,8 @@ export default function KabinetHome() {
           ))}
         </div>
       </section>
+
+      <WhatsNew me={me} onReveal={() => setRise(true)} focusTarget={() => helloRef.current} />
     </div>
   );
 }

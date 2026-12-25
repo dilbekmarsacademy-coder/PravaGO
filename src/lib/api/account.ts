@@ -33,6 +33,8 @@ export interface Me {
   avatarUrl?: string | null;
   /** "Reytingda ko'rinmaslik". */
   leaderboardHidden?: boolean;
+  /** Akkaunt ochilgan vaqt (ISO). */
+  registeredAt?: string | null;
 }
 
 export interface RegisterInput {

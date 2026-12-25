@@ -156,6 +156,7 @@ describe("ro'yxatdan o'tish", () => {
     await http().get("/me").set(bearer(anon)).expect(401);
     const me = await http().get("/me").set(bearer(token)).expect(200);
     expect(me.body).toMatchObject({ registered: true, type: "SELF" });
+    expect(me.body.registeredAt).toBe(user.registeredAt!.toISOString());
 
     // Shu telefon + parol bilan boshqa qurilmadan kirish.
     const login = await http().post("/auth/login").set("User-Agent", IPHONE_UA).send({ phone: `998${local}`, password: PASSWORD }).expect(200);

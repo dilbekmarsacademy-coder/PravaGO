@@ -24,6 +24,12 @@ export const SMS_VERIFICATION_ENABLED = process.env.NEXT_PUBLIC_SMS_VERIFICATION
 export const TELEGRAM_BOT_ENABLED = process.env.NEXT_PUBLIC_TELEGRAM_BOT_ENABLED === "true";
 
 /**
+ * "Sayt yangilandi" oynasi (kabinet bosh sahifasi): eski akkauntlarga, har qurilmada bir
+ * marta, 2027-01-10 gacha. Shu bayroq o'chiq bo'lsa hech kimga chiqmaydi. Qoidalar — lib/whats-new.ts.
+ */
+export const WHATS_NEW_ENABLED = process.env.NEXT_PUBLIC_WHATS_NEW_ENABLED === "true";
+
+/**
  * v2 kabinet: hali tayyor bo'lmagan bo'limlar (imtihon simulyatsiyasi, natijalar,
  * xatolar, qoidalar, imtihonda tushgan savollar, referal, bilimlar jangi). O'chiq
  * bo'lsa menyuda umuman ko'rinmaydi — ishlamaydigan tugma chiqmaydi.
