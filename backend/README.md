@@ -36,7 +36,7 @@ kontentiga kirish huquqini tekshiradi: video darsi bor mavzu dars ko'rilmaguncha
 ```bash
 cd backend
 npm install
-cp .env.example .env   # DATABASE_URL, ALLOWED_ORIGIN, PUBLIC_BASE_URL to'ldiring
+cp .env.example .env   # DATABASE_URL, DATABASE_URL_UNPOOLED (lokalda bir xil), ALLOWED_ORIGIN, PUBLIC_BASE_URL to'ldiring
 npx prisma migrate dev --name init
 npm run seed            # questions.json + images/ ni DB va public/images/ ga yozadi
 npm run start:dev

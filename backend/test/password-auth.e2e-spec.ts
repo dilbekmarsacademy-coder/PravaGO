@@ -501,6 +501,16 @@ describe("Vercel build himoyasi", () => {
     expect(shouldMigrate({ VERCEL_ENV: "preview", STAGING_DB_MIGRATIONS: "true" })).toBe(true);
     expect(shouldMigrate({ VERCEL_ENV: "preview", STAGING_DB_MIGRATIONS: "1" })).toBe(false);
   });
+
+  it("migratsiya (UNPOOLED) va ilova (DATABASE_URL) bitta bazaga qaraydi, aks holda deploy to'xtaydi", async () => {
+    const { sameDatabase } = (await import("../scripts/vercel-build.mjs")) as { sameDatabase: (pooled?: string, direct?: string) => boolean };
+    const pooled = "postgresql://u:p@ep-a-pooler.eu.neon.tech/db?sslmode=require";
+    expect(sameDatabase(pooled, "postgresql://u:p@ep-a.eu.neon.tech/db?sslmode=require")).toBe(true);
+    expect(sameDatabase(pooled, "postgresql://u:p@ep-b.eu.neon.tech/db")).toBe(false);
+    expect(sameDatabase(pooled, "postgresql://u:p@ep-a.eu.neon.tech/boshqa")).toBe(false);
+    expect(sameDatabase(pooled, pooled)).toBe(false);
+    expect(sameDatabase(pooled, undefined)).toBe(false);
+  });
 });
 
 describe("eski yo'llar buzilmagan", () => {

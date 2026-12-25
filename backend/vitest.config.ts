@@ -26,7 +26,7 @@ export default defineConfig({
     setupFiles: ["test/setup-loopback.ts"],
     // To'lov sharti alohida testda yoqiladi (test/payments.e2e-spec.ts).
     // Ro'yxatdan o'tish IP limiti — barcha testlar bitta lokal IP'dan; o'z testida pasaytiriladi.
-    env: { DATABASE_URL: testDatabaseUrl, PAYMENT_ENFORCED: "false", REGISTER_LIMIT_PER_IP_HOUR: "100000" },
+    env: { DATABASE_URL: testDatabaseUrl, DATABASE_URL_UNPOOLED: testDatabaseUrl, PAYMENT_ENFORCED: "false", REGISTER_LIMIT_PER_IP_HOUR: "100000" },
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 120_000,

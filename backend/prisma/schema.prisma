@@ -3,8 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Migratsiya pooler'siz (to'g'ridan-to'g'ri) ulanadi: pooler orqali Prisma'ning advisory
+  // qulfi ulanishda qolib, keyingi deploy P1002 berardi (2026-12-25). Lokal: DATABASE_URL bilan bir xil.
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model Topic {
