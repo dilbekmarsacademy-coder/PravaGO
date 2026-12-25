@@ -107,6 +107,9 @@ def load(key: str) -> tuple[list[dict], str]:
     return p.out, raw
 
 
+RU_MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+
+
 def edition_date(elems: list[dict]) -> str | None:
     """Oxirgi o'zgartirish sanasi — lex.uz o'zgartirish izohlaridagi (CHANGES_ORIGINS) eng kech sana."""
     ds = []
@@ -114,6 +117,12 @@ def edition_date(elems: list[dict]) -> str | None:
         if e["cls"] == "CHANGES_ORIGINS":
             for d, m, y in re.findall(r"(\d{2})\.(\d{2})\.(\d{4})", e["text"]):
                 ds.append(f"{y}-{m}-{d}")
+    # Ruscha nusxadagi izohlar boshqacha yoziladi: "… от 4 февраля 2026 года № ЗРУ-1116. См. официальный текст …"
+    for e in elems:
+        if e["cls"] in ("CHANGES_ORIGINS", "COMMENT"):
+            for d, mon, y in re.findall(r"от (\d{1,2}) ([а-я]+) (\d{4}) года № ЗРУ", e["text"]):
+                if mon in RU_MONTHS:
+                    ds.append(f"{y}-{RU_MONTHS.index(mon) + 1:02d}-{int(d):02d}")
     return max(ds) if ds else None
 
 
@@ -377,7 +386,7 @@ def parse_qty(words: list[str]) -> float | None:
     ws = [w for w in words if w]
     if len(ws) >= 3 and ws[-1].startswith("қисм") and ws[-2] == "бир" and ws[0].endswith("дан"):
         d = parse_qty([ws[0][:-3]])
-        return round(1 / d, 4) if d else None
+        return 1 / d if d else None
     total, cur = 0, 0
     for w in ws:
         s = _stem(w)
@@ -395,6 +404,9 @@ def parse_qty(words: list[str]) -> float | None:
 def _range(seg: str) -> dict | None:
     """'бир бараваридан уч бараваригача' | 'беш баравари' | 'ўндан бир қисми' → {min, max}."""
     words = re.findall(r"[а-яўқғҳё]+", seg)
+    # "иккидан бир баравари" (128⁴-modda 1-qism) — bu ham 1/2 qism, "икки + бир" = 3 EMAS.
+    if len(words) >= 3 and _stem(words[0]) in NUM_WORDS and words[0].endswith("дан") and words[1] == "бир" and words[2].startswith("баравари") and not words[2].endswith(("дан", "гача")):
+        words[2] = "қисми"
     cut = next((k for k, w in enumerate(words) if w.endswith("бараваридан") or w.endswith("қисмидан")), None)
     def clean(ws):
         out = []
@@ -421,16 +433,22 @@ def parse_amount(sanction: str) -> dict | None:
     ji = t.find("жарима")
     official = None
     mi = t.find("мансабдор шахсларга")
-    def seg_after(i, stop):
+    def seg_after(i, stop, bare=False):
         k = t.find(PHRASE, i)
         if k < 0 or k > stop:
-            return None
-        seg = t[k + len(PHRASE) : stop]
+            if not bare:
+                return None
+            # "мансабдор шахсларга эса — икки баравари миқдорида" — "БҲМнинг" qayta yozilmaydi.
+            seg = t[i:stop]
+        else:
+            seg = t[k + len(PHRASE) : stop]
         seg = re.split(r"миқдор(?:да|ида)\b", seg)[0]
         return _range(seg)
     if 0 <= mi < ji:
         citizen = seg_after(0, mi)
-        official = seg_after(mi, ji)
+        official = seg_after(mi + len("мансабдор шахсларга"), ji, bare=True)
+        if not official:
+            return None  # mansabdor shaxs miqdori o'qilmasa — yarim ma'lumot berilmaydi (hisobotga tushadi)
     else:
         citizen = seg_after(0, ji)
     if not citizen:
@@ -441,7 +459,9 @@ def parse_amount(sanction: str) -> dict | None:
     return out
 
 
-SANCTION_START = re.compile(r"^(базавий|фуқароларга|мансабдор|транспорт воситасини|маъмурий|олти ойдан|бир йилдан|уч ойдан|ҳайдовчиларга|жисмоний)", re.I)
+SANCTION_START = re.compile(r"^(базавий|фуқароларга|мансабдор|транспорт воситасини|маъмурий|олти ойдан|бир йилдан|уч ойдан|ҳайдовчиларга|жисмоний"
+    # lotin va rus nusxalarida ham (qism oxirida tire bo'lmasa, jazo shu so'zlardan taniladi)
+    r"|bazaviy|fuqarolarga|mansabdor|maʼmuriy|влечет|влечёт|влекут)", re.I)
 
 
 def fines_lang(elems, lang):

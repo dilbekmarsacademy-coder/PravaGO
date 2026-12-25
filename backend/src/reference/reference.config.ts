@@ -23,7 +23,7 @@ export const POPULAR_FINE_ARTICLES = ["128³", "128⁴", "128¹", "128⁶", "128
 
 /**
  * Tayyor bo'lmagan tablar yashirin (sinov saytida — `STAGING=true` — ko'rinadi):
- * - jarimalar — mijoz tekshirmaguncha (`REFERENCE_FINES_ENABLED=true` ochadi);
+ * - jarimalar — `REFERENCE_FINES_ENABLED=true` ochadi (70 qism 2026-12-25 da lex.uz bilan uch tilda solishtirildi);
  * - belgilar — lex.uz da har bir belgining alohida rasmi yo'q, faqat umumiy jadvallar
  *   (`REFERENCE_SIGNS_ENABLED=true` ochadi).
  */

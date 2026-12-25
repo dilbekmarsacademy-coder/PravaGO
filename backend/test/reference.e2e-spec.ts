@@ -104,6 +104,16 @@ describe("Qoidalar va belgilar", () => {
     expect(body.popular.articles.every((a) => nums.includes(a))).toBe(true);
     const speeding = body.articles.find((a) => a.num === "128³");
     expect(speeding?.parts[0].bhm?.min).toBeGreaterThan(0);
+    // lex.uz bilan 2026-12-25 da solishtirilgan nozik joylar (avval noto'g'ri o'qilgan edi).
+    const amount = (num: string, part: number) => body.articles.find((x) => x.num === num)?.parts[part - 1].bhm;
+    expect(amount("128⁴", 1)).toEqual({ min: 0.5, max: 0.5 }); // "иккидан бир баравари" = 1/2, 3 emas
+    expect(amount("138", 1)?.min).toBeCloseTo(1 / 3, 10);
+    expect(amount("125³", 1)).toEqual({ min: 5, max: 5, official: { min: 10, max: 10 } });
+    expect(amount("127", 2)).toEqual({ min: 1, max: 3, official: { min: 3, max: 5 } });
+    // Har qism uch tilda to'liq: qoidabuzarlik ham, jazo ham.
+    const parts = (res.body as { articles: { parts: { offence: Record<string, string>; sanction: Record<string, string> }[] }[] }).articles.flatMap((x) => x.parts);
+    expect(parts).toHaveLength(70);
+    for (const p of parts) for (const l of ["cyrl", "latn", "ru"]) expect(Boolean(p.offence[l]) && (Boolean(p.sanction[l]) || !p.sanction.cyrl)).toBe(true);
     if (prevStaging !== undefined) process.env.STAGING = prevStaging;
   });
 });

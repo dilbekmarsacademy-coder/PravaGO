@@ -20,7 +20,6 @@ import {
   type RulesData,
   type SignsData,
 } from "@/lib/api/reference";
-import { STAGING } from "@/config/features";
 import type { Locale } from "@/lib/i18n/dictionary";
 import type { ReferenceTexts } from "@/lib/i18n/locales/reference";
 import { formatNumber } from "@/lib/i18n/localized";
@@ -287,7 +286,7 @@ function SignsTab({ locale, L }: { locale: Locale; L: ReferenceTexts }) {
 
 // ─────────────────────────── Jarimalar ───────────────────────────
 function Amount({ range, bhm, locale, L }: { range: { min: number; max: number }; bhm: number; locale: Locale; L: ReferenceTexts }) {
-  const fmt = (n: number) => formatNumber(Number(n.toFixed(4)), locale);
+  const fmt = (n: number) => (Math.abs(n - 1 / 3) < 1e-3 ? "1/3" : formatNumber(Number(n.toFixed(4)), locale));
   const bh = range.min === range.max ? fmt(range.min) : `${fmt(range.min)}–${fmt(range.max)}`;
   const lo = formatNumber(bhmToSum(range.min, bhm), locale);
   const hi = formatNumber(bhmToSum(range.max, bhm), locale);
@@ -334,10 +333,8 @@ function FinesTab({ locale, L }: { locale: Locale; L: ReferenceTexts }) {
                 L.noAmount
               )}
             </p>
-            <details className="mt-1 text-xs text-muted-foreground">
-              <summary className="cursor-pointer">{L.source}</summary>
-              <Official text={p.sanction} locale={locale} L={L} className="mt-1" />
-            </details>
+            {/* Jazo matni doim ko'rinadi: jarima o'rniga (yoki u bilan birga) ogohlantirish, huquqdan mahrum qilish ham bo'lishi mumkin. */}
+            <Official text={p.sanction} locale={locale} L={L} className="mt-1 text-xs text-muted-foreground" />
           </li>
         ))}
       </ol>
@@ -356,7 +353,7 @@ function FinesTab({ locale, L }: { locale: Locale; L: ReferenceTexts }) {
           </a>
         }
       />
-      {STAGING && <p className="rounded-xl border border-gold/40 px-3 py-2 text-xs text-gold" data-testid="ref-fines-hidden">{L.hiddenBadge}</p>}
+      <p className="rounded-xl border border-gold/40 px-3 py-2 text-xs text-foreground" data-testid="ref-fines-disclaimer">{L.disclaimer}</p>
       <SearchBox value={q} onChange={setQ} L={L} />
       {popular.length > 0 && (
         <section>

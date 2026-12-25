@@ -36,7 +36,8 @@ export interface ReferenceTexts {
   forCitizens: string;
   forOfficials: string;
   noAmount: string;
-  hiddenBadge: string;
+  /** Jarimalar tepasidagi ogohlantirish. */
+  disclaimer: string;
   error: string;
   retry: string;
 }
@@ -66,7 +67,7 @@ export const referenceUzLatn: ReferenceTexts = {
   article: (n) => `${n}-modda`,
   part: (n) => `${n}-qism`,
   popular: "Ko'p uchraydiganlar",
-  popularNote: "Tanlov tahririyat tomonidan — tekshiruvda.",
+  popularNote: "Tahririyat tanlovi — qonunda bunday ro'yxat yo'q.",
   all: "Barcha moddalar",
   bhm: (value, since) => `BHM — ${value} so'm (${since} dan)`,
   bhmSource: "BHM manbasi",
@@ -75,7 +76,7 @@ export const referenceUzLatn: ReferenceTexts = {
   forCitizens: "Fuqarolarga",
   forOfficials: "Mansabdor shaxslarga",
   noAmount: "Jarima miqdori yo'q (boshqa jazo)",
-  hiddenBadge: "Sinov saytida — mijoz tekshiruvigacha yashirin",
+  disclaimer: "Ma'lumot uchun, rasmiy matn lex.uz da.",
   error: "Yuklab bo'lmadi",
   retry: "Qayta urinish",
 };
@@ -105,7 +106,7 @@ export const referenceUzCyrl: ReferenceTexts = {
   article: (n) => `${n}-модда`,
   part: (n) => `${n}-қисм`,
   popular: "Кўп учрайдиганлар",
-  popularNote: "Танлов таҳририят томонидан — текширувда.",
+  popularNote: "Таҳририят танлови — қонунда бундай рўйхат йўқ.",
   all: "Барча моддалар",
   bhm: (value, since) => `БҲМ — ${value} сўм (${since} дан)`,
   bhmSource: "БҲМ манбаси",
@@ -114,7 +115,7 @@ export const referenceUzCyrl: ReferenceTexts = {
   forCitizens: "Фуқароларга",
   forOfficials: "Мансабдор шахсларга",
   noAmount: "Жарима миқдори йўқ (бошқа жазо)",
-  hiddenBadge: "Синов сайтида — мижоз текширувигача яширин",
+  disclaimer: "Маълумот учун, расмий матн lex.uz да.",
   error: "Юклаб бўлмади",
   retry: "Қайта уриниш",
 };
@@ -144,7 +145,7 @@ export const referenceRu: ReferenceTexts = {
   article: (n) => `Статья ${n}`,
   part: (n) => `Часть ${n}`,
   popular: "Часто встречающиеся",
-  popularNote: "Подборка редакции — на проверке.",
+  popularNote: "Подборка редакции — в законе такого списка нет.",
   all: "Все статьи",
   bhm: (value, since) => `БРВ — ${value} сум (с ${since})`,
   bhmSource: "Источник БРВ",
@@ -153,7 +154,7 @@ export const referenceRu: ReferenceTexts = {
   forCitizens: "Гражданам",
   forOfficials: "Должностным лицам",
   noAmount: "Штраф не предусмотрен (иное наказание)",
-  hiddenBadge: "На тестовом сайте — скрыто до проверки заказчиком",
+  disclaimer: "Для информации, официальный текст — на lex.uz.",
   error: "Не удалось загрузить",
   retry: "Повторить",
 };
